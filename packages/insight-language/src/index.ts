@@ -162,6 +162,12 @@ export type { DiagramOccurrenceIdentity } from "./occurrence-identity.js";
 export { projectFlowsOntoRenderGraph, type FlowProjectionOptions } from "./flow-projection.js";
 export { buildFlowDeploymentIndexes, type FlowDeploymentIndexes } from "./flow-deployment-index.js";
 export {
+  flowSequenceDiagram,
+  type FlowSequenceDiagram,
+  type FlowSequenceParticipant,
+  type FlowSequenceStep,
+} from "./flow-sequence.js";
+export {
   canonicalDiagramElementId,
   deploymentEnvironmentsForElement,
   deploymentOccurrenceEnvironmentsForElement,

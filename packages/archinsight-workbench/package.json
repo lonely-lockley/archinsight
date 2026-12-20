@@ -26,6 +26,8 @@
     "./diagram-notice": "./src/diagram-notice.ts",
     "./diagram-viewport-gestures": "./src/diagram-viewport-gestures.ts",
     "./diagram-transitions": "./src/diagram-transitions.ts",
+    "./flow-sequence-mermaid": "./src/flow-sequence-mermaid.ts",
+    "./flow-sequence-renderer": "./src/flow-sequence-renderer.ts",
     "./versioned-diagram-diff": "./src/versioned-diagram-diff.ts",
     "./versioned-diagram-diff-service": "./src/versioned-diagram-diff-service.ts",
     "./diagram-diff-picker": "./src/DiagramDiffRevisionPicker.svelte",
@@ -41,6 +43,8 @@
     "@archinsight/contracts": "file:../archinsight-contracts",
     "@archinsight/editor-support": "file:../archinsight-editor-support",
     "@archinsight/icons": "file:../archinsight-icons",
+    "@mermaid-js/diagram-sequence": "13.0.0",
+    "@mermaid-js/mermaid-base": "13.0.0",
     "@insight/language": "file:../insight-language",
     "wheel-gestures": "^2.3.0"
   },

@@ -261,6 +261,8 @@ export interface LinkedFlowInteraction {
   readonly ordinal: number;
   readonly left: string;
   readonly right: string;
+  readonly authoredLeft: string;
+  readonly authoredRight: string;
   readonly logicalSource: string;
   readonly logicalTarget: string;
   readonly traversalSource: string;

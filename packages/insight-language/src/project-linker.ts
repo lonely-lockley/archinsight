@@ -1301,6 +1301,8 @@ function linkFlows(
         ordinal: index + 1,
         left: left.id,
         right: right.id,
+        authoredLeft: interaction.leftId,
+        authoredRight: interaction.rightId,
         logicalSource,
         logicalTarget,
         traversalSource,

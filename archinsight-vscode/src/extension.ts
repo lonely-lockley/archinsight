@@ -177,7 +177,7 @@ interface StructureNode {
   readonly description?: string;
   readonly icon: string;
   readonly iconColor: string;
-  readonly kind: "root" | "type" | "context" | "import" | "element";
+  readonly kind: "root" | "type" | "context" | "flow" | "import" | "element";
   readonly location?: vscode.Location;
   readonly children: readonly StructureNode[];
 }
@@ -3271,14 +3271,16 @@ function declarationNode(
   declaration: ProjectStructureDeclaration,
 ): StructureNode {
   const context = declaration.kind === "context";
+  const flow = declaration.kind === "flow";
   const imported = declaration.kind === "import";
   return {
     label: declaration.id,
     description: imported ? `import ${declaration.type ?? ""}`.trim() : declaration.type,
-    icon: context ? "symbol-namespace" : imported ? "symbol-reference" : "symbol-variable",
+    icon: context ? "symbol-namespace" : flow ? "symbol-event" : imported ? "symbol-reference" : "symbol-variable",
     iconColor: context
       ? "symbolIcon.namespaceForeground"
-      : imported ? "symbolIcon.referenceForeground" : "symbolIcon.variableForeground",
+      : flow ? "symbolIcon.eventForeground"
+        : imported ? "symbolIcon.referenceForeground" : "symbolIcon.variableForeground",
     kind: declaration.kind,
     location: projectStructureLocation(project, declaration),
     children: declaration.children.map((child) => declarationNode(project, child)),
