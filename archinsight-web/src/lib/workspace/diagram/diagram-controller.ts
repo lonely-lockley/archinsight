@@ -65,6 +65,7 @@ export type DiagramController = {
   closeDeploymentPicker(): void;
   refresh(): void;
   zoom(step: number): void;
+  setScale(scale: number): void;
   fit(): void;
   actualSize(): void;
   selectViewMode(mode: EditorViewMode): void;
@@ -240,6 +241,13 @@ export function createDiagramController(ports: DiagramControllerPorts): DiagramC
         : tab?.diagramScale ?? defaultDiagramScale;
       persistPatch({
         diagramScale: clamp(baseScale + step, minDiagramScale, maxDiagramScale),
+        diagramFit: false
+      });
+    },
+
+    setScale(scale) {
+      persistPatch({
+        diagramScale: clamp(scale, minDiagramScale, maxDiagramScale),
         diagramFit: false
       });
     },

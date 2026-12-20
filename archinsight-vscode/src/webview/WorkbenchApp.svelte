@@ -775,6 +775,11 @@
     diagramFit = false;
   }
 
+  function setDiagramScale(scale: number): void {
+    diagramScale = clamp(scale, minDiagramScale, maxDiagramScale);
+    diagramFit = false;
+  }
+
   function fitDiagram(): void {
     diagramFit = true;
   }
@@ -902,6 +907,7 @@
   onRefresh={refresh}
   onEditorSplitRatioChange={(ratio) => editorSplitRatio = ratio}
   onDiagramVisibleScaleChange={(scale) => diagramScale = scale}
+  onDiagramScaleChange={setDiagramScale}
   onOpenDeclaration={openDeclaration}
   onDiagramQuickAction={diagramQuickAction}
   onSelectPathTarget={selectPathTarget}

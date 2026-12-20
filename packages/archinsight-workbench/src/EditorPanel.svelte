@@ -28,6 +28,7 @@
   export let messagesPanel: HTMLElement;
   export let onEditorSplitRatioChange: (ratio: number) => void;
   export let onDiagramVisibleScaleChange: (scale: number) => void;
+  export let onDiagramScaleChange: (scale: number) => void = () => {};
   export let onOpenDeclaration: (declaration: SourceLocation) => void;
   export let quickActionMetadata: DiagramQuickActionMetadata = {};
   export let findPathMode: FindPathMode = { status: 'idle' };
@@ -123,6 +124,7 @@
         fit={diagramFit}
         onOpenDeclaration={onOpenDeclaration}
         onVisibleScaleChange={onDiagramVisibleScaleChange}
+        onScaleChange={onDiagramScaleChange}
         scale={diagramScale}
         {quickActionMetadata}
         {findPathMode}

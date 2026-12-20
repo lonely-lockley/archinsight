@@ -6,13 +6,18 @@ const webSources = fileURLToPath(new URL('./src', import.meta.url));
 const workbenchSources = fileURLToPath(
   new URL('../packages/archinsight-workbench/src', import.meta.url)
 );
+const sharedSourcePackages = [
+  '@insight/language',
+  '@archinsight/contracts',
+  '@archinsight/editor-support',
+  '@archinsight/graphviz',
+  '@archinsight/icons',
+  '@archinsight/workbench'
+];
 const sharedRuntimeDependencies = [
   'svelte',
   'monaco-editor',
-  '@insight/language',
-  '@archinsight/icons',
-  '@archinsight/contracts',
-  '@archinsight/editor-support'
+  ...sharedSourcePackages
 ];
 
 export default defineConfig({
@@ -20,15 +25,33 @@ export default defineConfig({
   worker: {
     format: 'es'
   },
+  ssr: {
+    // Workspace packages export their TypeScript/Svelte sources. Node 24 can
+    // load the entry .ts file itself, but it cannot resolve the emitted-style
+    // sibling .js specifiers back to those sources. Keep the whole graph in
+    // Vite so every workspace module is resolved and transformed consistently.
+    noExternal: sharedSourcePackages
+  },
   resolve: {
     conditions: ['browser'],
     // Resolve the linked workbench to its physical sources and keep browser singletons canonical.
     // Separate symlink and physical module ids can register Monaco extensions more than once.
     preserveSymlinks: false,
     dedupe: sharedRuntimeDependencies,
-    alias: {
-      '@archinsight/icons': fileURLToPath(new URL('../packages/archinsight-icons/src/index.js', import.meta.url))
-    }
+    alias: [
+      {
+        find: '@insight/language/node-parallel-parser',
+        replacement: fileURLToPath(new URL('../packages/insight-language/src/node-parallel-parser.ts', import.meta.url))
+      },
+      {
+        find: '@insight/language',
+        replacement: fileURLToPath(new URL('../packages/insight-language/src/index.ts', import.meta.url))
+      },
+      {
+        find: '@archinsight/icons',
+        replacement: fileURLToPath(new URL('../packages/archinsight-icons/src/index.js', import.meta.url))
+      }
+    ]
   },
   test: {
     coverage: {

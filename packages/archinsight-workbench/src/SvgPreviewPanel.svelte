@@ -1,5 +1,6 @@
 <script lang="ts">
   import { afterUpdate, onDestroy, onMount, tick } from 'svelte';
+  import { WheelGestures, type WheelEventState } from 'wheel-gestures';
   import {
     canonicalDiagramElementId,
     diagramElementMetadata,
@@ -13,12 +14,19 @@
   import type { DiagramDiffPickerState } from './versioned-diagram-diff';
   import type { DiagramNotice } from '@archinsight/contracts';
   import DiagramNoticePanel from './DiagramNoticePanel.svelte';
+  import {
+    createDiagramWheelClassifier,
+    diagramWheelDecisionDelay,
+    scaleFromWheel,
+    type DiagramWheelMotion
+  } from './diagram-viewport-gestures';
 
   export let svg: string | undefined;
   export let notice: DiagramNotice | undefined = undefined;
   export let scale = 1;
   export let fit = false;
   export let onVisibleScaleChange: (scale: number) => void = () => {};
+  export let onScaleChange: (scale: number) => void = () => {};
   export let onOpenDeclaration: (declaration: SourceLocation) => void = () => {};
   export let quickActionMetadata: DiagramQuickActionMetadata = {};
   export let findPathMode: FindPathMode = { status: 'idle' };
@@ -50,6 +58,12 @@
   let selectedElementId: string | undefined;
   let lastSvgViewportToken: string | undefined;
   let svgViewportGeneration = 0;
+  let wheelFlushHandle: number | undefined;
+  let releaseWheelObservation: (() => void) | undefined;
+  let releaseWheelListener: (() => void) | undefined;
+  let viewportUpdates = Promise.resolve();
+  let destroyed = false;
+  const wheelClassifier = createDiagramWheelClassifier();
 
   $: diagramWidth = naturalWidth > 0 ? `${naturalWidth * Math.max(scale, 0.01)}px` : 'auto';
   $: diagramHeight = naturalHeight > 0 ? `${naturalHeight * Math.max(scale, 0.01)}px` : 'auto';
@@ -73,6 +87,9 @@
       resizeObserver.observe(svgHost);
     }
     reportVisibleScale();
+    const wheelGestures = WheelGestures({ preventWheelAction: false, reverseSign: false });
+    releaseWheelListener = wheelGestures.on('wheel', handleWheelGesture);
+    releaseWheelObservation = wheelGestures.observe(previewPane);
   });
 
   afterUpdate(() => {
@@ -82,10 +99,98 @@
   });
 
   onDestroy(() => {
+    destroyed = true;
+    clearWheelFlush();
+    releaseWheelListener?.();
+    releaseWheelObservation?.();
     resizeObserver?.disconnect();
     clickHandlerHost?.removeEventListener('click', handleSvgClick);
     clickHandlerHost?.removeEventListener('pointerdown', handleSvgPointerDown);
   });
+
+  function handleWheelGesture(state: WheelEventState): void {
+    if (state.isEnding) {
+      clearWheelFlush();
+      wheelClassifier.reset();
+      return;
+    }
+    if (sanitizedSvg === undefined || notice !== undefined || state.axisDelta.every((delta) => delta === 0)) {
+      return;
+    }
+
+    state.event.preventDefault?.();
+    const paneBounds = previewPane.getBoundingClientRect();
+    const classification = wheelClassifier.feed({
+      rawDeltaX: state.event.deltaX,
+      rawDeltaY: state.event.deltaY,
+      deltaMode: state.event.deltaMode,
+      deltaX: state.axisDelta[0],
+      deltaY: state.axisDelta[1],
+      clientX: finiteNumber(state.event.clientX, paneBounds.left + paneBounds.width / 2),
+      clientY: finiteNumber(state.event.clientY, paneBounds.top + paneBounds.height / 2),
+      timeStamp: state.event.timeStamp,
+      modifierZoom: state.event.ctrlKey === true || state.event.metaKey === true
+    });
+    if (classification.pending) {
+      scheduleWheelFlush();
+      return;
+    }
+    clearWheelFlush();
+    if (classification.motion !== undefined) applyWheelMotion(classification.motion);
+  }
+
+  function scheduleWheelFlush(): void {
+    clearWheelFlush();
+    wheelFlushHandle = window.setTimeout(() => {
+      wheelFlushHandle = undefined;
+      const motion = wheelClassifier.flush();
+      if (motion !== undefined) applyWheelMotion(motion);
+    }, diagramWheelDecisionDelay);
+  }
+
+  function clearWheelFlush(): void {
+    if (wheelFlushHandle === undefined) return;
+    window.clearTimeout(wheelFlushHandle);
+    wheelFlushHandle = undefined;
+  }
+
+  function applyWheelMotion(motion: DiagramWheelMotion): void {
+    if (motion.intent === 'pan') {
+      previewPane.scrollLeft += motion.deltaX;
+      previewPane.scrollTop += motion.deltaY;
+      return;
+    }
+    viewportUpdates = viewportUpdates.then(() => zoomAt(motion));
+  }
+
+  async function zoomAt(motion: DiagramWheelMotion): Promise<void> {
+    const element = svgHost?.querySelector('svg');
+    if (!(element instanceof SVGSVGElement) || previewPane?.isConnected !== true) return;
+    const before = element.getBoundingClientRect();
+    if (before.width <= 0 || before.height <= 0) return;
+
+    const currentScale = fit
+      ? (Number.isFinite(lastReportedScale) ? lastReportedScale : fittedScale(element))
+      : Math.max(scale, 0.01);
+    const nextScale = scaleFromWheel(currentScale, motion.deltaY);
+    if (Math.abs(nextScale - currentScale) < 0.0001) return;
+
+    const anchorX = (motion.clientX - before.left) / before.width;
+    const anchorY = (motion.clientY - before.top) / before.height;
+    onScaleChange(nextScale);
+    await tick();
+    if (destroyed || previewPane?.isConnected !== true) return;
+
+    const updatedElement = svgHost?.querySelector('svg');
+    if (!(updatedElement instanceof SVGSVGElement)) return;
+    const after = updatedElement.getBoundingClientRect();
+    previewPane.scrollLeft += after.left + anchorX * after.width - motion.clientX;
+    previewPane.scrollTop += after.top + anchorY * after.height - motion.clientY;
+  }
+
+  function finiteNumber(value: unknown, fallback: number): number {
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  }
 
   function reportVisibleScale(): void {
     const element = svgHost?.querySelector('svg');
@@ -374,6 +479,7 @@
     min-width: 0;
     min-height: 0;
     overflow: auto;
+    overscroll-behavior: contain;
     background: var(--archinsight-preview-bg, #2e2e2e);
   }
 

@@ -179,6 +179,7 @@
       onRefresh={controllers.diagram.refresh}
       onEditorSplitRatioChange={controllers.diagram.updateEditorSplitRatio}
       onDiagramVisibleScaleChange={controllers.diagram.updateVisibleScale}
+      onDiagramScaleChange={controllers.diagram.setScale}
       onOpenDeclaration={controllers.file.goToDeclaration}
       onDiagramQuickAction={(action, elementId, anchor) => void executeDiagramQuickAction(action, elementId, anchor)}
       onSelectPathTarget={(elementId) => void controllers.quickActions.selectPathTarget(elementId)}
