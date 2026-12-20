@@ -84,6 +84,8 @@ describe('diagram controller', () => {
     const subject = fixture(tab({ diagramScale: 2.9 }));
     subject.controller.zoom(1);
     expect(subject.tab()).toMatchObject({ diagramScale: 3, diagramFit: false });
+    subject.controller.setScale(0.1);
+    expect(subject.tab()).toMatchObject({ diagramScale: 0.25, diagramFit: false });
     subject.controller.fit();
     expect(subject.tab()?.diagramFit).toBe(true);
     subject.controller.actualSize();

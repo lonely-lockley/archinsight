@@ -24,6 +24,7 @@
     "./diagram-quick-action-service": "./src/diagram-quick-action-service.ts",
     "./diagram-quick-action-coordinator": "./src/diagram-quick-action-coordinator.ts",
     "./diagram-notice": "./src/diagram-notice.ts",
+    "./diagram-viewport-gestures": "./src/diagram-viewport-gestures.ts",
     "./versioned-diagram-diff": "./src/versioned-diagram-diff.ts",
     "./versioned-diagram-diff-service": "./src/versioned-diagram-diff-service.ts",
     "./diagram-diff-picker": "./src/DiagramDiffRevisionPicker.svelte",
@@ -36,10 +37,11 @@
     "./types": "./src/workspace-types.ts"
   },
   "dependencies": {
-    "@archinsight/icons": "file:../archinsight-icons",
     "@archinsight/contracts": "file:../archinsight-contracts",
     "@archinsight/editor-support": "file:../archinsight-editor-support",
-    "@insight/language": "file:../insight-language"
+    "@archinsight/icons": "file:../archinsight-icons",
+    "@insight/language": "file:../insight-language",
+    "wheel-gestures": "^2.3.0"
   },
   "peerDependencies": {
     "monaco-editor": ">=0.55.0 <0.57.0",

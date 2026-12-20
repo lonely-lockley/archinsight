@@ -68,4 +68,12 @@ test('the web workspace loads one deduplicated Monaco runtime', async () => {
   assert.match(viteConfig, /preserveSymlinks:\s*false/);
   assert.match(viteConfig, /dedupe:\s*sharedRuntimeDependencies/);
   assert.match(viteConfig, /sharedRuntimeDependencies[\s\S]*['"]monaco-editor['"]/);
+  assert.match(viteConfig, /noExternal:\s*sharedSourcePackages/);
+  for (const packageName of ['@insight/language', '@archinsight/contracts', '@archinsight/workbench']) {
+    assert.ok(viteConfig.includes(`'${packageName}'`), `${packageName} must stay inside the Vite SSR transform graph`);
+  }
+  assert.match(viteConfig, /find:\s*['"]@insight\/language['"][\s\S]*src\/index\.ts/,
+    'Vite must transform the TypeScript language entry instead of externalizing it to Node');
+  assert.match(viteConfig, /find:\s*['"]@insight\/language\/node-parallel-parser['"][\s\S]*src\/node-parallel-parser\.ts/,
+    'Vite must transform the server parser entry instead of externalizing it to Node');
 });

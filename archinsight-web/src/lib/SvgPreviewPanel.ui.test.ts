@@ -637,6 +637,74 @@ describe('SvgPreviewPanel quick actions', () => {
 
     await unmount(component);
   });
+
+  it('turns a mouse wheel event into cursor-anchored diagram zoom intent', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    let props: { svg: string; scale: number; onScaleChange: (scale: number) => void };
+    const onScaleChange = vi.fn((nextScale: number) => { props.scale = nextScale; });
+    props = new ReactiveTestProps({ svg, scale: 1, onScaleChange }).value;
+    const component = mount(SvgPreviewPanel, {
+      target,
+      props
+    });
+    await settle();
+
+    const previewPane = target.querySelector<HTMLElement>('.preview-pane')!;
+    const svgElement = target.querySelector<SVGSVGElement>('svg')!;
+    svgElement.getBoundingClientRect = () => rect(40, 20, 300 * props.scale, 180 * props.scale);
+    previewPane.scrollLeft = 100;
+    previewPane.scrollTop = 60;
+    const event = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 190,
+      clientY: 110,
+      deltaMode: WheelEvent.DOM_DELTA_LINE,
+      deltaY: -3
+    });
+    previewPane.dispatchEvent(event);
+    await settle();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(onScaleChange).toHaveBeenCalledOnce();
+    expect(onScaleChange.mock.calls[0]![0]).toBeGreaterThan(1);
+    expect(previewPane.scrollLeft).toBeGreaterThan(100);
+    expect(previewPane.scrollTop).toBeGreaterThan(60);
+
+    await unmount(component);
+  });
+
+  it('pans two-axis trackpad input without changing diagram scale', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const onScaleChange = vi.fn();
+    const component = mount(SvgPreviewPanel, {
+      target,
+      props: { svg, scale: 1, onScaleChange }
+    });
+    await settle();
+
+    const previewPane = target.querySelector<HTMLElement>('.preview-pane')!;
+    previewPane.scrollLeft = 20;
+    previewPane.scrollTop = 30;
+    const event = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 160,
+      clientY: 100,
+      deltaX: 8,
+      deltaY: 12
+    });
+    previewPane.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(previewPane.scrollLeft).toBe(28);
+    expect(previewPane.scrollTop).toBe(42);
+    expect(onScaleChange).not.toHaveBeenCalled();
+
+    await unmount(component);
+  });
 });
 
 async function settle(): Promise<void> {

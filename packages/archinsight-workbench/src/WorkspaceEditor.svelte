@@ -73,6 +73,7 @@
   export let onRefresh: () => void;
   export let onEditorSplitRatioChange: (ratio: number) => void;
   export let onDiagramVisibleScaleChange: (scale: number) => void;
+  export let onDiagramScaleChange: (scale: number) => void = () => {};
   export let onOpenDeclaration: (declaration: SourceLocation) => void;
   export let onBeginMessagesResize: (event: PointerEvent) => void;
   export let onEmptyAction: (action: EmptyWorkspaceAction) => void = () => {};
@@ -190,6 +191,7 @@
       {onEmptyAction}
       {onEditorSplitRatioChange}
       {onDiagramVisibleScaleChange}
+      {onDiagramScaleChange}
       {onOpenDeclaration}
       {quickActionMetadata}
       {findPathMode}
