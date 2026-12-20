@@ -28,6 +28,7 @@ const keywordTokens = new Set([
   'AS',
   'CONTEXT',
   'ENVIRONMENT',
+  'FLOW',
   'PROJECT',
   'IMPLEMENTATION'
 ]);

@@ -8,8 +8,12 @@ const HASH_SEEDS = [
 ] as const;
 
 export function linkedEdgeId(parts: readonly unknown[]): LinkedEdgeId {
+  return linkedOpaqueId("edge", parts) as LinkedEdgeId;
+}
+
+export function linkedOpaqueId(prefix: string, parts: readonly unknown[]): string {
   const identity = parts.map(identityPart).join("|");
-  return `edge-${HASH_SEEDS.map((seed) => hash(identity, seed)).join("")}`;
+  return `${prefix}-${HASH_SEEDS.map((seed) => hash(identity, seed)).join("")}`;
 }
 
 function identityPart(value: unknown): string {

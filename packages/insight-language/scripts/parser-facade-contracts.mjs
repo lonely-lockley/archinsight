@@ -17,6 +17,7 @@ const cases = [
   parsesOneCanonicalSourceModel,
   preservesRecoveredSyntaxAndRanges,
   derivesDefinitionAndDependencyMetadataFromSyntax,
+  derivesFlowRoleAndDependencyMetadata,
   keepsFormattingOutOfDependencyIdentity,
   centralizesGenericAntlrReflection,
 ];
@@ -156,6 +157,25 @@ deployment production
     projection("$this").metadata.derivedGraphSignature,
     projection("$to").metadata.derivedGraphSignature,
   );
+}
+
+function derivesFlowRoleAndDependencyMetadata() {
+  const parsed = parseInsightSource({
+    sourceName: "checkout.ai",
+    source: `flow checkout
+
+import storefront from context commerce
+
+storefront -> storefront
+`,
+  });
+
+  assert.equal(parsed.metadata.role, "flow");
+  assert.equal(parsed.metadata.contributesToSnapshot, false);
+  assert.match(parsed.metadata.dependencySignature, /^flow:checkout/m);
+  assert.match(parsed.metadata.supportDependencySignature, /import:storefront:commerce:/);
+  assert.doesNotMatch(parsed.metadata.supportDependencySignature, /flow:checkout/);
+  assert.match(parsed.metadata.derivedGraphSignature, /relation:storefront->storefront/);
 }
 
 function keepsFormattingOutOfDependencyIdentity() {

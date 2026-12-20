@@ -54,6 +54,7 @@ FROM        : 'from';
 AS          : 'as';
 CONTEXT     : 'context';
 ENVIRONMENT : 'environment';
+FLOW        : 'flow';
 PROJECT     : 'project';
 PROJECTION  : 'projection';
 FIXED       : 'fixed';

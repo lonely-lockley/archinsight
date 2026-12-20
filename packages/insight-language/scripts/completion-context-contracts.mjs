@@ -17,6 +17,11 @@ const cases = [
   wireUsesCompletionMarksOnlyImportedIdentifiersAsImported,
   typeCompletionDescribesCompatibleConstructors,
   topLevelCompletionSuggestsEnvironmentKeyword,
+  flowCompletionSuggestsParticipantsConstructorsAndImportsAtTopLevel,
+  flowCompletionSuggestsForwardAndReverseWireOperators,
+  flowCompletionFiltersTargetsUsingCustomWireTypes,
+  flowCompletionSuggestsOnlyTheSelectedWireAttributes,
+  flowCompletionSuggestsUnassignedRootMetadata,
   contextBodySuggestsExternalPrefixOperatorAtLineStart,
   contextBodySuggestsObjectExtensionAtLineStart,
   annotationCompletionWorksAfterAtPrefix,
@@ -226,6 +231,94 @@ define type BatchDelivery of DeliveryTarget
   });
 }
 
+function flowCompletionSuggestsParticipantsConstructorsAndImportsAtTopLevel() {
+  const result = completeAtMarker("flow checkout\n\n__CURSOR__", {
+    indexedIdentifiers: new Map([["payments", { label: "payments", type: "Service", imported: true }]]),
+  });
+  const labels = itemLabels(result);
+
+  for (const expected of ["import", "actor", "system", "service", "component", "payments"]) {
+    assert(labels.has(expected), `${expected} missing from ${[...labels].join(", ")}`);
+  }
+  for (const forbidden of ["context", "environment", "flow", "->", "name"] ) {
+    assert(!labels.has(forbidden), `${forbidden} leaked into ${[...labels].join(", ")}`);
+  }
+}
+
+function flowCompletionSuggestsForwardAndReverseWireOperators() {
+  const indexedIdentifiers = new Map([
+    ["storefront", { label: "storefront", type: "Service", imported: true }],
+    ["payments", { label: "payments", type: "Service", imported: true }],
+  ]);
+  const operators = completeAtMarker("flow checkout\n\nstorefront __CURSOR__", { indexedIdentifiers });
+  assert.deepEqual([...itemLabels(operators)].sort(), ["->", "<-", "<~", "~>"].sort());
+
+  const targets = itemLabels(completeAtMarker("flow checkout\n\nstorefront <- __CURSOR__", { indexedIdentifiers }));
+  assert.deepEqual([...targets].sort(), ["payments", "storefront"]);
+}
+
+function flowCompletionFiltersTargetsUsingCustomWireTypes() {
+  const snapshotResult = buildLanguageSnapshotResultFromSources([
+    source("flow_completion.ai", `
+define type Producer of Element
+    constructor producer
+    capability = "flow-participant"
+
+define type Consumer of Element
+    constructor consumer
+    capability = "flow-participant"
+
+define operator Delivery of Wire
+    constructor +> Consumer
+        on Producer
+`),
+  ], [coreLanguageSnapshot]);
+  assert.deepEqual(snapshotResult.diagnostics, []);
+  const indexedIdentifiers = new Map([
+    ["publisher", { label: "publisher", type: "Producer", imported: true }],
+    ["subscriber", { label: "subscriber", type: "Consumer", imported: true }],
+    ["other", { label: "other", type: "Producer", imported: true }],
+  ]);
+
+  const operators = itemLabels(completeAtMarker("flow delivery\n\npublisher __CURSOR__", {
+    snapshot: snapshotResult.snapshot,
+    indexedIdentifiers,
+  }));
+  assert(operators.has("+>"), [...operators].join(", "));
+
+  const targets = itemLabels(completeAtMarker("flow delivery\n\npublisher +> __CURSOR__", {
+    snapshot: snapshotResult.snapshot,
+    indexedIdentifiers,
+  }));
+  assert.deepEqual([...targets], ["subscriber"]);
+}
+
+function flowCompletionSuggestsOnlyTheSelectedWireAttributes() {
+  const indexedIdentifiers = new Map([
+    ["storefront", { label: "storefront", type: "Service", imported: true }],
+    ["payments", { label: "payments", type: "Service", imported: true }],
+  ]);
+  const labels = itemLabels(completeAtMarker(`flow checkout
+
+storefront -> payments
+    __CURSOR__`, { indexedIdentifiers }));
+
+  for (const expected of ["call", "technology", "description", "model", "deployment"]) {
+    assert(labels.has(expected), `${expected} missing from ${[...labels].join(", ")}`);
+  }
+  for (const forbidden of ["via", "name", "import", "actor"]) {
+    assert(!labels.has(forbidden), `${forbidden} leaked into ${[...labels].join(", ")}`);
+  }
+}
+
+function flowCompletionSuggestsUnassignedRootMetadata() {
+  const labels = itemLabels(completeAtMarker(`flow checkout
+    name = Checkout
+    __CURSOR__`));
+
+  assert.deepEqual([...labels], ["description"]);
+}
+
 function contextBodySuggestsExternalPrefixOperatorAtLineStart() {
   const sourceWithCursor = `
 context test
@@ -409,6 +502,7 @@ function topLevelCompletionSuggestsEnvironmentKeyword() {
 
   assert(labels.has("environment"), [...labels].join(", "));
   assert(labels.has("context"), [...labels].join(", "));
+  assert(labels.has("flow"), [...labels].join(", "));
 }
 
 function edgeListOperatorsCompleteAfterNestedObjectAttribute() {

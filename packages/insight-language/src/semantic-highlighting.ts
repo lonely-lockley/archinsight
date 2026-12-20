@@ -80,6 +80,7 @@ const keywordTokens = new Set([
   "AS",
   "CONTEXT",
   "ENVIRONMENT",
+  "FLOW",
   "PROJECT",
   "IMPLEMENTATION",
 ]);
@@ -155,6 +156,9 @@ function classifyTree(
       break;
     case "environmentDeclaration":
       markFirstChildRule(tree, "environmentDeclarationName", ruleNames, classifications, "variable", ["declaration"]);
+      break;
+    case "flowDeclaration":
+      markFirstChildRule(tree, "flowDeclarationName", ruleNames, classifications, "variable", ["declaration"]);
       break;
     case "namedImportDeclaration":
       markFirstChildRule(tree, "identifierReference", ruleNames, classifications, "variable");

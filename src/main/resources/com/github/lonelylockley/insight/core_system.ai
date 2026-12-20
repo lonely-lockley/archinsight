@@ -1,4 +1,5 @@
 define type SystemElement of BoundaryElement
+    capability = "flow-participant"
 
 define type Actor of SystemElement
     constructor actor

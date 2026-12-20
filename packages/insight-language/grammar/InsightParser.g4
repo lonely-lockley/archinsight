@@ -5,7 +5,7 @@ options {
 }
 
 insight
-    : trivia* (definitionFile | architectureFile)? EOF
+    : trivia* (definitionFile | architectureFile | flowFile)? EOF
     ;
 
 definitionFile
@@ -15,6 +15,18 @@ definitionFile
 architectureFile
     : contextDeclaration architectureTopLevelItem*
     | environmentFile
+    ;
+
+flowFile
+    : flowDeclaration flowTopLevelItem*
+    ;
+
+flowTopLevelItem
+    : namedImportDeclaration
+    | annotatedObjectDeclaration
+    | relationInvocation
+    | invalidRelationInvocation
+    | trivia
     ;
 
 environmentFile
@@ -43,6 +55,14 @@ contextDeclaration
 
 environmentDeclaration
     : ENVIRONMENT environmentDeclarationName note? EOL objectBody?
+    ;
+
+flowDeclaration
+    : FLOW flowDeclarationName note? EOL flowMetadataBody?
+    ;
+
+flowMetadataBody
+    : INDENT (assignment | commentLine | EOL)* DEDENT
     ;
 
 annotatedObjectDeclaration
@@ -266,6 +286,7 @@ constructorName
     : identifier
     | CONTEXT
     | ENVIRONMENT
+    | FLOW
     ;
 
 attributeDeclaration
@@ -342,6 +363,10 @@ contextDeclarationName
     ;
 
 environmentDeclarationName
+    : identifier
+    ;
+
+flowDeclarationName
     : identifier
     ;
 

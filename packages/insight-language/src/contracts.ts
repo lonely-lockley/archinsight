@@ -31,6 +31,7 @@ import type { IndexedGraph } from "./indexed-graph.js";
 import type { BuiltinDiagramView, QueryViewPipelineDefinition } from "./builtin-views.js";
 
 export type LinkedEdgeId = string;
+export type LinkedFlowInteractionId = string;
 
 export interface CompletionItem {
   readonly label: string;
@@ -243,6 +244,54 @@ export interface LinkedImport {
   readonly declaration?: SourceLocation;
 }
 
+export interface LinkedFlowParticipant {
+  readonly id: string;
+  readonly localId: string;
+  readonly kind: "imported" | "local";
+  readonly elementId?: string;
+  readonly type: string;
+  readonly constructor: string;
+  readonly sourceIdentity: string;
+  readonly declaration?: SourceLocation;
+  readonly attributes: Readonly<Record<string, readonly string[]>>;
+}
+
+export interface LinkedFlowInteraction {
+  readonly id: LinkedFlowInteractionId;
+  readonly ordinal: number;
+  readonly left: string;
+  readonly right: string;
+  readonly logicalSource: string;
+  readonly logicalTarget: string;
+  readonly traversalSource: string;
+  readonly traversalTarget: string;
+  readonly type: string;
+  readonly operator: string;
+  readonly authoredOperator: string;
+  readonly traversalDirection: "forward" | "reverse";
+  readonly sourceIdentity: string;
+  readonly declaration?: SourceLocation;
+  readonly attributes: Readonly<Record<string, readonly string[]>>;
+  readonly matchedEdgeIds: readonly LinkedEdgeId[];
+  readonly conformance: "matched" | "missing" | "ambiguous" | "local" | "unresolved";
+}
+
+export interface LinkedFlow {
+  readonly id: string;
+  readonly sourceIdentity: string;
+  readonly declaration?: SourceLocation;
+  readonly attributes: Readonly<Record<string, readonly string[]>>;
+  readonly participants: readonly LinkedFlowParticipant[];
+  readonly interactions: readonly LinkedFlowInteraction[];
+}
+
+export interface FlowEdgeParticipation {
+  readonly flowId: string;
+  readonly interactionId: LinkedFlowInteractionId;
+  readonly ordinal: number;
+  readonly traversalDirection: "forward" | "reverse";
+}
+
 export interface LinkedEdge {
   readonly id: LinkedEdgeId;
   readonly source: string;
@@ -395,6 +444,8 @@ export interface LinkProjectResult {
   readonly elements: readonly LinkedElement[];
   readonly imports: readonly LinkedImport[];
   readonly edges: readonly LinkedEdge[];
+  readonly flows: readonly LinkedFlow[];
+  readonly flowParticipationsByEdge: Readonly<Record<LinkedEdgeId, readonly FlowEdgeParticipation[]>>;
   readonly tabRoots: Readonly<Record<string, readonly string[]>>;
   readonly duplicateEdges: readonly DuplicateLinkedEdgeGroup[];
   readonly presentations: Readonly<Record<string, ResolvedPresentation>>;
@@ -481,7 +532,7 @@ export interface ElementFrame {
 }
 
 export interface CompletionScope {
-  readonly mode: "ambiguous" | "definition" | "architecture";
+  readonly mode: "ambiguous" | "definition" | "architecture" | "flow";
   readonly contextId?: string;
   readonly visibleContexts: ReadonlySet<string>;
   readonly rootTypes?: ReadonlyMap<string, string>;

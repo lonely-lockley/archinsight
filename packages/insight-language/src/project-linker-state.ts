@@ -134,6 +134,11 @@ export class ProjectLinkerState {
     );
     const removedNodes = new Set(impacts.flatMap((impact) => [...impact.removedNodes]));
     const dependentSources = new Set(impacts.flatMap((impact) => [...impact.dependentSources]));
+    const flowDependentSources = resultFlowDependentSources(previous, removedNodes);
+    for (const source of flowDependentSources) {
+      dependentSources.add(source);
+    }
+    const flowDependencyChanged = flowDependentSources.size > 0;
     if (derivedGraphSurfaceChanged) {
       for (const source of resultDependentSources(previous, removedNodes)) {
         dependentSources.add(source);
@@ -153,17 +158,17 @@ export class ProjectLinkerState {
     // one-source incremental path even when many consumers use the provider.
     let affectedSources: ReadonlySet<string> = addingSource
       ? new Set([...this.sourcesByName.keys(), ...replacementNames])
-      : derivedGraphSurfaceChanged
+      : derivedGraphSurfaceChanged || flowDependencyChanged
         ? new Set([...replacementNames, ...dependentSources])
         : replacementNames;
     let supportSources = this.relinkSupportSources(
       previous,
       affectedSources,
       preservedReferences,
-      addingSource || derivedGraphSurfaceChanged,
+      addingSource || derivedGraphSurfaceChanged || flowDependencyChanged,
     );
     let partialResult = linkSupportSources(supportSources);
-    const dependencySurfaceChanged = addingSource || derivedGraphSurfaceChanged || [...replacementNames].some((source) =>
+    const dependencySurfaceChanged = addingSource || derivedGraphSurfaceChanged || flowDependencyChanged || [...replacementNames].some((source) =>
       !sameDependencySurface(previous.graph, partialResult.graph, source)
     );
     if (!addingSource && dependencySurfaceChanged) {
@@ -301,6 +306,12 @@ export class ProjectLinkerState {
 
 function resultReferencedNodes(result: LinkProjectResult, source: string): ReadonlySet<string> {
   const referenced = new Set(result.graph.sourceContribution(source)?.referencedNodes ?? []);
+  for (const flow of result.flows) {
+    if (flow.sourceIdentity !== source) continue;
+    for (const participant of flow.participants) {
+      if (participant.elementId !== undefined) referenced.add(participant.elementId);
+    }
+  }
   for (const element of result.elements) {
     if (element.sourceIdentity === source) {
       for (const owner of element.sharedInfrastructureOwners ?? []) referenced.add(owner);
@@ -323,6 +334,11 @@ function resultDependentSources(
     return new Set();
   }
   const dependent = new Set<string>();
+  for (const flow of result.flows) {
+    if (flow.participants.some((participant) => participant.elementId !== undefined && targets.has(participant.elementId))) {
+      dependent.add(flow.sourceIdentity);
+    }
+  }
   for (const element of result.elements) {
     if (element.sharedInfrastructureOwners?.some((id) => targets.has(id)) || referencesAny(element.referenceAttributes, element.attributes, targets)) {
       dependent.add(element.sourceIdentity);
@@ -334,6 +350,17 @@ function resultDependentSources(
     }
   }
   return dependent;
+}
+
+function resultFlowDependentSources(
+  result: LinkProjectResult,
+  targets: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (targets.size === 0) return new Set();
+  return new Set(result.flows
+    .filter((flow) => flow.participants.some((participant) =>
+      participant.elementId !== undefined && targets.has(participant.elementId)))
+    .map((flow) => flow.sourceIdentity));
 }
 
 function addReferenceAttributeValues(
@@ -378,6 +405,7 @@ function sourceResultSignature(result: LinkProjectResult, source: string): strin
     elements: result.elements.filter((item) => item.sourceIdentity === source).sort(byJson),
     imports: result.imports.filter((item) => item.sourceIdentity === source).sort(byJson),
     edges: result.edges.filter((item) => item.sourceIdentity === source).sort(byJson),
+    flows: result.flows.filter((item) => item.sourceIdentity === source).sort(byJson),
     tabRoots: result.tabRoots[source] ?? [],
     graph: contribution === undefined ? undefined : {
       nodes: [...contribution.ownedNodes].flatMap((id) => {
@@ -450,6 +478,22 @@ function mergeResults(
   const elements = replaceBySource(previous.elements, partial.elements, relinkedSources, (element) => element.sourceIdentity);
   const imports = replaceBySource(previous.imports, partial.imports, relinkedSources, (item) => item.sourceIdentity);
   const edges = replaceBySource(previous.edges, partial.edges, relinkedSources, (edge) => edge.sourceIdentity);
+  const flows = replaceBySource(previous.flows, partial.flows, relinkedSources, (flow) => flow.sourceIdentity);
+  const flowParticipationsByEdge = Object.fromEntries(flows.flatMap((flow) =>
+    flow.interactions.flatMap((interaction) => interaction.conformance === "matched"
+      ? interaction.matchedEdgeIds.map((edgeId) => [edgeId, {
+          flowId: flow.id,
+          interactionId: interaction.id,
+          ordinal: interaction.ordinal,
+          traversalDirection: interaction.traversalDirection,
+        }] as const)
+      : []))
+    .reduce((entries, [edgeId, participation]) => {
+      const current = entries.get(edgeId) ?? [];
+      current.push(participation);
+      entries.set(edgeId, current);
+      return entries;
+    }, new Map<string, Array<{ flowId: string; interactionId: string; ordinal: number; traversalDirection: "forward" | "reverse" }>>()));
   return {
     diagnostics: replaceBySource(previous.diagnostics, partial.diagnostics, relinkedSources, (diagnostic) => diagnostic.sourceName),
     graph,
@@ -457,6 +501,8 @@ function mergeResults(
     elements,
     imports,
     edges,
+    flows,
+    flowParticipationsByEdge,
     tabRoots: mergeTabRoots(previous.tabRoots, partial.tabRoots, relinkedSources),
     duplicateEdges: duplicateLinkedEdges(edges),
     presentations: partial.presentations,

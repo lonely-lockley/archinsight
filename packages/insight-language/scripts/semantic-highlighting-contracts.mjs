@@ -13,6 +13,7 @@ const cases = [
   highlightsSharedDeploymentBindings,
   highlightsContextDeclarationWhileTyping,
   highlightsEnvironmentDeclarationAndImports,
+  highlightsFlowDeclarationAndInteractions,
   highlightsAbstractTypeModifier,
   highlightsAttributeNamesWhenValueIsInvalid,
   highlightsAnnotationNameWithoutAnnotationValue,
@@ -126,6 +127,27 @@ import gateway from environment prod as prod_gateway
   assertToken(tokens, "prod", "variable", ["declaration"]);
   assertToken(tokens, "prod", "variable");
   assertToken(tokens, "prod_gateway", "variable", ["declaration"]);
+}
+
+function highlightsFlowDeclarationAndInteractions() {
+  const source = `
+flow checkout
+
+import storefront from context commerce
+
+actor customer
+    name = Customer
+
+customer -> storefront
+    description = Starts checkout
+customer <- storefront
+`.trimStart();
+  const tokens = tokensByText(source);
+
+  assertToken(tokens, "flow", "keyword");
+  assertToken(tokens, "checkout", "variable", ["declaration"]);
+  assertToken(tokens, "->", "operator");
+  assertToken(tokens, "<-", "operator");
 }
 
 function highlightsAbstractTypeModifier() {

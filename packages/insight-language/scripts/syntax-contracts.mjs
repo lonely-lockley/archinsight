@@ -10,6 +10,8 @@ const cases = [
   parsesArchitectureFile,
   parsesArchitectureWithComponentStyleNestedElements,
   parsesEmptyContextWithoutOptionalName,
+  parsesFlowFileWithMixedParticipantsAndDirections,
+  parsesFlowFileWithoutTrailingNewline,
   parsesContextWithMultipleSystems,
   parsesNestedElementsThroughAnonymousLists,
   parsesNamedPrefixOperatorInvocation,
@@ -114,6 +116,36 @@ system archinsight_editor
 
 function parsesEmptyContextWithoutOptionalName() {
   assertParses("context empty");
+}
+
+function parsesFlowFileWithMixedParticipantsAndDirections() {
+  assertParses(`
+flow checkout
+    name = Checkout
+
+import storefront from context commerce
+import payments from context billing
+
+actor customer
+    name = Customer
+
+customer -> storefront
+    description = Starts checkout
+storefront ~> payments
+    via = payment_requested
+storefront <~ payments
+    via = payment_accepted
+customer <- storefront
+    description = Confirms checkout
+`);
+}
+
+function parsesFlowFileWithoutTrailingNewline() {
+  assertParses(`flow checkout
+
+import storefront from context commerce
+
+storefront -> storefront`);
 }
 
 function parsesContextWithMultipleSystems() {

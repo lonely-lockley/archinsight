@@ -124,6 +124,12 @@ test('technology icon annotation is highlighted and has a supported picker comma
     command === 'archinsight.selectTechnologyIcon' && title.endsWith('Select Technology Icon')));
 });
 
+test('flow roots and reverse flow operators are highlighted', () => {
+  const grammar = json('syntaxes/insight.tmLanguage.json');
+  assert(grammar.repository.keywords.patterns.some(({ match }) => match.includes('flow')));
+  assert(grammar.repository.operators.patterns.some(({ match }) => match.includes('<~')));
+});
+
 test('project structure uses the canonical language-core builders', () => {
   assert(extensionSource.includes('buildProjectStructure'));
   assert(extensionSource.includes('buildTypeHierarchy'));

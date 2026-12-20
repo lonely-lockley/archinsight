@@ -223,6 +223,9 @@ function createCompletionScope(
   const architecture = input.tree === undefined
     ? undefined
     : firstDescendantByRule(input.tree, "architectureFile", input.ruleNames);
+  const flowFile = input.tree === undefined
+    ? undefined
+    : firstDescendantByRule(input.tree, "flowFile", input.ruleNames);
   if (architecture !== undefined) {
     const contextDeclaration = firstChildByRule(architecture, "contextDeclaration", input.ruleNames);
     const environmentFile = firstChildByRule(architecture, "environmentFile", input.ruleNames);
@@ -295,6 +298,25 @@ function createCompletionScope(
     if (contextBody !== undefined) {
       processBody(contextBody, CONTEXT, undefined, cursorOffset, cursor, typeSystem, state, input.ruleNames, undefined);
     }
+  } else if (flowFile !== undefined) {
+    const declaration = firstChildByRule(flowFile, "flowDeclaration", input.ruleNames);
+    const name = declaration === undefined ? undefined : firstChildByRule(declaration, "flowDeclarationName", input.ruleNames);
+    if (name !== undefined && startsBefore(name, cursorOffset)) {
+      state.contextId = textOf(name);
+    }
+    const metadata = declaration === undefined ? undefined : firstChildByRule(declaration, "flowMetadataBody", input.ruleNames);
+    if (metadata !== undefined && contains(metadata, cursorOffset, cursor)) {
+      const flowType = typeSystem.findConstructor("flow", "Nothing")?.ownerType ?? "Flow";
+      const frame = mutableFrame(indentLevel(declaration!), flowType);
+      for (const assignment of directChildrenByRule(metadata, "assignment", input.ruleNames)) {
+        const attribute = firstChildByRule(assignment, "attributeName", input.ruleNames);
+        if (attribute !== undefined && startsBefore(attribute, cursorOffset)) frame.assignedAttributes.add(textOf(attribute));
+      }
+      state.frames.unshift(frame);
+    }
+    for (const item of directChildrenByRule(flowFile, "flowTopLevelItem", input.ruleNames)) {
+      processFlowItem(item, cursorOffset, cursor, typeSystem, state, input.ruleNames);
+    }
   } else {
     processLineFallbackScope(input.source, cursorOffset, typeSystem, state);
   }
@@ -320,6 +342,44 @@ function createCompletionScope(
       ? {}
       : { currentOperatorSpelling: state.currentOperatorSpelling }),
   };
+}
+
+function processFlowItem(
+  item: AntlrParseTreeLike,
+  cursorOffset: number,
+  cursor: CursorPosition,
+  typeSystem: TypeSystem,
+  state: FileContextState,
+  ruleNames: readonly string[],
+): void {
+  if (!startsBefore(item, cursorOffset)) return;
+  const annotated = firstChildByRule(item, "annotatedObjectDeclaration", ruleNames);
+  const object = annotated === undefined ? undefined : firstChildByRule(annotated, "objectDeclaration", ruleNames);
+  if (object !== undefined) {
+    processElementDeclaration(object, "Element", "Element", cursorOffset, cursor, typeSystem, state, ruleNames);
+    return;
+  }
+  const relation = firstChildByRule(item, "relationInvocation", ruleNames);
+  if (relation === undefined || !contains(relation, cursorOffset, cursor)) return;
+  const terms = directChildrenByRule(relation, "relationTerm", ruleNames);
+  const leftReference = terms[0] === undefined ? undefined : firstChildByRule(terms[0], "relationReference", ruleNames);
+  const rightReference = terms[1] === undefined ? undefined : firstChildByRule(terms[1], "relationReference", ruleNames);
+  const operatorNode = firstChildByRule(relation, "operatorIdentifier", ruleNames);
+  const authoredOperator = operatorNode === undefined ? undefined : textOf(operatorNode);
+  const operator = authoredOperator === "<-" ? "->" : authoredOperator === "<~" ? "~>" : authoredOperator;
+  const leftType = leftReference === undefined ? undefined : state.visibleIdentifiers.get(textOf(leftReference))?.type;
+  const rightType = rightReference === undefined ? undefined : state.visibleIdentifiers.get(textOf(rightReference))?.type;
+  const edgeType = operator === undefined || leftType === undefined || rightType === undefined
+    ? undefined
+    : typeSystem.operatorConstructor(operator, leftType, rightType, "Wire")?.ownerType;
+  const completionTypes = edgeType === undefined ? ["Wire"] : [edgeType];
+  state.currentOperatorSpelling = operator;
+  const frame = mutableFrame(indentLevel(relation), completionTypes[0]!, completionTypes);
+  for (const assignment of directChildrenByRule(relation, "assignment", ruleNames)) {
+    const attribute = firstChildByRule(assignment, "attributeName", ruleNames);
+    if (attribute !== undefined && startsBefore(attribute, cursorOffset)) frame.assignedAttributes.add(textOf(attribute));
+  }
+  state.operatorFrames.unshift(frame);
 }
 
 function enrichLocalIdentifierDocumentation(
@@ -883,6 +943,10 @@ function inferMode(
   if (syntax.ruleStack.includes("architectureFile")
     || (tree !== undefined && firstDescendantByRule(tree, "architectureFile", ruleNames) !== undefined)) {
     return "architecture";
+  }
+  if (syntax.ruleStack.includes("flowFile")
+    || (tree !== undefined && firstDescendantByRule(tree, "flowFile", ruleNames) !== undefined)) {
+    return "flow";
   }
   if (tree !== undefined && firstDescendantByRule(tree, "definitionFile", ruleNames) !== undefined) {
     return "definition";
