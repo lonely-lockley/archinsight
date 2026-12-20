@@ -85,7 +85,15 @@ deployment production
 
 The environment is the root scope for concrete deployments and infrastructure. Its identifier provides the namespace used when logical architecture refers to deployments from that environment. An environment source has exactly one `environment <id>` header. Top-level `deployment` declarations that follow are attached to that environment, and one source may contain several of them. A second environment requires another source file.
 
-A project can define a specialized descendant of the built-in `Environment` type to declare organization-specific infrastructure slots. When there is one such subtype, the linker uses it for environment roots. When several subtypes exist, the named slots filled by the environment and its deployments identify the compatible schema; if they do not identify one subtype unambiguously, the linker reports `DOCUMENT_AGGREGATE_SCHEMA_AMBIGUOUS` instead of silently choosing a schema. A project-wide `extend type Environment` applies one slot contract to every environment, while `define type ApplicationEnvironment of Environment` creates an isolated schema. Both forms are valid, but they have different scope.
+`Environment` provides the physical namespace and owns its concrete
+deployments. Infrastructure slot contracts belong to `Deployment` types. Use
+`extend type Deployment` for one project-wide contract, or derive deployment
+types with their own constructors when application, data, or other deployment
+families need different required slots. `DeploymentProfile.appliesTo` selects
+concrete deployment instances; profile actions are checked against each
+selected instance's actual type. Environment-owned slot declarations from
+older projects remain supported as a compatibility form and are validated on
+the deployments inside that environment.
 
 A source uses one root form. Context sources describe logical ownership and dependencies, while environment sources describe the physical inventory into which that architecture can be deployed. The linker combines both kinds of source into the same project model, allowing deployment profiles and projections to connect logical elements with concrete infrastructure.
 

@@ -17,9 +17,9 @@ Do not use an infrastructure slot directly in a wire deployment. Reference the s
 ## Inventory and profiles
 
 ```insight
-define type ApplicationEnvironment of Environment
-    Compute compute
-    Storage database
+extend type Deployment
+    required Compute compute
+    required Storage database
     Broker events
     NetworkConnection publicGateway
 ```
@@ -40,7 +40,7 @@ deployment production
             name = Kafka
 ```
 
-Deployments are top-level siblings after the environment header. A second environment requires a second source file.
+Deployments are top-level siblings after the environment header. A second environment requires a second source file. Required slots are validated on each deployment, not on the environment header.
 
 ```insight
 context shop
@@ -60,7 +60,7 @@ system commerce
             uses regional
 ```
 
-`appliesTo` contains concrete `Deployment` references, not environments. Every selected deployment must supply compatible values for every referenced slot. Profiles may overlap in environment but not in the same concrete deployment when applied to one element.
+`appliesTo` contains concrete `Deployment` references, not environments. Every selected deployment must supply compatible values for every referenced slot. The deployment's actual type owns that slot contract. When deployment families need different contracts, derive types from `Deployment`, give each a constructor, and use those constructors under the same environment. Profiles may overlap in environment but not in the same concrete deployment when applied to one element.
 
 Choose one deployment owner level per system. Deploy the system as a whole or deploy its individual containers and services. Mixing levels, even through an extension or in disjoint environments, produces `DEPLOYMENT_OWNERSHIP_CONFLICT`. Wire routes belong to the relationship and can be selected at either level. For a wire to or from a container inside a whole-deployed system, keep the container as the logical endpoint. D1, D2 and legacy Deployment use the system’s physical placement for both synchronous and broker routes.
 

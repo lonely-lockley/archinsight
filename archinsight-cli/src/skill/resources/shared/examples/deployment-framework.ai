@@ -1,4 +1,4 @@
-define type ApplicationEnvironment of Environment
+extend type Deployment
     ServiceProvider cloud
     Compute compute
     Storage storage

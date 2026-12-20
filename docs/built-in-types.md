@@ -61,7 +61,7 @@ Type names are case-sensitive, so `Text` is the only valid spelling of this buil
 
 ### `TypeSlotReference`
 
-`TypeSlotReference` lets deployment descriptions refer to an infrastructure slot declared by an environment type. In expressions such as `runsOn compute` and `uses storage`, the names `compute` and `storage` identify the kind of infrastructure required by the logical element. A concrete environment later supplies the value for that slot.
+`TypeSlotReference` lets deployment descriptions refer to an infrastructure slot declared by a deployment type. In expressions such as `runsOn compute` and `uses storage`, the names `compute` and `storage` identify the kind of infrastructure required by the logical element. Each concrete deployment selected by the profile supplies the value for that slot.
 
 Slot references guide deployment mapping and do not appear as nodes or relationships in a diagram.
 
@@ -185,9 +185,9 @@ service catalog
 
 `DeploymentElement` is the abstract boundary-level base for deployment concepts. The deployment library adds a `deployment` action list to `System` and `ContainerElement`, inherited by their descendants (including containers and services). `Wire` has its own deployment action list for network usage. Components and code elements are deployed as part of their containing container. Actors, profiles, environments, and infrastructure do not have this named list.
 
-`Environment` represents a deployment scope such as a region, account, cluster estate, or operational environment. It has a name and optional region and owns deployment elements. Projects commonly derive an organization-specific environment type and add typed infrastructure slots such as compute, storage, gateways, or brokers.
+`Environment` represents a deployment scope such as a region, account, cluster estate, or operational environment. It has a name and optional region, provides the inventory namespace, and owns deployment elements.
 
-`Deployment` represents a concrete deployment within an environment. It can contain further deployment elements and fill the infrastructure slots declared by the environment framework.
+`Deployment` represents a concrete deployment within an environment. Projects extend it with a shared infrastructure slot contract or derive concrete deployment types with their own constructors and contracts. Required slots are validated on each deployment instance.
 
 An environment source uses exactly one environment as its root scope and declares one or more concrete deployments within that scope:
 
@@ -203,7 +203,7 @@ deployment production
         name = Kubernetes cluster
 ```
 
-`InfrastructureComponent` is the base concrete type for physical or managed infrastructure. It can describe its technology, contain other infrastructure components, refer to a runtime parent through `runsOn`, and define a `route:` from its consumer to the component. Its `runsOn:` attribute stores a typed reference to a concrete named infrastructure instance, so an anonymous `_` object cannot be its target. The similarly spelled `runsOn compute` invocation in a `DeploymentProfile` names an environment slot and resolves a concrete instance for each selected deployment.
+`InfrastructureComponent` is the base concrete type for physical or managed infrastructure. It can describe its technology, contain other infrastructure components, refer to a runtime parent through `runsOn`, and define a `route:` from its consumer to the component. Its `runsOn:` attribute stores a typed reference to a concrete named infrastructure instance, so an anonymous `_` object cannot be its target. The similarly spelled `runsOn compute` invocation in a `DeploymentProfile` names a deployment slot and resolves a concrete instance for each selected deployment.
 
 The core library provides several specialized infrastructure types:
 
@@ -212,9 +212,9 @@ The core library provides several specialized infrastructure types:
 - `NetworkConnection` represents infrastructure that can project a logical relationship into a physical route. The base type remains hidden from the default rendered diagram.
 - `Broker` specializes `NetworkConnection` for message brokers and event infrastructure, adds an optional address, and is visible when its projection places it on a physical path. Project-specific broker types should derive from `Broker`.
 
-`DeploymentProfile` maps systems and containers to one or more concrete deployments through its required `appliesTo` list. Reusable `runsOn` and `uses` invocations describe the environment capabilities required by the mapped element. The profile supplies deployment instructions and is hidden by its default presentation.
+`DeploymentProfile` maps systems and containers to one or more concrete deployments through its required `appliesTo` list. Reusable `runsOn` and `uses` invocations describe the deployment capabilities required by the mapped element. The selected deployment's actual type determines which slots are available. The profile supplies deployment instructions and is hidden by its default presentation.
 
-`ProjectionTerm`, `SourceProjectionTerm`, and `TargetProjectionTerm` describe the steps used to turn a logical dependency into a physical path. They can refer to the logical endpoints, the current infrastructure component, its attributes, or a slot supplied by the environment. These terms guide projection and are not rendered as architecture elements.
+`ProjectionTerm`, `SourceProjectionTerm`, and `TargetProjectionTerm` describe the steps used to turn a logical dependency into a physical path. They can refer to the logical endpoints, the current infrastructure component, its attributes, or a slot supplied by a deployment in the environment. These terms guide projection and are not rendered as architecture elements.
 
 Together, these types keep logical architecture and deployment inventory in one linked model. C1, C2, and C3 views can follow the logical hierarchy, while Deployment queries include the concrete infrastructure and projected physical relationships relevant to the selected deployment scope.
 

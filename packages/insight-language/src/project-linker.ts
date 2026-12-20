@@ -18,6 +18,7 @@ import type {
   ProjectionOrigin,
   ProjectionTermDefinition,
   SourceLocation,
+  AttributeDefinition,
 } from "./contracts.js";
 import { InsightParser } from "./generated/InsightParser.js";
 import { elementTypeOrKindIsExplicitlyExternal } from "./externality.js";
@@ -60,6 +61,10 @@ import {
   OPERATOR_CAPABILITIES,
   TYPE_CAPABILITIES,
 } from "./semantic-capabilities.js";
+import {
+  attributeValueType,
+  deploymentSlotSchemaTypes,
+} from "./deployment-slot-schema.js";
 import { resolveExplicitIcon } from "@archinsight/icons";
 import {
   measureLinkPhase,
@@ -315,6 +320,7 @@ interface DeploymentExpansionContext {
   readonly elementsByContextAndLocalId: ReadonlyMap<string, readonly ParsedElement[]>;
   readonly importsBySourceAndAlias: ReadonlyMap<string, ResolvedImport>;
   readonly linkedElementsById: Map<string, ParsedElement>;
+  readonly environmentRootsByContext: ReadonlyMap<string, ParsedElement>;
   readonly resolvedElementAttributes: Map<string, Readonly<Record<string, readonly ResolvedReferenceValue[]>>>;
   readonly effectiveDeploymentsByElementId: Map<string, readonly ParsedElement[]>;
   readonly typeSystem: TypeSystem;
@@ -552,6 +558,10 @@ function createLinkingWorkspace(
     elementsByContextAndLocalId,
     importsBySourceAndAlias,
     linkedElementsById,
+    environmentRootsByContext: new Map(elements
+      .filter((element) => element.parent === undefined
+        && typeSystem.typeHasCapability(element.type, TYPE_CAPABILITIES.environment))
+      .map((element) => [element.context, element])),
     resolvedElementAttributes,
     effectiveDeploymentsByElementId: new Map<string, readonly ParsedElement[]>(),
     typeSystem,
@@ -572,6 +582,7 @@ function createLinkingWorkspace(
     },
   };
   for (const element of elements) indexNestedSlot(deploymentContext.nestedSlots, element);
+  validateLegacyEnvironmentDeploymentSlots(deploymentContext);
   return {
     ...(profiler === undefined ? {} : { profiler }),
     documents,
@@ -1856,6 +1867,15 @@ function collectGroupingList(
     || typeSystem.anonymousListAttribute(ownerType) === undefined) {
     return false;
   }
+  if (aggregateGroupAttribute(typeSystem, root.type, ownerType, listName) === undefined) {
+    document.diagnostics.push({
+      code: "ATTRIBUTE_NOT_DECLARED",
+      message: `Attribute '${listName}' is not declared on type '${ownerType}'`,
+      sourceName: document.sourceName,
+      ...position(firstChild(list, "listName") ?? list, document.sourceName),
+    });
+    return true;
+  }
   if (collectImplicitAggregateGroupObject(list, listName, owner, root, document, typeSystem)) {
     return true;
   }
@@ -2879,7 +2899,8 @@ function resolveAttributes(
     for (const attribute of typeSystem.attributes(ownerType).values()) {
       if (attribute.required === true
       && scalarAttributes[attribute.name] === undefined
-      && attributes[attribute.name] === undefined) {
+      && attributes[attribute.name] === undefined
+      && !isLegacyEnvironmentDeploymentSlot(ownerType, attribute, typeSystem)) {
         diagnostics.push({
           code: "REQUIRED_ATTRIBUTE_MISSING",
           message: `Required attribute '${attribute.name}' is missing on type '${ownerType}'`,
@@ -3138,8 +3159,16 @@ function applyDeploymentAction(
     context.importsBySourceAndAlias,
   );
   const targetTypes = target !== undefined ? [target.type] : unique(resolutionDeployments
-    .flatMap((deployment) => deploymentSlotValues(deployment, action.targetId, context))
-    .flatMap((value) => value.element === undefined ? [] : [value.element.type]));
+    .flatMap((deployment) => {
+      const valueTypes = deploymentSlotValues(deployment, action.targetId, context)
+        .flatMap((value) => value.element === undefined ? [] : [value.element.type]);
+      if (valueTypes.length > 0) {
+        return valueTypes;
+      }
+      const attribute = deploymentSlotAttribute(deployment, action.targetId, context);
+      const declaredType = attribute === undefined ? undefined : attributeValueType(attribute);
+      return declaredType === undefined ? [] : [declaredType];
+    }));
   const candidates = deploymentOperatorCandidates(context.typeSystem, action.ownerType, action.operator, action.expectedType, targetTypes);
   const isUse = candidates.length > 0
     && candidates.every((operator) => context.typeSystem.operatorHasCapability(operator, OPERATOR_CAPABILITIES.deploymentUse));
@@ -3311,16 +3340,16 @@ function resolveDeploymentInfrastructure(
     });
     return [];
   }
-  if (!isDeclaredDeploymentInfrastructureSlot(action.targetId, context.typeSystem)) {
-    context.diagnostics.push({
-      code: "UNDECLARED_IDENTIFIER",
-      message: `Deployment slot '${action.targetId}' is not declared by any Environment type`,
-      sourceName: action.sourceName,
-      ...diagnosticPosition(action),
-    });
-    return [];
-  }
   if (deployments.length === 0) {
+    if (!isDeclaredDeploymentInfrastructureSlot(action.targetId, context.typeSystem)) {
+      context.diagnostics.push({
+        code: "UNDECLARED_IDENTIFIER",
+        message: `Deployment slot '${action.targetId}' is not declared by any Deployment type`,
+        sourceName: action.sourceName,
+        ...diagnosticPosition(action),
+      });
+      return [];
+    }
     if (wire) {
       return [];
     }
@@ -3334,6 +3363,16 @@ function resolveDeploymentInfrastructure(
   }
   const result: DeploymentUse[] = [];
   for (const deployment of deployments) {
+    const declaration = deploymentSlotAttribute(deployment, action.targetId, context);
+    if (declaration === undefined) {
+      context.diagnostics.push({
+        code: "UNDECLARED_IDENTIFIER",
+        message: `Deployment slot '${action.targetId}' is not declared on type '${deployment.type}'`,
+        sourceName: action.sourceName,
+        ...diagnosticPosition(action),
+      });
+      continue;
+    }
     const values = deploymentSlotValues(deployment, action.targetId, context);
     if (values.length === 0) {
       if (!wire) {
@@ -3360,10 +3399,7 @@ function isDeclaredDeploymentInfrastructureSlot(
   slotName: string,
   typeSystem: TypeSystem,
 ): boolean {
-  for (const type of typeSystem.declaredTypes()) {
-  if (!typeSystem.typeHasCapability(type, TYPE_CAPABILITIES.environment)) {
-      continue;
-    }
+  for (const type of deploymentSlotSchemaTypes(typeSystem)) {
     const attribute = typeSystem.attribute(type, slotName);
     if (attribute === undefined) {
       continue;
@@ -3377,6 +3413,67 @@ function isDeclaredDeploymentInfrastructureSlot(
     }
   }
   return false;
+}
+
+function deploymentSlotAttribute(
+  deployment: ParsedElement,
+  slotName: string,
+  context: DeploymentExpansionContext,
+): AttributeDefinition | undefined {
+  const deploymentAttribute = context.typeSystem.attribute(deployment.type, slotName);
+  if (deploymentAttribute !== undefined) {
+    return deploymentAttribute;
+  }
+  const environment = context.environmentRootsByContext.get(deployment.context);
+  return environment === undefined
+    ? undefined
+    : context.typeSystem.attribute(environment.type, slotName);
+}
+
+function isLegacyEnvironmentDeploymentSlot(
+  ownerType: string,
+  attribute: AttributeDefinition,
+  typeSystem: TypeSystem,
+): boolean {
+  if (!typeSystem.typeHasCapability(ownerType, TYPE_CAPABILITIES.environment)) {
+    return false;
+  }
+  const valueType = attributeValueType(attribute);
+  return valueType !== undefined
+    && typeSystem.typesWithCapability(TYPE_CAPABILITIES.infrastructure)
+      .some((infrastructureType) => typeSystem.isAssignable(valueType, infrastructureType));
+}
+
+function validateLegacyEnvironmentDeploymentSlots(context: DeploymentExpansionContext): void {
+  for (const environment of context.environmentRootsByContext.values()) {
+    const requiredSlots = [...context.typeSystem.attributes(environment.type).values()]
+      .filter((attribute) => attribute.required === true
+        && isLegacyEnvironmentDeploymentSlot(environment.type, attribute, context.typeSystem));
+    if (requiredSlots.length === 0) {
+      continue;
+    }
+    const deployments = context.elements.filter((element) =>
+      element.context === environment.context
+      && context.typeSystem.typeHasCapability(element.type, TYPE_CAPABILITIES.deployment));
+    for (const deployment of deployments) {
+      for (const slot of requiredSlots) {
+        // A declaration on the concrete deployment type owns the contract and
+        // shadows the compatibility declaration inherited from Environment.
+        if (context.typeSystem.attribute(deployment.type, slot.name) !== undefined) {
+          continue;
+        }
+        if (deploymentSlotValues(deployment, slot.name, context).length > 0) {
+          continue;
+        }
+        context.diagnostics.push({
+          code: "REQUIRED_ATTRIBUTE_MISSING",
+          message: `Required deployment slot '${slot.name}' from environment type '${environment.type}' is missing on deployment type '${deployment.type}'`,
+          sourceName: deployment.sourceName,
+          ...diagnosticPosition(deployment),
+        });
+      }
+    }
+  }
 }
 
 function materializeInfrastructureUse(

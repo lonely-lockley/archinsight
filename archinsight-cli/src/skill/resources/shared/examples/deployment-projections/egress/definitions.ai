@@ -1,4 +1,4 @@
-define type EgressEnvironment of Environment
+extend type Deployment
     Compute compute
     Egress egress
 

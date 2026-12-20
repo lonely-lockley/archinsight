@@ -1,4 +1,4 @@
-define type MonitoringEnvironment of Environment
+extend type Deployment
     Compute compute
     Monitoring observability
 

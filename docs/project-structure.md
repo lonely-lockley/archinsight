@@ -16,8 +16,8 @@ define type PublicApi of Service
 
     required Text owner
 
-extend type Environment
-    Compute compute
+extend type Deployment
+    required Compute compute
 
 define presentation PublicApi
     header = name

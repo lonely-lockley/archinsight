@@ -43,6 +43,7 @@ import {
 import { CONTEXT, EDGE, NOTHING, TypeSystem } from "./type-system.js";
 import { isOperatorInvocation, readOperatorInvocation } from "./operator-invocation.js";
 import { OPERATOR_CAPABILITIES, TYPE_CAPABILITIES } from "./semantic-capabilities.js";
+import { deploymentSlotAttributeTypes } from "./deployment-slot-schema.js";
 
 export interface AntlrAdapterInput {
   readonly source: string;
@@ -853,8 +854,7 @@ function deploymentActionOverrideTypes(
   const targetText = textOf(target);
   const identifierType = state.visibleIdentifiers.get(targetText)?.type;
   const targetTypes = identifierType === undefined
-    ? typeSystem.typesWithCapability(TYPE_CAPABILITIES.environment)
-      .flatMap((environmentType) => typeSlotAttributeTypes(typeSystem, environmentType, targetText))
+    ? deploymentSlotAttributeTypes(typeSystem, targetText)
     : [identifierType];
   return unique(targetTypes.filter((type) => {
     if (!typeSystem.typeHasCapability(type, TYPE_CAPABILITIES.infrastructure)) return false;
@@ -862,19 +862,6 @@ function deploymentActionOverrideTypes(
     return selected !== undefined && (typeSystem.operatorHasCapability(selected, OPERATOR_CAPABILITIES.deploymentUse)
       || typeSystem.operatorHasCapability(selected, OPERATOR_CAPABILITIES.deploymentPlacement));
   }));
-}
-
-function typeSlotAttributeTypes(
-  typeSystem: TypeSystem,
-  ownerBaseType: string,
-  attributeName: string,
-): readonly string[] {
-  return [ownerBaseType, ...typeSystem.descendantTypes(ownerBaseType)]
-    .flatMap((type) => {
-      const attribute = typeSystem.attribute(type, attributeName);
-      const valueType = attribute === undefined ? undefined : referenceAttributeValueType(attribute);
-      return valueType === undefined ? [] : [valueType];
-    });
 }
 
 function referenceAttributeValueType(attribute: { readonly type: string; readonly list?: boolean; readonly listElementType?: string }): string | undefined {

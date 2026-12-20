@@ -608,9 +608,18 @@ system application
         deployment:
             uses __CURSOR__
 `, { snapshot, contextIds: ["eu"] }));
-  for (const expected of ["globalProfile", "compute", "database", "internalNetwork", "publicGateway"]) {
+  for (const expected of ["globalProfile", "compute", "database", "internalNetwork", "publicGateway", "analyticsStorage", "broker"]) {
     assert(elementTarget.has(expected), `${expected} missing from ${[...elementTarget].join(", ")}`);
   }
+
+  const typedDeploymentBody = itemLabels(completeAtMarker(`
+environment eu
+    name = Europe
+
+analyticsDeployment analytics
+    __CURSOR__
+`, { snapshot }));
+  assert(typedDeploymentBody.has("analyticsStorage"), [...typedDeploymentBody].join(", "));
 
   const wireBody = itemLabels(completeAtMarker(`
 context app
@@ -782,6 +791,7 @@ deploymentProfile regional
     uses __CURSOR__
 `, options));
   assert.deepEqual([...useTargets].sort(), [
+    "analyticsStorage",
     "broker",
     "compute",
     "database",
@@ -798,6 +808,7 @@ deploymentProfile regional
     runsOn __CURSOR__
 `, options));
   assert.deepEqual([...placementTargets].sort(), [
+    "analyticsStorage",
     "broker",
     "compute",
     "database",
@@ -1570,12 +1581,19 @@ define type PublicGateway of NetworkConnection
 
     Text cidr
 
-define type TestEnvironment of Environment
+extend type Deployment
     Compute compute
     MysqlDatabase database
-    Broker broker
     NetworkConnection internalNetwork
     PublicGateway publicGateway
+
+define type AnalyticsDeployment of Deployment
+    constructor analyticsDeployment
+
+    Storage analyticsStorage
+
+define type TestEnvironment of Environment
+    Broker broker
 `),
   ], [coreLanguageSnapshot]);
   assert.deepEqual(result.diagnostics, []);

@@ -1,4 +1,4 @@
-define type BrokerEnvironment of Environment
+extend type Deployment
     Compute compute
     Broker events
 

@@ -13,6 +13,7 @@ import { lineContextAt, type LineContext } from "./line-context.js";
 import { tokenizeInsightSource, tokenName, tokenStart, tokenStop, tokenType } from "./parser-facade.js";
 import { CONTEXT, EDGE, NOTHING, PROJECTION_TERM, TYPE_SLOT_REFERENCE, TypeSystem } from "./type-system.js";
 import { ATTRIBUTE_CAPABILITIES, OPERATOR_CAPABILITIES, TYPE_CAPABILITIES } from "./semantic-capabilities.js";
+import { deploymentSlotAttributes } from "./deployment-slot-schema.js";
 import { searchTechnologyIcons } from "@archinsight/icons";
 
 const PRESENTATION_FIELDS = ["header", "subtitle", "body"];
@@ -669,8 +670,7 @@ function deploymentSlotItems(
   if (!typeSystem.typeHasCapability(targetType, TYPE_CAPABILITIES.infrastructure)) {
     return [];
   }
-  return uniqueByInsertText(typeSystem.typesWithCapability(TYPE_CAPABILITIES.environment)
-    .flatMap((type) => [...typeSystem.attributes(type).values()])
+  return uniqueByInsertText(deploymentSlotAttributes(typeSystem)
     .filter((attribute) => attribute.name !== "_")
     .filter((attribute) => {
       const valueType = referenceAttributeValueType(attribute);
