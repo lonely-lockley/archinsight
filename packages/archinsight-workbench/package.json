@@ -25,6 +25,7 @@
     "./diagram-quick-action-coordinator": "./src/diagram-quick-action-coordinator.ts",
     "./diagram-notice": "./src/diagram-notice.ts",
     "./diagram-viewport-gestures": "./src/diagram-viewport-gestures.ts",
+    "./diagram-transitions": "./src/diagram-transitions.ts",
     "./versioned-diagram-diff": "./src/versioned-diagram-diff.ts",
     "./versioned-diagram-diff-service": "./src/versioned-diagram-diff-service.ts",
     "./diagram-diff-picker": "./src/DiagramDiffRevisionPicker.svelte",

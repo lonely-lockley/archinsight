@@ -20,8 +20,20 @@
     scaleFromWheel,
     type DiagramWheelMotion
   } from './diagram-viewport-gestures';
+  import {
+    diagramTransitionSnapshot,
+    namespaceSvgIds,
+    updateDiagramTransitionHistory,
+    type DiagramTransition,
+    type DiagramTransitionRequest,
+    type DiagramTransitionSnapshot
+  } from './diagram-transitions';
+  import type { DiagramMode } from './workspace-types';
 
   export let svg: string | undefined;
+  export let diagramIdentity = 'diagram';
+  export let diagramMode: DiagramMode = 'c1';
+  export let transitionRequest: DiagramTransitionRequest | undefined = undefined;
   export let notice: DiagramNotice | undefined = undefined;
   export let scale = 1;
   export let fit = false;
@@ -48,6 +60,30 @@
   export let onDiagramQuickAction: (action: DiagramQuickActionId, elementId: string, anchor?: DiagramQuickActionAnchor) => void = () => {};
   export let onSelectPathTarget: (elementId: string) => void = () => {};
 
+  type DiagramCameraSnapshot = {
+    readonly scrollLeft: number;
+    readonly scrollTop: number;
+    readonly scale: number;
+    readonly fit: boolean;
+    readonly focalClientX: number;
+    readonly focalClientY: number;
+  };
+
+  type PendingCameraUpdate =
+    | { readonly kind: 'align'; readonly anchorIds: readonly string[]; readonly focalClientX: number; readonly focalClientY: number }
+    | { readonly kind: 'restore'; readonly snapshot: DiagramCameraSnapshot };
+
+  type OutgoingTransitionGeometry = {
+    readonly viewportLeft: number;
+    readonly viewportTop: number;
+    readonly width: number;
+    readonly height: number;
+    readonly anchorClientX: number;
+    readonly anchorClientY: number;
+    readonly originX: number;
+    readonly originY: number;
+  };
+
   let previewPane: HTMLDivElement;
   let svgHost: HTMLDivElement;
   let resizeObserver: ResizeObserver | undefined;
@@ -63,14 +99,44 @@
   let releaseWheelListener: (() => void) | undefined;
   let viewportUpdates = Promise.resolve();
   let destroyed = false;
+  let lastDiagramIdentity: string | undefined;
+  let lastDisplayedSvg: string | undefined;
+  let transitionHistory: readonly DiagramTransitionSnapshot[] = [];
+  let outgoingSvg: string | undefined;
+  let outgoingTransitionStyle = '';
+  let incomingTransitionStyle = '';
+  let pendingTransition: DiagramTransition | undefined;
+  let activeTransition: DiagramTransition | undefined;
+  let transitionPending = false;
+  let transitionTimer: number | undefined;
+  let transitionGeneration = 0;
+  let outgoingGeometry: OutgoingTransitionGeometry | undefined;
+  let cameraHistory: DiagramCameraSnapshot[] = [];
+  let pendingCameraUpdate: PendingCameraUpdate | undefined;
+  let lastTransitionRequestId = 0;
   const wheelClassifier = createDiagramWheelClassifier();
 
   $: diagramWidth = naturalWidth > 0 ? `${naturalWidth * Math.max(scale, 0.01)}px` : 'auto';
   $: diagramHeight = naturalHeight > 0 ? `${naturalHeight * Math.max(scale, 0.01)}px` : 'auto';
   $: sanitizedSvg = sanitizeSvg(svg);
+  $: transitionSnapshot = diagramTransitionSnapshot(diagramMode, findPathMode, isolateMode, deploymentMode);
+  $: svgViewportToken = `${diagramIdentity}\u0000${sanitizedSvg ?? ''}`;
   $: {
-    if (sanitizedSvg !== lastSvgViewportToken) {
-      lastSvgViewportToken = sanitizedSvg;
+    if (svgViewportToken !== lastSvgViewportToken) {
+      const identityChanged = lastDiagramIdentity !== diagramIdentity;
+      const previousSvg = lastDisplayedSvg;
+      lastDiagramIdentity = diagramIdentity;
+      lastDisplayedSvg = sanitizedSvg;
+      lastSvgViewportToken = svgViewportToken;
+      const inferredTransition = prepareTransitionHistory(transitionSnapshot, identityChanged);
+      const requested = transitionRequest !== undefined
+          && transitionRequest.id !== lastTransitionRequestId
+          && (transitionRequest.expiresAt === undefined || transitionRequest.expiresAt >= Date.now())
+        ? transitionRequest.transition
+        : undefined;
+      if (transitionRequest !== undefined) lastTransitionRequestId = transitionRequest.id;
+      const transition = identityChanged ? undefined : requested ?? inferredTransition;
+      prepareVisualTransition(previousSvg, transition, identityChanged);
       naturalWidth = 0;
       naturalHeight = 0;
       lastReportedScale = Number.NaN;
@@ -100,6 +166,7 @@
 
   onDestroy(() => {
     destroyed = true;
+    cancelVisualTransition();
     clearWheelFlush();
     releaseWheelListener?.();
     releaseWheelObservation?.();
@@ -209,6 +276,11 @@
   async function syncReplacedSvgViewport(generation: number): Promise<void> {
     const previousScrollLeft = previewPane?.scrollLeft ?? 0;
     const previousScrollTop = previewPane?.scrollTop ?? 0;
+    const cameraUpdate = pendingCameraUpdate;
+    if (cameraUpdate?.kind === 'restore' && !cameraUpdate.snapshot.fit
+        && Math.abs(cameraUpdate.snapshot.scale - scale) >= 0.001) {
+      onScaleChange(cameraUpdate.snapshot.scale);
+    }
     await tick();
     if (generation !== svgViewportGeneration) return;
     reportVisibleScale();
@@ -216,8 +288,219 @@
     if (generation !== svgViewportGeneration || previewPane?.isConnected !== true || svgHost?.isConnected !== true) return;
     const maxScrollLeft = Math.max(0, svgHost.scrollWidth - previewPane.clientWidth);
     const maxScrollTop = Math.max(0, svgHost.scrollHeight - previewPane.clientHeight);
-    previewPane.scrollLeft = Math.min(previousScrollLeft, maxScrollLeft);
-    previewPane.scrollTop = Math.min(previousScrollTop, maxScrollTop);
+    if (cameraUpdate?.kind === 'restore') {
+      previewPane.scrollLeft = clampScroll(cameraUpdate.snapshot.scrollLeft, maxScrollLeft);
+      previewPane.scrollTop = clampScroll(cameraUpdate.snapshot.scrollTop, maxScrollTop);
+    } else {
+      previewPane.scrollLeft = clampScroll(previousScrollLeft, maxScrollLeft);
+      previewPane.scrollTop = clampScroll(previousScrollTop, maxScrollTop);
+      if (cameraUpdate?.kind === 'align') {
+        alignCameraToFocalPoint(cameraUpdate, maxScrollLeft, maxScrollTop);
+      }
+    }
+    if (pendingCameraUpdate === cameraUpdate) pendingCameraUpdate = undefined;
+    activateVisualTransition(generation);
+  }
+
+  function alignCameraToFocalPoint(
+    update: Extract<PendingCameraUpdate, { readonly kind: 'align' }>,
+    maxScrollLeft: number,
+    maxScrollTop: number
+  ): void {
+    const element = svgHost?.querySelector('svg');
+    if (!(element instanceof SVGSVGElement)) return;
+    const anchor = transitionAnchorPoint(svgHost, update.anchorIds, element.getBoundingClientRect());
+    previewPane.scrollLeft = clampScroll(
+      previewPane.scrollLeft + anchor.x - update.focalClientX,
+      maxScrollLeft
+    );
+    previewPane.scrollTop = clampScroll(
+      previewPane.scrollTop + anchor.y - update.focalClientY,
+      maxScrollTop
+    );
+  }
+
+  function clampScroll(value: number, maximum: number): number {
+    return Math.max(0, Math.min(value, maximum));
+  }
+
+  function prepareTransitionHistory(
+    next: DiagramTransitionSnapshot,
+    identityChanged: boolean
+  ): DiagramTransition | undefined {
+    if (identityChanged) {
+      transitionHistory = [next];
+      return undefined;
+    }
+    const update = updateDiagramTransitionHistory(transitionHistory, next);
+    transitionHistory = update.history;
+    return update.transition;
+  }
+
+  function prepareVisualTransition(
+    previousSvg: string | undefined,
+    transition: DiagramTransition | undefined,
+    identityChanged: boolean
+  ): void {
+    cancelVisualTransition();
+    pendingCameraUpdate = undefined;
+    if (identityChanged) cameraHistory = [];
+    if (identityChanged || previousSvg === undefined || sanitizedSvg === undefined
+        || transition === undefined) return;
+    const element = svgHost?.querySelector('svg');
+    if (!(element instanceof SVGSVGElement) || !(previewPane instanceof HTMLElement)) return;
+    const svgBounds = element.getBoundingClientRect();
+    const paneBounds = previewPane.getBoundingClientRect();
+    if (svgBounds.width <= 0 || svgBounds.height <= 0) return;
+    const renderedAnchor = transitionAnchorPoint(svgHost, transitionAnchorIds(transition), svgBounds);
+    pendingCameraUpdate = prepareCameraUpdate(transition, renderedAnchor, element);
+    const anchor = pendingCameraUpdate?.kind === 'restore'
+      ? {
+          x: pendingCameraUpdate.snapshot.focalClientX,
+          y: pendingCameraUpdate.snapshot.focalClientY
+        }
+      : renderedAnchor;
+    if (reducedMotionRequested()) return;
+    outgoingGeometry = {
+      viewportLeft: svgBounds.left - paneBounds.left,
+      viewportTop: svgBounds.top - paneBounds.top,
+      width: svgBounds.width,
+      height: svgBounds.height,
+      anchorClientX: anchor.x,
+      anchorClientY: anchor.y,
+      originX: ((anchor.x - svgBounds.left) / svgBounds.width) * 100,
+      originY: ((anchor.y - svgBounds.top) / svgBounds.height) * 100
+    };
+    outgoingSvg = namespaceSvgIds(previousSvg, `archinsight-leaving-${++transitionGeneration}`);
+    pendingTransition = transition;
+    transitionPending = true;
+    refreshOutgoingTransitionStyle();
+  }
+
+  function prepareCameraUpdate(
+    transition: DiagramTransition,
+    focalPoint: { readonly x: number; readonly y: number },
+    element: SVGSVGElement
+  ): PendingCameraUpdate | undefined {
+    if (transition.kind === 'level') return undefined;
+    if (transition.direction === 'backward') {
+      const snapshot = cameraHistory.pop();
+      return snapshot === undefined ? undefined : { kind: 'restore', snapshot };
+    }
+    cameraHistory.push({
+      scrollLeft: previewPane.scrollLeft,
+      scrollTop: previewPane.scrollTop,
+      scale: fit ? fittedScale(element) : Math.max(scale, 0.01),
+      fit,
+      focalClientX: focalPoint.x,
+      focalClientY: focalPoint.y
+    });
+    return {
+      kind: 'align',
+      anchorIds: transitionAnchorIds(transition),
+      focalClientX: focalPoint.x,
+      focalClientY: focalPoint.y
+    };
+  }
+
+  function activateVisualTransition(generation: number): void {
+    if (generation !== svgViewportGeneration || pendingTransition === undefined || outgoingGeometry === undefined) return;
+    const element = svgHost?.querySelector('svg');
+    if (!(element instanceof SVGSVGElement)) {
+      cancelVisualTransition();
+      return;
+    }
+    const bounds = element.getBoundingClientRect();
+    const anchor = transitionAnchorPoint(svgHost, transitionAnchorIds(pendingTransition), bounds);
+    const sharedFocalPoint = pendingTransition.kind === 'drill'
+      ? { x: outgoingGeometry.anchorClientX, y: outgoingGeometry.anchorClientY }
+      : anchor;
+    const shiftX = pendingTransition.kind === 'drill' ? 0 : outgoingGeometry.anchorClientX - anchor.x;
+    const shiftY = pendingTransition.kind === 'drill' ? 0 : outgoingGeometry.anchorClientY - anchor.y;
+    incomingTransitionStyle = [
+      `--diagram-transition-origin-x: ${percentWithin(sharedFocalPoint.x, bounds.left, bounds.width)}%`,
+      `--diagram-transition-origin-y: ${percentWithin(sharedFocalPoint.y, bounds.top, bounds.height)}%`,
+      `--diagram-transition-shift-x: ${shiftX}px`,
+      `--diagram-transition-shift-y: ${shiftY}px`,
+      `--diagram-transition-duration: ${transitionDuration(pendingTransition)}ms`
+    ].join('; ');
+    refreshOutgoingTransitionStyle();
+    activeTransition = pendingTransition;
+    pendingTransition = undefined;
+    transitionPending = false;
+    transitionTimer = window.setTimeout(cancelVisualTransition, transitionDuration(activeTransition) + 60);
+  }
+
+  function refreshOutgoingTransitionStyle(): void {
+    if (outgoingGeometry === undefined || !(previewPane instanceof HTMLElement)) return;
+    outgoingTransitionStyle = [
+      `left: ${previewPane.scrollLeft + outgoingGeometry.viewportLeft}px`,
+      `top: ${previewPane.scrollTop + outgoingGeometry.viewportTop}px`,
+      `width: ${outgoingGeometry.width}px`,
+      `height: ${outgoingGeometry.height}px`,
+      `--diagram-transition-origin-x: ${outgoingGeometry.originX}%`,
+      `--diagram-transition-origin-y: ${outgoingGeometry.originY}%`,
+      `--diagram-transition-duration: ${transitionDuration(pendingTransition ?? activeTransition)}ms`
+    ].join('; ');
+  }
+
+  function cancelVisualTransition(): void {
+    if (transitionTimer !== undefined) window.clearTimeout(transitionTimer);
+    transitionTimer = undefined;
+    pendingTransition = undefined;
+    activeTransition = undefined;
+    transitionPending = false;
+    outgoingSvg = undefined;
+    outgoingGeometry = undefined;
+    outgoingTransitionStyle = '';
+    incomingTransitionStyle = '';
+  }
+
+  function transitionAnchorPoint(
+    host: Element | undefined,
+    anchorIds: readonly string[],
+    fallback: DOMRect
+  ): { x: number; y: number } {
+    if (host !== undefined && anchorIds.length > 0) {
+      const canonicalIds = new Set(anchorIds.map(canonicalDiagramElementId));
+      const bounds = Array.from(host.querySelectorAll<SVGGElement>('g[id]'))
+        .filter((group) => {
+          const identity = parseRenderIdentity(group.id);
+          const elementId = identity?.provenance[0];
+          return elementId !== undefined && canonicalIds.has(canonicalDiagramElementId(elementId));
+        })
+        .map((group) => group.getBoundingClientRect())
+        .filter((candidate) => candidate.width > 0 && candidate.height > 0);
+      if (bounds.length > 0) {
+        return {
+          x: bounds.reduce((sum, candidate) => sum + candidate.left + candidate.width / 2, 0) / bounds.length,
+          y: bounds.reduce((sum, candidate) => sum + candidate.top + candidate.height / 2, 0) / bounds.length
+        };
+      }
+    }
+    return { x: fallback.left + fallback.width / 2, y: fallback.top + fallback.height / 2 };
+  }
+
+  function percentWithin(point: number, start: number, size: number): number {
+    return size <= 0 ? 50 : Math.max(0, Math.min(100, ((point - start) / size) * 100));
+  }
+
+  function transitionDuration(transition: DiagramTransition | undefined): number {
+    if (transition?.kind === 'drill') return 520;
+    if (transition?.kind === 'deployment') return 460;
+    if (transition?.kind === 'level') return 390;
+    if (transition?.kind === 'isolate') return 360;
+    if (transition?.kind === 'path') return 330;
+    return 0;
+  }
+
+  function transitionAnchorIds(transition: DiagramTransition): readonly string[] {
+    return transition.kind === 'level' ? [] : transition.anchorIds;
+  }
+
+  function reducedMotionRequested(): boolean {
+    return typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   function fittedScale(element: SVGSVGElement): number {
@@ -371,8 +654,12 @@
 
   function syncDiagramNodeState(): void {
     if (!(svgHost instanceof Element)) return;
+    for (const shape of svgHost.querySelectorAll('.archinsight-drillable-card')) {
+      shape.classList.remove('archinsight-drillable-card');
+    }
     for (const group of svgHost.querySelectorAll<SVGGElement>('g[id]')) {
       group.classList.remove(
+        'archinsight-node-drillable',
         'archinsight-node-selected',
         'archinsight-path-source',
         'archinsight-path-target',
@@ -385,6 +672,11 @@
       if (elementId === undefined
           || (identity.kind === 'node' && diagramElementMetadata(quickActionMetadata, elementId) === undefined)) continue;
       const canonical = canonicalDiagramElementId(elementId);
+      const metadata = identity.kind === 'node' ? diagramElementMetadata(quickActionMetadata, elementId) : undefined;
+      if (metadata?.hasChildren === true) {
+        group.classList.add('archinsight-node-drillable');
+        drillableCardShape(group)?.classList.add('archinsight-drillable-card');
+      }
       if ((findPathMode.status === 'idle' && selectedElementId === elementId)
           || (isolateMode.status === 'showing-isolate' && canonical === isolateMode.elementId)
           || (deploymentMode.status === 'showing-deployment'
@@ -405,6 +697,21 @@
           : 'archinsight-path-incompatible');
       }
     }
+  }
+
+  function drillableCardShape(group: SVGGElement): SVGElement | undefined {
+    for (const child of Array.from(group.children)) {
+      if (isCardShape(child)) return child;
+      if (child.localName.toLowerCase() === 'a') {
+        const nested = Array.from(child.children).find(isCardShape);
+        if (nested !== undefined) return nested;
+      }
+    }
+    return undefined;
+  }
+
+  function isCardShape(element: Element): element is SVGElement {
+    return ['polygon', 'ellipse', 'rect', 'path'].includes(element.localName.toLowerCase());
   }
 
   function declarationFromEvent(event: MouseEvent): SourceLocation | undefined {
@@ -441,13 +748,28 @@
   bind:this={previewPane}
   class:fit
   class:notice={notice !== undefined}
+  class:transition-pending={transitionPending}
   class="preview-pane"
+  data-diagram-transition={activeTransition === undefined ? undefined : `${activeTransition.kind}-${activeTransition.direction}`}
   style={`--diagram-width: ${diagramWidth}; --diagram-height: ${diagramHeight};`}
 >
   {#if notice !== undefined}
     <DiagramNoticePanel {notice} />
   {:else if sanitizedSvg !== undefined}
-    <div bind:this={svgHost} class="svg-host">{@html sanitizedSvg}</div>
+    <div
+      bind:this={svgHost}
+      class:diagram-transition-incoming={activeTransition !== undefined}
+      class="svg-host"
+      style={incomingTransitionStyle}
+    >{@html sanitizedSvg}</div>
+    {#if outgoingSvg !== undefined}
+      <div
+        aria-hidden="true"
+        class:diagram-transition-active={activeTransition !== undefined}
+        class="diagram-transition-outgoing"
+        style={outgoingTransitionStyle}
+      >{@html outgoingSvg}</div>
+    {/if}
   {/if}
   <DiagramQuickActions
     {previewPane}
@@ -488,6 +810,8 @@
   }
 
   .svg-host {
+    position: relative;
+    z-index: 1;
     display: grid;
     place-items: center;
     min-width: 100%;
@@ -514,6 +838,12 @@
   .svg-host :global(g[id^="insight_node_"]),
   .svg-host :global(g[id^="cluster_insight_cluster_"]) {
     cursor: pointer;
+  }
+
+  .svg-host :global(.archinsight-drillable-card) {
+    filter:
+      drop-shadow(3px 3px 0 color-mix(in srgb, var(--archinsight-panel-fg, #d8d8d8) 22%, var(--archinsight-preview-bg, #2e2e2e)))
+      drop-shadow(3px 3px 0 color-mix(in srgb, var(--archinsight-panel-fg, #d8d8d8) 16%, var(--archinsight-preview-bg, #2e2e2e)));
   }
 
   .svg-host :global(g.archinsight-path-compatible) {
@@ -564,5 +894,182 @@
     height: auto;
     max-width: 100%;
     max-height: 100%;
+  }
+
+  .diagram-transition-outgoing {
+    position: absolute;
+    z-index: 2;
+    overflow: visible;
+    transform-origin: var(--diagram-transition-origin-x, 50%) var(--diagram-transition-origin-y, 50%);
+    --diagram-transition-easing: cubic-bezier(.25, .1, .25, 1);
+    pointer-events: none;
+  }
+
+  .diagram-transition-outgoing :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+  }
+
+  .diagram-transition-incoming {
+    transform-origin: var(--diagram-transition-origin-x, 50%) var(--diagram-transition-origin-y, 50%);
+    --diagram-transition-easing: cubic-bezier(.25, .1, .25, 1);
+  }
+
+  .transition-pending > .svg-host {
+    opacity: 0;
+  }
+
+  [data-diagram-transition="level-forward"] > .diagram-transition-outgoing {
+    animation: diagram-level-forward-out var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="level-forward"] > .diagram-transition-incoming {
+    animation: diagram-level-forward-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="level-backward"] > .diagram-transition-outgoing {
+    animation: diagram-level-backward-out var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="level-backward"] > .diagram-transition-incoming {
+    animation: diagram-level-backward-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="drill-forward"] > .diagram-transition-outgoing {
+    animation: diagram-drill-forward-out var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="drill-forward"] > .diagram-transition-incoming {
+    animation: diagram-drill-forward-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="drill-backward"] > .diagram-transition-outgoing {
+    animation: diagram-drill-backward-out var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="drill-backward"] > .diagram-transition-incoming {
+    animation: diagram-drill-backward-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition^="isolate-"] > .diagram-transition-outgoing {
+    animation: diagram-focus-out var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="isolate-forward"] > .diagram-transition-incoming {
+    animation: diagram-focus-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="isolate-backward"] > .diagram-transition-incoming {
+    animation: diagram-focus-back-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition^="path-"] > .diagram-transition-outgoing {
+    animation: diagram-analysis-out var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition^="path-"] > .diagram-transition-incoming {
+    animation: diagram-analysis-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition^="deployment-"] > .diagram-transition-outgoing {
+    animation: diagram-projection-out var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="deployment-forward"] > .diagram-transition-incoming {
+    animation: diagram-projection-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  [data-diagram-transition="deployment-backward"] > .diagram-transition-incoming {
+    animation: diagram-projection-back-in var(--diagram-transition-duration) var(--diagram-transition-easing) both;
+  }
+
+  @keyframes diagram-level-forward-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(1.08); }
+  }
+
+  @keyframes diagram-level-forward-in {
+    from { opacity: 0; transform: scale(.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes diagram-level-backward-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(.95); }
+  }
+
+  @keyframes diagram-level-backward-in {
+    from { opacity: 0; transform: scale(1.08); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes diagram-drill-forward-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(2.35); }
+  }
+
+  @keyframes diagram-drill-forward-in {
+    from { opacity: 0; transform: scale(.72); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes diagram-drill-backward-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(.72); }
+  }
+
+  @keyframes diagram-drill-backward-in {
+    from { opacity: 0; transform: scale(2.35); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes diagram-focus-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(.985); }
+  }
+
+  @keyframes diagram-focus-in {
+    from { opacity: 0; transform: translate(var(--diagram-transition-shift-x), var(--diagram-transition-shift-y)) scale(.98); }
+    to { opacity: 1; transform: translate(0, 0) scale(1); }
+  }
+
+  @keyframes diagram-focus-back-in {
+    from { opacity: 0; transform: translate(var(--diagram-transition-shift-x), var(--diagram-transition-shift-y)) scale(1.02); }
+    to { opacity: 1; transform: translate(0, 0) scale(1); }
+  }
+
+  @keyframes diagram-analysis-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @keyframes diagram-analysis-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes diagram-projection-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(.94); }
+  }
+
+  @keyframes diagram-projection-in {
+    from { opacity: 0; transform: translate(var(--diagram-transition-shift-x), var(--diagram-transition-shift-y)) scale(.88); }
+    to { opacity: 1; transform: translate(0, 0) scale(1); }
+  }
+
+  @keyframes diagram-projection-back-in {
+    from { opacity: 0; transform: translate(var(--diagram-transition-shift-x), var(--diagram-transition-shift-y)) scale(1.08); }
+    to { opacity: 1; transform: translate(0, 0) scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .diagram-transition-outgoing,
+    .diagram-transition-incoming {
+      animation-duration: 1ms !important;
+    }
   }
 </style>

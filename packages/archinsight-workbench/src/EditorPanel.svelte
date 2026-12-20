@@ -8,12 +8,16 @@
   import type { DiagramQuickActionMetadata } from '@insight/language';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import type { EmptyWorkspaceAction, EmptyWorkspaceStrategy } from './empty-workspace-strategy';
-  import type { EditorViewMode, MessageView, SourceLocation } from './workspace-types';
+  import type { DiagramMode, EditorViewMode, MessageView, SourceLocation } from './workspace-types';
   import type { DiagramDiffPickerState } from './versioned-diagram-diff';
   import type { DiagramNotice } from '@archinsight/contracts';
+  import type { DiagramTransitionRequest } from './diagram-transitions';
 
   export let active = false;
   export let svg: string | undefined;
+  export let diagramIdentity = 'diagram';
+  export let diagramMode: DiagramMode = 'c1';
+  export let transitionRequest: DiagramTransitionRequest | undefined = undefined;
   export let diagramNotice: DiagramNotice | undefined = undefined;
   export let queryResult: QueryTableResult | undefined = undefined;
   export let viewMode: EditorViewMode = 'split';
@@ -144,6 +148,9 @@
         {onCloseDiffPicker}
         {onDiagramQuickAction}
         {onSelectPathTarget}
+        {diagramIdentity}
+        {diagramMode}
+        {transitionRequest}
         {svg}
         notice={diagramNotice}
       />

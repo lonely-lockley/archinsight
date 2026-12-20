@@ -117,6 +117,7 @@
 
     <WorkspaceEditor
       active={view.activeTab !== undefined}
+      diagramIdentity={view.activeTab?.id ?? 'empty'}
       svg={view.activeTab?.svg}
       diagramNotice={view.activeTab?.diagramNotice}
       quickActionMetadata={view.quickActionMetadata}
