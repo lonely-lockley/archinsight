@@ -576,6 +576,244 @@ describe('SvgPreviewPanel quick actions', () => {
     await unmount(component);
   });
 
+  it('renders drillable cards as a stack from the existing quick-action metadata', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const component = mount(SvgPreviewPanel, {
+      target,
+      props: { svg, quickActionMetadata: metadata }
+    });
+    await settle();
+
+    const apiGroup = target.querySelector<SVGGElement>(`#${CSS.escape(renderIdentity('node', ['shop/api']))}`)!;
+    const dbGroup = target.querySelector<SVGGElement>(`#${CSS.escape(renderIdentity('node', ['shop/db']))}`)!;
+    expect(apiGroup.classList.contains('archinsight-node-drillable')).toBe(true);
+    expect(apiGroup.querySelector('polygon')?.classList.contains('archinsight-drillable-card')).toBe(true);
+    expect(apiGroup.querySelectorAll('polygon')).toHaveLength(1);
+    expect(dbGroup.classList.contains('archinsight-node-drillable')).toBe(false);
+    expect(dbGroup.querySelector('.archinsight-drillable-card')).toBeNull();
+
+    await unmount(component);
+  });
+
+  it('uses a plane transition for logical level buttons and namespaces the outgoing layer', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const props = new ReactiveTestProps<{
+      svg: string;
+      diagramMode: 'c1' | 'c2';
+      diagramIdentity: string;
+      quickActionMetadata: DiagramQuickActionMetadata;
+    }>({ svg, diagramMode: 'c1', diagramIdentity: 'tab-1', quickActionMetadata: metadata }).value;
+    const component = mount(SvgPreviewPanel, { target, props });
+    await settle();
+
+    props.diagramMode = 'c2';
+    props.svg = compactSvg;
+    await settle();
+
+    const preview = target.querySelector<HTMLElement>('.preview-pane')!;
+    const outgoing = target.querySelector<HTMLElement>('.diagram-transition-outgoing')!;
+    expect(preview.dataset.diagramTransition).toBe('level-forward');
+    expect(outgoing.getAttribute('aria-hidden')).toBe('true');
+    expect(outgoing.querySelector('[id^="archinsight-leaving-"]')).not.toBeNull();
+    expect(target.querySelectorAll(`#${CSS.escape(renderIdentity('node', ['shop/api']))}`)).toHaveLength(1);
+    const source = readFileSync(
+      resolve(process.cwd(), '../packages/archinsight-workbench/src/SvgPreviewPanel.svelte'),
+      'utf8'
+    );
+    expect(source).toContain('--diagram-transition-easing: cubic-bezier(.25, .1, .25, 1)');
+    expect(source).toContain('to { opacity: 0; transform: scale(2.35); }');
+    expect(source).not.toContain('scale(3.2)');
+    expect(source).toContain("const sharedFocalPoint = pendingTransition.kind === 'drill'");
+    expect(source).toContain("const shiftX = pendingTransition.kind === 'drill' ? 0");
+    expect(source).toContain('from { opacity: 0; transform: scale(.72); }');
+
+    await unmount(component);
+  });
+
+  it('zooms through a Drill down anchor and reverses the channel on Back', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const props = new ReactiveTestProps<{
+      svg: string;
+      diagramMode: 'c2';
+      diagramIdentity: string;
+      quickActionMetadata: DiagramQuickActionMetadata;
+      isolateMode: { status: 'idle' } | { status: 'showing-drill-down'; elementId: string; elementTitle: string };
+    }>({
+      svg,
+      diagramMode: 'c2',
+      diagramIdentity: 'tab-1',
+      quickActionMetadata: metadata,
+      isolateMode: { status: 'idle' }
+    }).value;
+    const component = mount(SvgPreviewPanel, { target, props });
+    await settle();
+
+    props.isolateMode = { status: 'showing-drill-down', elementId: 'shop/api', elementTitle: 'API' };
+    props.svg = compactSvg;
+    await settle();
+    expect(target.querySelector<HTMLElement>('.preview-pane')?.dataset.diagramTransition).toBe('drill-forward');
+
+    props.isolateMode = { status: 'idle' };
+    props.svg = svg;
+    await settle();
+    expect(target.querySelector<HTMLElement>('.preview-pane')?.dataset.diagramTransition).toBe('drill-backward');
+    expect(target.querySelectorAll('.diagram-transition-outgoing')).toHaveLength(1);
+
+    await unmount(component);
+  });
+
+  it('restores the parent camera together with the diagram on Back', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const onScaleChange = vi.fn();
+    const props = new ReactiveTestProps<{
+      svg: string;
+      diagramMode: 'c2';
+      diagramIdentity: string;
+      quickActionMetadata: DiagramQuickActionMetadata;
+      scale: number;
+      onScaleChange: (scale: number) => void;
+      isolateMode: { status: 'idle' } | { status: 'showing-drill-down'; elementId: string; elementTitle: string };
+    }>({
+      svg,
+      diagramMode: 'c2',
+      diagramIdentity: 'tab-1',
+      quickActionMetadata: metadata,
+      scale: 1,
+      onScaleChange,
+      isolateMode: { status: 'idle' }
+    }).value;
+    const component = mount(SvgPreviewPanel, { target, props });
+    await settle();
+
+    const previewPane = target.querySelector<HTMLElement>('.preview-pane')!;
+    const svgHost = target.querySelector<HTMLElement>('.svg-host')!;
+    Object.defineProperties(previewPane, {
+      clientWidth: { configurable: true, value: 320 },
+      clientHeight: { configurable: true, value: 200 }
+    });
+    Object.defineProperties(svgHost, {
+      scrollWidth: { configurable: true, value: 960 },
+      scrollHeight: { configurable: true, value: 720 }
+    });
+    previewPane.scrollLeft = 160;
+    previewPane.scrollTop = 90;
+
+    props.isolateMode = { status: 'showing-drill-down', elementId: 'shop/api', elementTitle: 'API' };
+    props.svg = compactSvg;
+    await settle();
+    previewPane.scrollLeft = 24;
+    previewPane.scrollTop = 18;
+    props.scale = 2;
+    await settle();
+
+    props.isolateMode = { status: 'idle' };
+    props.svg = svg;
+    await settle();
+
+    expect(previewPane.scrollLeft).toBe(160);
+    expect(previewPane.scrollTop).toBe(90);
+    expect(onScaleChange).toHaveBeenLastCalledWith(1);
+
+    await unmount(component);
+  });
+
+  it('honors explicit quick-action requests when SVG arrives before the mode state', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const props = new ReactiveTestProps<{
+      svg: string;
+      diagramMode: 'c2';
+      diagramIdentity: string;
+      quickActionMetadata: DiagramQuickActionMetadata;
+      transitionRequest?: {
+        id: number;
+        transition: { kind: 'drill'; direction: 'forward' | 'backward'; anchorIds: readonly string[] };
+      };
+    }>({
+      svg,
+      diagramMode: 'c2',
+      diagramIdentity: 'tab-1',
+      quickActionMetadata: metadata
+    }).value;
+    const component = mount(SvgPreviewPanel, { target, props });
+    await settle();
+
+    props.transitionRequest = {
+      id: 1,
+      transition: { kind: 'drill', direction: 'forward', anchorIds: ['shop/api'] }
+    };
+    props.svg = compactSvg;
+    await settle();
+    expect(target.querySelector<HTMLElement>('.preview-pane')?.dataset.diagramTransition).toBe('drill-forward');
+
+    props.transitionRequest = {
+      id: 2,
+      transition: { kind: 'drill', direction: 'backward', anchorIds: ['shop/api'] }
+    };
+    props.svg = svg;
+    await settle();
+    expect(target.querySelector<HTMLElement>('.preview-pane')?.dataset.diagramTransition).toBe('drill-backward');
+
+    await unmount(component);
+  });
+
+  it('swaps tabs without animating unrelated diagram identities', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const props = new ReactiveTestProps<{
+      svg: string;
+      diagramMode: 'c1' | 'c2';
+      diagramIdentity: string;
+    }>({ svg, diagramMode: 'c1', diagramIdentity: 'tab-1' }).value;
+    const component = mount(SvgPreviewPanel, { target, props });
+    await settle();
+
+    props.diagramIdentity = 'tab-2';
+    props.diagramMode = 'c2';
+    props.svg = compactSvg;
+    await settle();
+
+    expect(target.querySelector<HTMLElement>('.preview-pane')?.dataset.diagramTransition).toBeUndefined();
+    expect(target.querySelector('.diagram-transition-outgoing')).toBeNull();
+
+    await unmount(component);
+  });
+
+  it('swaps immediately when the user requests reduced motion', async () => {
+    const reducedMotion = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      media: '(prefers-reduced-motion: reduce)',
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn()
+    });
+    const target = document.createElement('div');
+    document.body.append(target);
+    const props = new ReactiveTestProps<{ svg: string; diagramMode: 'c1' | 'c2' }>({
+      svg,
+      diagramMode: 'c1'
+    }).value;
+    const component = mount(SvgPreviewPanel, { target, props });
+    await settle();
+
+    props.diagramMode = 'c2';
+    props.svg = compactSvg;
+    await settle();
+
+    expect(target.querySelector<HTMLElement>('.preview-pane')?.dataset.diagramTransition).toBeUndefined();
+    expect(target.querySelector('.diagram-transition-outgoing')).toBeNull();
+
+    await unmount(component);
+    reducedMotion.mockRestore();
+  });
+
   it('remeasures and clamps the viewport whenever the rendered SVG changes', async () => {
     const target = document.createElement('div');
     document.body.append(target);

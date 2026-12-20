@@ -11,12 +11,20 @@
   import type { DiagramNotice } from '@archinsight/contracts';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import type { DiagramDiffMode, DiagramDiffPickerState } from './versioned-diagram-diff';
+  import {
+    diagramModeTransition,
+    diagramResultTransition,
+    diagramTransitionSnapshot,
+    type DiagramTransition,
+    type DiagramTransitionRequest
+  } from './diagram-transitions';
 
   export let active = false;
   export let svg: string | undefined;
   export let diagramNotice: DiagramNotice | undefined = undefined;
   export let queryResult: QueryTableResult | undefined = undefined;
   export let resultLoading = false;
+  export let diagramIdentity = 'diagram';
   export let diagramMode: DiagramMode;
   export let query: string;
   export let queryParameters: Readonly<Record<string, QueryParameterValue>> | undefined = undefined;
@@ -85,6 +93,15 @@
   export let onCloseQuickActions: () => void = () => {};
   export let onReverseFindPath: () => void = () => {};
 
+  let transitionSequence = 0;
+  let transitionRequest: DiagramTransitionRequest | undefined;
+  let pendingDeploymentAnchorId: string | undefined;
+
+  function requestTransition(transition: DiagramTransition | undefined): void {
+    if (transition === undefined) return;
+    transitionRequest = { id: ++transitionSequence, transition, expiresAt: Date.now() + 15_000 };
+  }
+
   function selectDiagramMode(mode: DiagramMode): void {
     if (activeTabOwnsQuickActionMode) {
       const hasResult = findPathMode.status === 'showing-path'
@@ -93,7 +110,66 @@
       if (hasResult) onCloseQuickActions();
       else if (findPathMode.status !== 'idle') onCancelFindPath();
     }
+    requestTransition(diagramModeTransition(diagramMode, mode));
     onSelectDiagramMode(mode);
+  }
+
+  function executeDiagramQuickAction(
+    action: DiagramQuickActionId,
+    elementId: string,
+    anchor: DiagramQuickActionAnchor | undefined = undefined
+  ): void {
+    if (action === 'drill-down') {
+      requestTransition({ kind: 'drill', direction: 'forward', anchorIds: [elementId] });
+    } else if (action === 'isolate') {
+      requestTransition({ kind: 'isolate', direction: 'forward', anchorIds: [elementId] });
+    } else if (action === 'show-deployment') {
+      pendingDeploymentAnchorId = elementId;
+      if (deploymentEnvironments.length <= 1) {
+        requestTransition({ kind: 'deployment', direction: 'forward', anchorIds: [elementId] });
+      }
+    }
+    onDiagramQuickAction(action, elementId, anchor);
+  }
+
+  function selectDeploymentEnvironment(environment: string): void {
+    if (pendingDeploymentAnchorId !== undefined) {
+      requestTransition({ kind: 'deployment', direction: 'forward', anchorIds: [pendingDeploymentAnchorId] });
+      pendingDeploymentAnchorId = undefined;
+    }
+    onSelectDeploymentEnvironment(environment);
+  }
+
+  function closeDeploymentPicker(): void {
+    pendingDeploymentAnchorId = undefined;
+    transitionRequest = undefined;
+    onCloseDeploymentPicker();
+  }
+
+  function selectPathTarget(elementId: string): void {
+    if (findPathMode.status === 'selecting-target' || findPathMode.status === 'resolving-path') {
+      requestTransition({ kind: 'path', direction: 'forward', anchorIds: [findPathMode.sourceId, elementId] });
+    }
+    onSelectPathTarget(elementId);
+  }
+
+  function backQuickAction(): void {
+    const snapshot = diagramTransitionSnapshot(diagramMode, findPathMode, isolateMode, deploymentMode);
+    requestTransition(diagramResultTransition(snapshot.result, 'backward'));
+    onBackQuickAction();
+  }
+
+  function closeQuickActions(): void {
+    const snapshot = diagramTransitionSnapshot(diagramMode, findPathMode, isolateMode, deploymentMode);
+    requestTransition(diagramResultTransition(snapshot.result, 'backward'));
+    onCloseQuickActions();
+  }
+
+  function reverseFindPath(): void {
+    if (findPathMode.status === 'showing-path') {
+      requestTransition({ kind: 'path', direction: 'forward', anchorIds: [findPathMode.targetId, findPathMode.sourceId] });
+    }
+    onReverseFindPath();
   }
 </script>
 
@@ -114,8 +190,8 @@
       {deploymentEnvironment}
       deploymentPickerOpen={deploymentPickerOpen && deploymentPickerAnchor === undefined}
       onSelectDiagramMode={selectDiagramMode}
-      {onSelectDeploymentEnvironment}
-      {onCloseDeploymentPicker}
+      onSelectDeploymentEnvironment={selectDeploymentEnvironment}
+      onCloseDeploymentPicker={closeDeploymentPicker}
       {onToggleQuery}
       {onQueryChange}
       {onQueryParameterChange}
@@ -146,10 +222,10 @@
         {deploymentMode}
         {diffMode}
         onCancel={onCancelFindPath}
-        {onBackQuickAction}
-        {onCloseQuickActions}
+        onBackQuickAction={backQuickAction}
+        onCloseQuickActions={closeQuickActions}
         {onCancelDiff}
-        onReverse={onReverseFindPath}
+        onReverse={reverseFindPath}
       />
       <DiagramActions
         slot="diagram-actions"
@@ -176,6 +252,9 @@
       {active}
       {svg}
       {diagramNotice}
+      {diagramIdentity}
+      {diagramMode}
+      {transitionRequest}
       {queryResult}
       {viewMode}
       {diagramScale}
@@ -205,13 +284,13 @@
       {declarationNavigationAvailable}
       {diffPickerState}
       {diffPickerAnchor}
-      {onSelectDeploymentEnvironment}
-      {onCloseDeploymentPicker}
+      onSelectDeploymentEnvironment={selectDeploymentEnvironment}
+      onCloseDeploymentPicker={closeDeploymentPicker}
       {onSelectDiffRevision}
       {onCompareDiff}
       {onCloseDiffPicker}
-      {onDiagramQuickAction}
-      {onSelectPathTarget}
+      onDiagramQuickAction={executeDiagramQuickAction}
+      onSelectPathTarget={selectPathTarget}
       {onBeginMessagesResize}
     />
   </section>
