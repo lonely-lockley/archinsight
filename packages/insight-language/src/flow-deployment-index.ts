@@ -1,0 +1,345 @@
+import type {
+  FlowDeploymentParticipation,
+  FlowEdgeParticipation,
+  FlowInfrastructureExposure,
+  FlowInteractionRealization,
+  LinkedContext,
+  LinkedEdge,
+  LinkedElement,
+  LinkedFlow,
+  LinkedFlowInteraction,
+} from "./contracts.js";
+import { ATTRIBUTE_CAPABILITIES, TYPE_CAPABILITIES } from "./semantic-capabilities.js";
+
+export interface FlowDeploymentIndexes {
+  readonly participationsByDeploymentEdge: Readonly<Record<string, readonly FlowDeploymentParticipation[]>>;
+  readonly exposuresByInfrastructure: Readonly<Record<string, readonly FlowInfrastructureExposure[]>>;
+  readonly realizationsByFlow: Readonly<Record<string, readonly FlowInteractionRealization[]>>;
+}
+
+export function buildFlowDeploymentIndexes(
+  contexts: readonly LinkedContext[],
+  elements: readonly LinkedElement[],
+  edges: readonly LinkedEdge[],
+  flows: readonly LinkedFlow[],
+): FlowDeploymentIndexes {
+  if (flows.length === 0) {
+    return {
+      participationsByDeploymentEdge: {},
+      exposuresByInfrastructure: {},
+      realizationsByFlow: {},
+    };
+  }
+  const elementsById = new Map(elements.map((element) => [element.id, element]));
+  const environmentContexts = new Set(contexts
+    .filter((context) => context.capabilities?.includes(TYPE_CAPABILITIES.environment) === true)
+    .map((context) => context.id));
+  const logicalEdgesByEndpoints = new Map<string, LinkedEdge[]>();
+  for (const edge of edges) {
+    if (edge.projected === true) continue;
+    const values = logicalEdgesByEndpoints.get(endpointKey(edge.source, edge.target)) ?? [];
+    values.push(edge);
+    logicalEdgesByEndpoints.set(endpointKey(edge.source, edge.target), values);
+  }
+  const interactionsByLogicalEdge = new Map<string, Array<{ flow: LinkedFlow; interaction: LinkedFlowInteraction }>>();
+  for (const flow of flows) {
+    for (const interaction of flow.interactions) {
+      if (interaction.conformance !== "matched") continue;
+      for (const edgeId of interaction.matchedEdgeIds) {
+        const values = interactionsByLogicalEdge.get(edgeId) ?? [];
+        values.push({ flow, interaction });
+        interactionsByLogicalEdge.set(edgeId, values);
+      }
+    }
+  }
+
+  const participationsByDeploymentEdge = new Map<string, FlowDeploymentParticipation[]>();
+  const exposuresByInfrastructure = new Map<string, FlowInfrastructureExposure[]>();
+  for (const edge of edges) {
+    if (edge.projected !== true) continue;
+    const logicalEdgeIds = projectedLogicalEdgeIds(edge, logicalEdgesByEndpoints);
+    for (const logicalEdgeId of logicalEdgeIds) {
+      for (const { flow, interaction } of interactionsByLogicalEdge.get(logicalEdgeId) ?? []) {
+        const environments = edgeEnvironments(edge, elementsById, environmentContexts);
+        const effectiveEnvironments = environments.length === 0 ? [undefined] : environments;
+        for (const environment of effectiveEnvironments) {
+          appendUnique(participationsByDeploymentEdge, edge.id, {
+            ...participation(flow, interaction),
+            logicalEdgeId,
+            deploymentEdgeId: edge.id,
+            ...(environment === undefined ? {} : { environment }),
+          }, deploymentParticipationKey);
+        }
+        for (const infrastructure of edgeInfrastructure(edge, elementsById)) {
+          const environment = elementEnvironment(infrastructure, environmentContexts);
+          appendUnique(exposuresByInfrastructure, infrastructure.id, {
+            ...participation(flow, interaction),
+            infrastructureId: infrastructure.id,
+            kind: "route",
+            conformance: interaction.conformance,
+            logicalEdgeId,
+            deploymentEdgeId: edge.id,
+            ...(environment === undefined ? {} : { environment }),
+            evidencePath: [edge.source, edge.target],
+          }, exposureKey);
+        }
+      }
+    }
+  }
+
+  for (const flow of flows) {
+    for (const interaction of flow.interactions) {
+      if (interaction.conformance === "local" || interaction.conformance === "unresolved") continue;
+      for (const logicalEdgeId of interaction.matchedEdgeIds.length === 0 ? [undefined] : interaction.matchedEdgeIds) {
+        for (const endpoint of [interaction.logicalSource, interaction.logicalTarget]) {
+          for (const { owner, infrastructure, kind } of endpointInfrastructure(endpoint, elementsById)) {
+            const environment = elementEnvironment(infrastructure, environmentContexts);
+            appendUnique(exposuresByInfrastructure, infrastructure.id, {
+              ...participation(flow, interaction),
+              infrastructureId: infrastructure.id,
+              kind,
+              conformance: interaction.conformance,
+              ...(logicalEdgeId === undefined ? {} : { logicalEdgeId }),
+              ...(environment === undefined ? {} : { environment }),
+              evidencePath: unique([endpoint, owner.id, infrastructure.id]),
+            }, exposureKey);
+          }
+        }
+      }
+    }
+  }
+
+  const deploymentParticipations = [...participationsByDeploymentEdge.values()].flat();
+  const infrastructureExposures = [...exposuresByInfrastructure.values()].flat();
+  const deploymentByInteraction = groupByInteraction(deploymentParticipations);
+  const exposuresByInteraction = groupByInteraction(infrastructureExposures);
+  const realizationsByFlow = new Map<string, FlowInteractionRealization[]>();
+  for (const flow of flows) {
+    for (const interaction of flow.interactions) {
+      if (interaction.conformance === "local" || interaction.conformance === "unresolved") continue;
+      const base = participation(flow, interaction);
+      const physical = deploymentByInteraction.get(interaction.id) ?? [];
+      const exposures = exposuresByInteraction.get(interaction.id) ?? [];
+      const environments = unique([
+        ...physical.map((item) => item.environment),
+        ...exposures.map((item) => item.environment),
+      ].filter((value): value is string => value !== undefined)).sort();
+      const effectiveEnvironments: Array<string | undefined> = environments.length === 0 ? [undefined] : environments;
+      for (const environment of effectiveEnvironments) {
+        const environmentPhysical = physical.filter((item) => item.environment === environment);
+        const environmentExposures = exposures.filter((item) => item.environment === environment);
+        const mapped = interaction.conformance === "matched" && environmentPhysical.length > 0;
+        const reason = realizationReason(interaction, mapped);
+        const realization: FlowInteractionRealization = {
+          ...base,
+          conformance: interaction.conformance,
+          ...(environment === undefined ? {} : { environment }),
+          status: mapped ? "mapped" : "unmapped",
+          ...(reason === undefined ? {} : { reason }),
+          logicalEdgeIds: [...interaction.matchedEdgeIds],
+          deploymentEdgeIds: unique(environmentPhysical.map((item) => item.deploymentEdgeId)).sort(),
+          infrastructureIds: unique(environmentExposures.map((item) => item.infrastructureId)).sort(),
+        };
+        appendUnique(realizationsByFlow, flow.id, realization, realizationKey);
+      }
+    }
+  }
+
+  return {
+    participationsByDeploymentEdge: recordOfSorted(participationsByDeploymentEdge, compareDeploymentParticipation),
+    exposuresByInfrastructure: recordOfSorted(exposuresByInfrastructure, compareExposure),
+    realizationsByFlow: recordOfSorted(realizationsByFlow, compareRealization),
+  };
+}
+
+function participation(flow: LinkedFlow, interaction: LinkedFlowInteraction): FlowEdgeParticipation {
+  return {
+    flowId: flow.id,
+    interactionId: interaction.id,
+    ordinal: interaction.ordinal,
+    traversalDirection: interaction.traversalDirection,
+  };
+}
+
+function projectedLogicalEdgeIds(
+  edge: LinkedEdge,
+  logicalEdgesByEndpoints: ReadonlyMap<string, readonly LinkedEdge[]>,
+): readonly string[] {
+  const explicit = unique((edge.projectionOrigins ?? []).flatMap((origin) =>
+    origin.logicalEdgeId === undefined ? [] : [origin.logicalEdgeId]
+  ));
+  if (explicit.length > 0) return explicit;
+  return unique((edge.projectionOrigins ?? []).flatMap((origin) =>
+    (logicalEdgesByEndpoints.get(endpointKey(origin.source, origin.target)) ?? []).map((candidate) => candidate.id)
+  ));
+}
+
+function edgeEnvironments(
+  edge: LinkedEdge,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+  environmentContexts: ReadonlySet<string>,
+): readonly string[] {
+  return unique([
+    edge.source,
+    edge.target,
+    edge.projectionRoot,
+    edge.sourcePlacement,
+    edge.targetPlacement,
+  ].flatMap((id) => {
+    if (id === undefined) return [];
+    const environment = elementEnvironment(elementsById.get(id), environmentContexts);
+    return environment === undefined ? [] : [environment];
+  })).sort();
+}
+
+function edgeInfrastructure(
+  edge: LinkedEdge,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): readonly LinkedElement[] {
+  return uniqueById([edge.source, edge.target].flatMap((id) => infrastructureLineage(id, elementsById)));
+}
+
+function infrastructureLineage(
+  id: string,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): readonly LinkedElement[] {
+  const result: LinkedElement[] = [];
+  const visited = new Set<string>();
+  let current = elementsById.get(id);
+  while (current !== undefined && !visited.has(current.id)) {
+    visited.add(current.id);
+    if (current.capabilities?.includes(TYPE_CAPABILITIES.infrastructure) === true) result.push(current);
+    current = current.parent === undefined ? undefined : elementsById.get(current.parent);
+  }
+  return result;
+}
+
+function endpointInfrastructure(
+  endpoint: string,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): readonly { readonly owner: LinkedElement; readonly infrastructure: LinkedElement; readonly kind: "placement" | "use" }[] {
+  const result: Array<{ owner: LinkedElement; infrastructure: LinkedElement; kind: "placement" | "use" }> = [];
+  const visited = new Set<string>();
+  let current = elementsById.get(endpoint);
+  while (current !== undefined && !visited.has(current.id)) {
+    visited.add(current.id);
+    for (const [capability, kind] of [
+      [ATTRIBUTE_CAPABILITIES.placementOwner, "placement"],
+      [ATTRIBUTE_CAPABILITIES.infrastructureUses, "use"],
+    ] as const) {
+      for (const target of current.semanticAttributes?.[capability] ?? []) {
+        for (const infrastructure of infrastructureLineage(target, elementsById)) {
+          result.push({ owner: current, infrastructure, kind });
+        }
+      }
+    }
+    current = current.parent === undefined ? undefined : elementsById.get(current.parent);
+  }
+  return result;
+}
+
+function elementEnvironment(
+  element: LinkedElement | undefined,
+  environmentContexts: ReadonlySet<string>,
+): string | undefined {
+  if (element === undefined) return undefined;
+  if (element.infrastructureEnvironment !== undefined) return element.infrastructureEnvironment;
+  return environmentContexts.has(element.context) ? element.context : undefined;
+}
+
+function realizationReason(
+  interaction: LinkedFlowInteraction,
+  mapped: boolean,
+): FlowInteractionRealization["reason"] | undefined {
+  if (mapped) return undefined;
+  if (interaction.conformance === "missing") return "missing-wire";
+  if (interaction.conformance === "ambiguous") return "ambiguous-wire";
+  return "missing-deployment-projection";
+}
+
+function endpointKey(source: string, target: string): string {
+  return `${source}\0${target}`;
+}
+
+function appendUnique<T>(
+  target: Map<string, T[]>,
+  key: string,
+  value: T,
+  identity: (item: T) => string,
+): void {
+  const values = target.get(key) ?? [];
+  const valueKey = identity(value);
+  if (!values.some((item) => identity(item) === valueKey)) values.push(value);
+  target.set(key, values);
+}
+
+function recordOfSorted<T>(
+  values: ReadonlyMap<string, readonly T[]>,
+  compare: (left: T, right: T) => number,
+): Readonly<Record<string, readonly T[]>> {
+  return Object.fromEntries([...values.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, items]) => [key, [...items].sort(compare)]));
+}
+
+function unique(values: readonly string[]): string[] {
+  return [...new Set(values)];
+}
+
+function uniqueById(values: readonly LinkedElement[]): LinkedElement[] {
+  return [...new Map(values.map((value) => [value.id, value])).values()];
+}
+
+function groupByInteraction<T extends FlowEdgeParticipation>(values: readonly T[]): ReadonlyMap<string, readonly T[]> {
+  const result = new Map<string, T[]>();
+  for (const value of values) {
+    const items = result.get(value.interactionId) ?? [];
+    items.push(value);
+    result.set(value.interactionId, items);
+  }
+  return result;
+}
+
+function deploymentParticipationKey(value: FlowDeploymentParticipation): string {
+  return [value.interactionId, value.logicalEdgeId, value.deploymentEdgeId, value.environment ?? ""].join("\0");
+}
+
+function exposureKey(value: FlowInfrastructureExposure): string {
+  return [
+    value.interactionId,
+    value.infrastructureId,
+    value.kind,
+    value.logicalEdgeId ?? "",
+    value.deploymentEdgeId ?? "",
+    value.environment ?? "",
+    ...value.evidencePath,
+  ].join("\0");
+}
+
+function realizationKey(value: FlowInteractionRealization): string {
+  return [value.interactionId, value.environment ?? ""].join("\0");
+}
+
+function compareBase(left: FlowEdgeParticipation, right: FlowEdgeParticipation): number {
+  return left.flowId.localeCompare(right.flowId)
+    || left.ordinal - right.ordinal
+    || left.interactionId.localeCompare(right.interactionId);
+}
+
+function compareDeploymentParticipation(left: FlowDeploymentParticipation, right: FlowDeploymentParticipation): number {
+  return compareBase(left, right)
+    || (left.environment ?? "").localeCompare(right.environment ?? "")
+    || left.logicalEdgeId.localeCompare(right.logicalEdgeId);
+}
+
+function compareExposure(left: FlowInfrastructureExposure, right: FlowInfrastructureExposure): number {
+  return compareBase(left, right)
+    || (left.environment ?? "").localeCompare(right.environment ?? "")
+    || left.kind.localeCompare(right.kind)
+    || (left.deploymentEdgeId ?? "").localeCompare(right.deploymentEdgeId ?? "");
+}
+
+function compareRealization(left: FlowInteractionRealization, right: FlowInteractionRealization): number {
+  return compareBase(left, right)
+    || (left.environment ?? "").localeCompare(right.environment ?? "");
+}

@@ -31,6 +31,8 @@ export function projectFlowsOntoRenderGraph(
   }
   const elementsById = new Map(result.elements.map((element) => [element.id, element]));
   const logicalEdgesById = new Map(result.edges.map((edge) => [edge.id, edge]));
+  const flowsById = new Map(flows.map((flow) => [flow.id, flow]));
+  const interactionsById = new Map(flows.flatMap((flow) => flow.interactions.map((interaction) => [interaction.id, interaction] as const)));
   const visibleByCanonicalId = visibleOccurrencesByCanonicalId(graph);
   const edges = graph.edges.map((edge) => ({ ...edge }));
   const elements = { ...graph.elements };
@@ -43,17 +45,24 @@ export function projectFlowsOntoRenderGraph(
   }
   const observedByKey = new Map<string, number>();
 
+  for (const [index, edge] of edges.entries()) {
+    for (const item of result.flowParticipationsByDeploymentEdge?.[edge.edge.id] ?? []) {
+      const flow = flowsById.get(item.flowId);
+      const interaction = interactionsById.get(item.interactionId);
+      if (flow === undefined || interaction === undefined) continue;
+      edges[index] = withFlowParticipation(edges[index]!, renderParticipation(flow.sourceIdentity, interaction, item));
+    }
+  }
+
   for (const flow of flows) {
     for (const interaction of flow.interactions) {
       if (interaction.conformance === "local" || interaction.conformance === "unresolved") continue;
-      const participation: FlowRenderParticipation = {
+      const participation = renderParticipation(flow.sourceIdentity, interaction, {
         flowId: flow.id,
         interactionId: interaction.id,
         ordinal: interaction.ordinal,
         traversalDirection: interaction.traversalDirection,
-        sourceIdentity: flow.sourceIdentity,
-        conformance: interaction.conformance,
-      };
+      });
       const matchedIndexes = interaction.matchedEdgeIds.flatMap((id) => edgesByLogicalId.get(id) ?? []);
       if (matchedIndexes.length > 0) {
         for (const index of new Set(matchedIndexes)) {
@@ -98,6 +107,18 @@ export function projectFlowsOntoRenderGraph(
   return { ...graph, elements, externalElements: [...externalElements], edges: edges.map((edge) => edge.flowParticipations === undefined
     ? edge
     : { ...edge, flowParticipations: [...edge.flowParticipations].sort(compareParticipation) }) };
+}
+
+function renderParticipation(
+  sourceIdentity: string,
+  interaction: LinkedFlowInteraction,
+  participation: Pick<FlowRenderParticipation, "flowId" | "interactionId" | "ordinal" | "traversalDirection">,
+): FlowRenderParticipation {
+  return {
+    ...participation,
+    sourceIdentity,
+    conformance: interaction.conformance,
+  };
 }
 
 function visibleOccurrencesByCanonicalId(graph: RenderGraph): ReadonlyMap<string, readonly string[]> {

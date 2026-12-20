@@ -160,6 +160,7 @@ export {
 } from "./occurrence-identity.js";
 export type { DiagramOccurrenceIdentity } from "./occurrence-identity.js";
 export { projectFlowsOntoRenderGraph, type FlowProjectionOptions } from "./flow-projection.js";
+export { buildFlowDeploymentIndexes, type FlowDeploymentIndexes } from "./flow-deployment-index.js";
 export {
   canonicalDiagramElementId,
   deploymentEnvironmentsForElement,
@@ -260,6 +261,10 @@ export type {
   ConstructorDefinition,
   DuplicateLinkedEdgeGroup,
   FlowEdgeParticipation,
+  FlowDeploymentParticipation,
+  FlowInfrastructureExposure,
+  FlowInfrastructureExposureKind,
+  FlowInteractionRealization,
   DeclaredDeploymentEnvironment,
   DeploymentEnvironment,
   ElementFrame,

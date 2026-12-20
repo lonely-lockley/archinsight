@@ -38,6 +38,7 @@ import { linkedOpaqueId } from "./linked-edge-id.js";
 import { isOperatorInvocation, operatorInvocationDiagnostic, readOperatorInvocation } from "./operator-invocation.js";
 import { syntheticLinkedLocalId } from "./linked-identity.js";
 import { buildIndexedGraph } from "./linked-project-index.js";
+import { buildFlowDeploymentIndexes } from "./flow-deployment-index.js";
 import { buildPresentationIndex } from "./presentation-resolver.js";
 import {
   CORE_EDGE_IMPLEMENTATION,
@@ -937,6 +938,7 @@ function materializeLogicalRelationshipsStage(workspace: LinkingWorkspace): void
         projectionOrigin: {
           source: edge.source,
           target: target.id,
+          logicalEdgeId: materialized.edge.id,
           sourceIdentity: materialized.edge.sourceIdentity,
           ...(materialized.edge.declaration === undefined ? {} : { declaration: materialized.edge.declaration }),
         },
@@ -1084,6 +1086,9 @@ function completeLinkingPipeline(
   const { flows, participationsByEdge } = measureLinkPhase(profiler, "link.complete.flows", () =>
     linkFlows(documents, linkedImports, linkedElements, linkedEdges, typeSystem, diagnostics)
   );
+  const deploymentFlowIndexes = measureLinkPhase(profiler, "link.complete.flow-deployment-indexes", () =>
+    buildFlowDeploymentIndexes(contexts, linkedElements, linkedEdges, flows)
+  );
   return {
     diagnostics,
     graph,
@@ -1094,6 +1099,9 @@ function completeLinkingPipeline(
     edges: linkedEdges,
     flows,
     flowParticipationsByEdge: participationsByEdge,
+    flowParticipationsByDeploymentEdge: deploymentFlowIndexes.participationsByDeploymentEdge,
+    flowExposuresByInfrastructure: deploymentFlowIndexes.exposuresByInfrastructure,
+    flowRealizationsByFlow: deploymentFlowIndexes.realizationsByFlow,
     tabRoots,
     duplicateEdges,
     presentations,

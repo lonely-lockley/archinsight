@@ -10,6 +10,7 @@ import {
   linkProjectWithSourceCache,
   ProjectLinkerSourceCache,
 } from "./project-linker.js";
+import { buildFlowDeploymentIndexes } from "./flow-deployment-index.js";
 import type { ParsedSource, PortableParsedSource, SourceAnalysisMetadata } from "./parser-facade.js";
 import type { ProjectLinkerProfiler } from "./project-linker-profiler.js";
 
@@ -494,6 +495,7 @@ function mergeResults(
       entries.set(edgeId, current);
       return entries;
     }, new Map<string, Array<{ flowId: string; interactionId: string; ordinal: number; traversalDirection: "forward" | "reverse" }>>()));
+  const deploymentFlowIndexes = buildFlowDeploymentIndexes(contexts, elements, edges, flows);
   return {
     diagnostics: replaceBySource(previous.diagnostics, partial.diagnostics, relinkedSources, (diagnostic) => diagnostic.sourceName),
     graph,
@@ -503,6 +505,9 @@ function mergeResults(
     edges,
     flows,
     flowParticipationsByEdge,
+    flowParticipationsByDeploymentEdge: deploymentFlowIndexes.participationsByDeploymentEdge,
+    flowExposuresByInfrastructure: deploymentFlowIndexes.exposuresByInfrastructure,
+    flowRealizationsByFlow: deploymentFlowIndexes.realizationsByFlow,
     tabRoots: mergeTabRoots(previous.tabRoots, partial.tabRoots, relinkedSources),
     duplicateEdges: duplicateLinkedEdges(edges),
     presentations: partial.presentations,
