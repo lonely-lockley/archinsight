@@ -338,6 +338,10 @@ function writeEdge(
   Object.assign(properties, section(resolvedPresentation, "graphviz"));
   applyAnnotations(properties, edge.edge.annotations ?? [], true);
   applyDiffHighlight(properties, highlight?.edges.get(edge));
+  if (edge.observedOnly === true) {
+    properties.style = "dotted";
+    properties.tooltip = "Observed in a flow; no declared wire";
+  }
   properties.id = edgeId(edge);
   const label = htmlLabel(
     edgeField(resolvedPresentation, "header", edge.edge),

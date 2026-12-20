@@ -474,6 +474,13 @@ export interface RenderGraphEdge {
   readonly target: string;
   readonly derived: boolean;
   readonly projected: boolean;
+  readonly observedOnly?: boolean;
+  readonly flowParticipations?: readonly FlowRenderParticipation[];
+}
+
+export interface FlowRenderParticipation extends FlowEdgeParticipation {
+  readonly sourceIdentity: string;
+  readonly conformance: LinkedFlowInteraction["conformance"];
 }
 
 export interface RenderGraphGroup {

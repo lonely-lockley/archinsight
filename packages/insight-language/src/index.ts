@@ -159,6 +159,7 @@ export {
   replaceDiagramOccurrenceCanonical,
 } from "./occurrence-identity.js";
 export type { DiagramOccurrenceIdentity } from "./occurrence-identity.js";
+export { projectFlowsOntoRenderGraph, type FlowProjectionOptions } from "./flow-projection.js";
 export {
   canonicalDiagramElementId,
   deploymentEnvironmentsForElement,
@@ -297,6 +298,7 @@ export type {
   ProjectionTermDefinition,
   ProjectionTermKind,
   QueryScope,
+  FlowRenderParticipation,
   RenderGraph,
   RenderGraphEdge,
   RenderGraphGroup,
