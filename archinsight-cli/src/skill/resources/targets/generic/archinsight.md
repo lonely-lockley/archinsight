@@ -61,6 +61,9 @@ Choose one mode before acting:
   Establish which source artifacts are authoritative, translate facts rather
   than drawing layout, record uncertain mappings, and validate one
   architectural layer at a time.
+- **Generate flows from code:** follow `references/flows.md`. Inventory the
+  deterministic root denominator, trace one root at a time, emit ordinary
+  valid flow sources with provenance, and never mutate `links:` automatically.
 
 Before any build, rebuild, import, or structural edit, inspect the supplied
 context and every relevant source already available through the repository,
@@ -149,4 +152,6 @@ Use the [bug reporting guide](references/bug-reports.md) to prepare an anonymize
   topics, missing relationships, aggregation, and resource-bounded reports.
 - Read `references/quick-actions.md` for deterministic Drill down, Isolate, Deployment,
   Find path, declaration lookup, and subdiagram export without custom AIQ.
+- Read `references/flows.md` before inventorying technical roots or generating,
+  regenerating, or reviewing code-derived flows.
 - Use `examples/layered-architecture.ai` as a compact valid model.

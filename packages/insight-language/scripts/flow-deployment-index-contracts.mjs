@@ -3,8 +3,10 @@ import { readFileSync } from "node:fs";
 import {
   buildLanguageSnapshotResultFromSources,
   coreLanguageSnapshot,
+  flowInfrastructureImpactMetadata,
   linkProject,
   ProjectLinkerState,
+  renderGraphviz,
   selectGraph,
 } from "../build/runtime/index.js";
 
@@ -98,6 +100,11 @@ const checkout = result.flows.find(({ id }) => id === "checkout");
 const reporting = result.flows.find(({ id }) => id === "reporting");
 assert(checkout);
 assert(reporting);
+const impactMetadata = flowInfrastructureImpactMetadata(result);
+assert.deepEqual(impactMetadata["eu/redis"].map(({ flowId, environment, kinds }) => [flowId, environment, kinds]), [
+  ["checkout", "eu", ["route"]],
+  ["reporting", "eu", ["route"]],
+]);
 
 const checkoutMapped = checkout.interactions[0];
 const checkoutUnmapped = checkout.interactions[1];
@@ -123,6 +130,8 @@ assert(euGraph.edges.some(({ edge, flowParticipations }) =>
   result.flowParticipationsByDeploymentEdge[edge.id]?.length > 0
     && flowParticipations?.some(({ flowId }) => flowId === "checkout") === true
 ), "deployment diagrams must carry flow participation metadata on physical edges");
+assert(renderGraphviz(result, euGraph).includes("archinsight-flow-impact"),
+  "affected infrastructure nodes must remain discoverable in rendered SVG");
 
 for (const environmentId of ["eu", "us"]) {
   const redisId = `${environmentId}/redis`;

@@ -11,6 +11,11 @@ define type Flow
 
     Text name
     Text description
+    Text activation
+    Text activationKind
+    Text codeSource
+    Text codeSymbol
+    Text codeCommit
 
 define type BoundaryElement of Element
 

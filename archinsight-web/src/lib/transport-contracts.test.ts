@@ -99,6 +99,38 @@ describe('shared transport contracts', () => {
     })).toThrow(ContractValidationError);
   });
 
+  it('validates flow sequence diagrams sent to the VS Code webview', () => {
+    const state = {
+      view: 'c2', query: '', sourceName: 'model.ai', fileName: 'model.ai', source: '',
+      flowDiagrams: [{
+        id: 'checkout', title: 'Checkout', sourceIdentity: 'checkout.ai',
+        participants: [{ id: 'customer', localId: 'customer', label: 'Customer', kind: 'local', type: 'Actor', attributes: {} }],
+        steps: [{
+          id: 'step-1', ordinal: 1, source: 'customer', target: 'api', label: 'call', type: 'wire',
+          operator: '->', authoredOperator: '->', traversalDirection: 'forward', asynchronous: false,
+          conformance: 'local', matchedEdgeIds: [], attributes: {}
+        }]
+      }],
+      infrastructureFlowImpacts: {
+        'eu/redis': [{
+          infrastructureId: 'eu/redis', flowId: 'checkout', title: 'Checkout', sourceIdentity: 'checkout.ai',
+          environment: 'eu', ordinals: [1], kinds: ['route'], evidencePaths: [['eu/api', 'eu/redis']]
+        }]
+      }
+    };
+    expect(parseWorkbenchHostToWebviewMessage({ command: 'preview', state }))
+      .toMatchObject({ state: {
+        flowDiagrams: [{ id: 'checkout', steps: [{ ordinal: 1 }] }],
+        infrastructureFlowImpacts: { 'eu/redis': [{ flowId: 'checkout', kinds: ['route'] }] }
+      } });
+    expect(() => parseWorkbenchHostToWebviewMessage({
+      command: 'preview', state: { ...state, flowDiagrams: [{ ...state.flowDiagrams[0], steps: [{ ...state.flowDiagrams[0]!.steps[0], traversalDirection: 'sideways' }] }] }
+    })).toThrow(ContractValidationError);
+    expect(() => parseWorkbenchHostToWebviewMessage({
+      command: 'preview', state: { ...state, infrastructureFlowImpacts: { 'eu/redis': [{ ...state.infrastructureFlowImpacts['eu/redis'][0], kinds: ['failure'] }] } }
+    })).toThrow(ContractValidationError);
+  });
+
   it('preserves completion icon metadata and incomplete state', () => {
     expect(parseWorkbenchHostToWebviewMessage({
       command: 'completionResult', requestId: 1, isIncomplete: true,

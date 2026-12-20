@@ -53,4 +53,20 @@ describe('sanitizeSvg', () => {
   test('rejects non-svg markup', () => {
     expect(sanitizeSvg('<html><body>not svg</body></html>')).toBe('');
   });
+
+  test('allows safe generated renderer CSS only when explicitly requested', () => {
+    const raw = '<svg xmlns="http://www.w3.org/2000/svg" style="--mermaid-font: sans-serif; max-width: 100%"><style>.actor { fill: #fff; }</style><rect class="actor" /></svg>';
+    expect(sanitizeSvg(raw)).not.toContain('<style');
+    expect(sanitizeSvg(raw)).not.toContain('style=');
+    const sanitized = sanitizeSvg(raw, { generatedStyles: true });
+    expect(sanitized).toContain('<style>');
+    expect(sanitized).toContain('--mermaid-font');
+  });
+
+  test('rejects active and external generated CSS', () => {
+    const sanitized = sanitizeSvg('<svg xmlns="http://www.w3.org/2000/svg" style="background: url(https://attacker.example/x)"><style>@import "https://attacker.example/x";</style><rect /></svg>', { generatedStyles: true });
+    expect(sanitized).not.toContain('attacker.example');
+    expect(sanitized).not.toContain('<style');
+    expect(sanitized).not.toContain('style=');
+  });
 });

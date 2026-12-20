@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   coreLanguageSnapshot,
   flowSequenceDiagram,
+  flowSequenceDiagrams,
   linkProject,
 } from "../build/runtime/index.js";
 
@@ -84,6 +85,7 @@ assert.deepEqual(drift.participants.map(({ localId, kind }) => [localId, kind]),
 ]);
 assert.equal(drift.steps[0].conformance, "unresolved");
 assert.equal(flowSequenceDiagram(result, "absent"), undefined);
+assert.deepEqual(flowSequenceDiagrams(result).map(({ id }) => id), ["checkout", "drift"]);
 
 console.log("flow sequence contracts passed");
 

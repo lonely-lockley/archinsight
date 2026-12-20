@@ -9,6 +9,8 @@
     queryVariableOccurrences,
     type BuiltinDiagramView,
     type DiagramQuickActionMetadata,
+    type FlowSequenceDiagram,
+    type FlowInfrastructureImpactMetadata,
     type LanguageSnapshot,
     type QueryTableResult
   } from '@insight/language';
@@ -140,6 +142,8 @@
   let readOnly = false;
   let queryScope: WebviewQueryScopeState = { enabled: false, sources: [], contexts: [] };
   let quickActionMetadata: DiagramQuickActionMetadata = {};
+  let flowDiagrams: readonly FlowSequenceDiagram[] = [];
+  let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
   let findPathMode: FindPathMode = idleFindPathMode;
   let isolateMode: IsolateMode = idleIsolateMode;
   let deploymentMode: DeploymentMode = idleDeploymentMode;
@@ -368,6 +372,8 @@
       }
       renderError = message.state.error;
       quickActionMetadata = message.state.quickActionMetadata ?? {};
+      flowDiagrams = message.state.flowDiagrams ?? [];
+      infrastructureFlowImpacts = message.state.infrastructureFlowImpacts ?? {};
       return;
     }
     if (message.command === 'diagnostics') {
@@ -862,11 +868,14 @@
 
 <WorkspaceEditor
   active={true}
+  activeSourceIdentity={sourceName}
   {svg}
   {diagramNotice}
   {queryResult}
   {resultLoading}
   {quickActionMetadata}
+  {flowDiagrams}
+  {infrastructureFlowImpacts}
   {findPathMode}
   {isolateMode}
   {deploymentMode}

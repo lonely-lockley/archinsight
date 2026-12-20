@@ -316,7 +316,7 @@ function flowCompletionSuggestsUnassignedRootMetadata() {
     name = Checkout
     __CURSOR__`));
 
-  assert.deepEqual([...labels], ["description"]);
+  assert.deepEqual([...labels], ["activation", "activationKind", "codeCommit", "codeSource", "codeSymbol", "description"]);
 }
 
 function contextBodySuggestsExternalPrefixOperatorAtLineStart() {

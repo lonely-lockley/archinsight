@@ -1,0 +1,149 @@
+// @vitest-environment happy-dom
+
+import WorkspaceEditor from '@archinsight/workbench/workspace-editor';
+import SvgPreviewPanel from '@archinsight/workbench/svg-preview';
+import { flowClassToken, flowStepClassToken, renderIdentity, type FlowSequenceDiagram } from '@insight/language';
+import { mount, tick, unmount } from 'svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const flow: FlowSequenceDiagram = {
+  id: 'checkout',
+  title: 'Checkout',
+  description: 'Place an order',
+  sourceIdentity: 'checkout.ai',
+  participants: [
+    { id: 'customer', localId: 'customer', label: 'Customer', kind: 'local', type: 'Actor', attributes: {} },
+    { id: 'api', localId: 'api', label: 'API', kind: 'imported', type: 'Component', elementId: 'shop/api', attributes: {} }
+  ],
+  steps: [{
+    id: 'step-1', ordinal: 1, source: 'customer', target: 'api', label: 'checkout', type: 'wire',
+    operator: '->', authoredOperator: '->', traversalDirection: 'forward', asynchronous: false,
+    conformance: 'local', matchedEdgeIds: [], attributes: {}
+  }]
+};
+
+afterEach(() => { document.body.innerHTML = ''; });
+
+describe('flow workspace UI', () => {
+  it('offers the shared searchable flow picker in the diagram toolbar', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const component = mount(WorkspaceEditor, { target, props: workspaceProps([flow]) });
+    await tick();
+
+    const trigger = target.querySelector<HTMLButtonElement>('button[aria-label="Flows"]')!;
+    trigger.click();
+    await tick();
+    expect(target.querySelector('[role="dialog"][aria-label="Flows"]')).not.toBeNull();
+
+    target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
+    await tick();
+    expect(trigger.classList.contains('active-mode')).toBe(true);
+    expect(target.querySelector('section[aria-label="Flow playback: Checkout"]')).not.toBeNull();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Pause flow playback"]')?.click();
+    await tick();
+    expect(target.querySelector('button[aria-label="Play flow"]')).not.toBeNull();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Close flow playback"]')?.click();
+    await tick();
+    expect(target.querySelector('section[aria-label="Flow playback: Checkout"]')).toBeNull();
+
+    await unmount(component);
+  });
+
+  it('opens the same picker as an edge quick action with only matching flows', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const onSelectFlow = vi.fn();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('edge', ['wire'])}" class="edge ${flowClassToken(flow.id)} ${flowStepClassToken(flow.id, 1, 'forward')}"><path d="M0 15 L100 15" /></g></svg>`;
+    const component = mount(SvgPreviewPanel, { target, props: { svg, flowDiagrams: [flow], onSelectFlow } });
+    await tick();
+
+    target.querySelector('path')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 15 }));
+    await tick();
+    expect(target.querySelector('[role="dialog"][aria-label="Flows using this connection"]')).not.toBeNull();
+    target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
+    expect(onSelectFlow).toHaveBeenCalledWith(flow.id);
+
+    await unmount(component);
+  });
+
+  it('explains infrastructure exposure without claiming a proven failure', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const onSelectFlow = vi.fn();
+    const infrastructureId = 'eu/redis';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('node', [infrastructureId])}" class="node archinsight-flow-impact"><rect width="100" height="30" /></g></svg>`;
+    const component = mount(SvgPreviewPanel, { target, props: {
+      svg, flowDiagrams: [flow], onSelectFlow,
+      quickActionMetadata: {
+        [infrastructureId]: {
+          elementId: infrastructureId, canonicalElementId: infrastructureId, title: 'Redis', hasChildren: false,
+          hasDeployment: false, isolateEligible: true, pathEligible: true
+        }
+      },
+      infrastructureFlowImpacts: {
+        [infrastructureId]: [{
+          infrastructureId, flowId: flow.id, title: flow.title, sourceIdentity: flow.sourceIdentity,
+          environment: 'eu', ordinals: [1], kinds: ['route'], evidencePaths: [['eu/api', infrastructureId]]
+        }]
+      }
+    } });
+    await tick();
+
+    target.querySelector('rect')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 15 }));
+    await tick();
+    const picker = target.querySelector('[role="dialog"][aria-label="Affected flows"]');
+    expect(picker?.textContent).toContain('Structural exposure, not a proven failure outcome');
+    expect(picker?.textContent).toContain('eu · route · steps 1');
+    target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
+    expect(onSelectFlow).toHaveBeenCalledWith(flow.id);
+
+    await unmount(component);
+  });
+
+  it('renders a source-faithful sequence lazily and returns to the architecture diagram', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const component = mount(WorkspaceEditor, {
+      target,
+      props: { ...workspaceProps([flow]), activeSourceIdentity: 'checkout.ai' }
+    });
+
+    await waitFor(() => target.querySelector('button.flow-sequence-back') !== null);
+    await waitFor(() => target.querySelector('.svg-host svg')?.textContent?.includes('Customer') === true);
+    expect(target.querySelector('.svg-host svg')?.textContent).toContain('checkout');
+
+    target.querySelector<HTMLButtonElement>('button.flow-sequence-back')?.click();
+    await waitFor(() => target.querySelector('.svg-host svg')?.getAttribute('viewBox') === '0 0 10 10');
+    expect(target.querySelector('button.flow-sequence-back')).toBeNull();
+    expect(target.querySelector('.svg-host svg')?.getAttribute('viewBox')).toBe('0 0 10 10');
+
+    await unmount(component);
+  });
+});
+
+function workspaceProps(flowDiagrams: readonly FlowSequenceDiagram[]) {
+  return {
+    active: true,
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" data-architecture="true" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3" /></svg>',
+    flowDiagrams,
+    diagramMode: 'c1' as const,
+    query: '',
+    editorHost: document.createElement('div'),
+    messagesPanel: document.createElement('div'),
+    onSelectDiagramMode: vi.fn(), onToggleQuery: vi.fn(), onQueryChange: vi.fn(),
+    onQueryPanelHeightChange: vi.fn(), onZoomIn: vi.fn(), onZoomOut: vi.fn(),
+    onFitDiagram: vi.fn(), onActualSize: vi.fn(), onSelectViewMode: vi.fn(),
+    onRefresh: vi.fn(), onEditorSplitRatioChange: vi.fn(), onDiagramVisibleScaleChange: vi.fn(),
+    onOpenDeclaration: vi.fn(), onBeginMessagesResize: vi.fn()
+  };
+}
+
+async function waitFor(predicate: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await tick();
+    if (predicate()) return;
+  }
+  expect(predicate()).toBe(true);
+}

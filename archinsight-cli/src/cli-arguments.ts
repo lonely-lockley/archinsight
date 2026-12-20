@@ -9,8 +9,9 @@ import { CliError } from "./cli-error.js";
 import type { SkillTarget } from "./skill/skill-package.js";
 import { version } from "./version.js";
 
-export type Command = "link" | "render" | "diff" | "query" | "structure" | "environments" | "icons" | "quick-action" | "skill";
+export type Command = "link" | "render" | "diff" | "query" | "structure" | "environments" | "icons" | "quick-action" | "skill" | "flow";
 type SkillAction = "init";
+type FlowAction = "roots";
 export type QuickAction = "drill-down" | "isolate" | "deployment" | "find-path" | "declaration";
 export type OutputFormat = "text" | "json";
 export type QueryOutputFormat = OutputFormat | "csv";
@@ -23,6 +24,7 @@ export type ThemeOption = RenderTheme | "system";
 export interface ParsedArgs {
   readonly command?: Command;
   readonly skillAction?: SkillAction;
+  readonly flowAction?: FlowAction;
   readonly quickAction?: QuickAction;
   readonly input?: string;
   readonly context?: string;
@@ -93,6 +95,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   const parsed: ParsedArgs = {
     command: command(positional[0]),
     skillAction: skillAction(positional[0], positional[1]),
+    flowAction: flowAction(positional[0], positional[1]),
     quickAction: quickAction(positional[0], positional[1]),
     input: inputPath(positional),
     context: stringOption(options.context),
@@ -171,13 +174,20 @@ function optionKey(arg: string): string | undefined {
 
 function command(value: string | undefined): Command | undefined {
   if (value === "link" || value === "render" || value === "diff" || value === "query" || value === "structure"
-      || value === "environments" || value === "icons" || value === "quick-action" || value === "skill") {
+      || value === "environments" || value === "icons" || value === "quick-action" || value === "skill" || value === "flow") {
     return value;
   }
   if (value === undefined) {
     return undefined;
   }
   throw new CliError(`Unknown command '${value}'`);
+}
+
+function flowAction(commandValue: string | undefined, value: string | undefined): FlowAction | undefined {
+  if (commandValue !== "flow") return undefined;
+  if (value === "roots") return value;
+  if (value === undefined) return undefined;
+  throw new CliError(`Unknown flow command '${value}'`);
 }
 
 function quickAction(commandValue: string | undefined, value: string | undefined): QuickAction | undefined {
@@ -204,7 +214,7 @@ function skillAction(commandValue: string | undefined, value: string | undefined
 
 function inputPath(positional: readonly string[]): string | undefined {
   if (positional[0] === "icons") return undefined;
-  return positional[0] === "skill" || positional[0] === "quick-action" ? positional[2] : positional[1];
+  return positional[0] === "skill" || positional[0] === "quick-action" || positional[0] === "flow" ? positional[2] : positional[1];
 }
 
 function iconQuery(positional: readonly string[]): string | undefined {
@@ -304,6 +314,7 @@ Usage:
   archinsight quick-action deployment [project-dir] --element <id> [-e <environment>] [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
   archinsight quick-action find-path [project-dir] --from <id> --to <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
   archinsight quick-action declaration [project-dir] --element <id> [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
+  archinsight flow roots [project-dir] [--format text|json] [--out file]
   archinsight skill init [project-dir] [--target generic|codex|claude] [--out dir] [--force]
 
 Options:

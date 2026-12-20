@@ -41,6 +41,13 @@ export interface FlowSequenceDiagram {
   readonly steps: readonly FlowSequenceStep[];
 }
 
+export function flowSequenceDiagrams(result: LinkProjectResult): readonly FlowSequenceDiagram[] {
+  return result.flows.flatMap(({ id }) => {
+    const diagram = flowSequenceDiagram(result, id);
+    return diagram === undefined ? [] : [diagram];
+  });
+}
+
 export function flowSequenceDiagram(
   result: LinkProjectResult,
   flowId: string,

@@ -118,9 +118,12 @@
     <WorkspaceEditor
       active={view.activeTab !== undefined}
       diagramIdentity={view.activeTab?.id ?? 'empty'}
+      activeSourceIdentity={view.activeTab?.sourceIdentity}
       svg={view.activeTab?.svg}
       diagramNotice={view.activeTab?.diagramNotice}
       quickActionMetadata={view.quickActionMetadata}
+      flowDiagrams={view.flowDiagrams}
+      infrastructureFlowImpacts={view.infrastructureFlowImpacts}
       findPathMode={view.state.findPathMode}
       isolateMode={view.state.isolateMode}
       deploymentMode={view.state.deploymentMode}

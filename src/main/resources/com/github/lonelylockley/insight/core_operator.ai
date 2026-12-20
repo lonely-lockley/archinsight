@@ -7,6 +7,9 @@ define enum of WireModel
 define operator Wire of Edge
     Text technology
     Text description
+    Text codeSource
+    Text codeSymbol
+    Text codeCommit
     required WireModel model
 
     List of DeploymentAction deployment

@@ -5,7 +5,10 @@
     canonicalDiagramElementId,
     diagramElementMetadata,
     parseRenderIdentity,
-    type DiagramQuickActionMetadata
+    parseFlowClassToken,
+    type DiagramQuickActionMetadata,
+    type FlowInfrastructureImpactMetadata,
+    type FlowSequenceDiagram
   } from '@insight/language';
   import DiagramQuickActions from './DiagramQuickActions.svelte';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
@@ -29,6 +32,12 @@
     type DiagramTransitionSnapshot
   } from './diagram-transitions';
   import type { DiagramMode } from './workspace-types';
+  import FlowPicker from './FlowPicker.svelte';
+  import { selectFlowDiagrams } from './flow-picker-model';
+  import { startFlowPlayback } from './flow-playback';
+  import FlowPlaybackControls from './FlowPlaybackControls.svelte';
+  import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
+  import AffectedFlowsPicker from './AffectedFlowsPicker.svelte';
 
   export let svg: string | undefined;
   export let diagramIdentity = 'diagram';
@@ -59,6 +68,19 @@
   export let onCloseDiffPicker: () => void = () => {};
   export let onDiagramQuickAction: (action: DiagramQuickActionId, elementId: string, anchor?: DiagramQuickActionAnchor) => void = () => {};
   export let onSelectPathTarget: (elementId: string) => void = () => {};
+  export let flowDiagrams: readonly FlowSequenceDiagram[] = [];
+  export let selectedFlowId: string | undefined = undefined;
+  export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
+  export let onSelectFlow: (flowId: string | undefined) => void = () => {};
+  export let onOpenFlowSequence: (flowId: string) => void = () => {};
+  export let onCloseFlowSequence: () => void = () => {};
+  export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
+  export let onToggleFlowPlayback: () => void = () => {};
+  export let onPreviousFlowStep: () => void = () => {};
+  export let onNextFlowStep: () => void = () => {};
+  export let onRestartFlowPlayback: () => void = () => {};
+  export let onCloseFlowPlayback: () => void = () => {};
+  export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
 
   type DiagramCameraSnapshot = {
     readonly scrollLeft: number;
@@ -115,10 +137,14 @@
   let pendingCameraUpdate: PendingCameraUpdate | undefined;
   let lastTransitionRequestId = 0;
   const wheelClassifier = createDiagramWheelClassifier();
+  let releaseFlowPlayback: (() => void) | undefined;
+  let playbackToken: string | undefined;
+  let edgeFlowPicker: { readonly flowIds: readonly string[]; readonly left: number; readonly top: number } | undefined;
+  let infrastructureFlowPicker: { readonly elementId: string; readonly left: number; readonly top: number } | undefined;
 
   $: diagramWidth = naturalWidth > 0 ? `${naturalWidth * Math.max(scale, 0.01)}px` : 'auto';
   $: diagramHeight = naturalHeight > 0 ? `${naturalHeight * Math.max(scale, 0.01)}px` : 'auto';
-  $: sanitizedSvg = sanitizeSvg(svg);
+  $: sanitizedSvg = sanitizeSvg(svg, { generatedStyles: sequenceFlow !== undefined });
   $: transitionSnapshot = diagramTransitionSnapshot(diagramMode, findPathMode, isolateMode, deploymentMode);
   $: svgViewportToken = `${diagramIdentity}\u0000${sanitizedSvg ?? ''}`;
   $: {
@@ -161,6 +187,7 @@
   afterUpdate(() => {
     syncSvgClickHandler();
     syncDiagramNodeState();
+    syncFlowPlayback();
     void tick().then(reportVisibleScale);
   });
 
@@ -173,6 +200,7 @@
     resizeObserver?.disconnect();
     clickHandlerHost?.removeEventListener('click', handleSvgClick);
     clickHandlerHost?.removeEventListener('pointerdown', handleSvgPointerDown);
+    releaseFlowPlayback?.();
   });
 
   function handleWheelGesture(state: WheelEventState): void {
@@ -573,9 +601,24 @@
       }
       return;
     }
+    const infrastructureImpacts = elementId === undefined ? undefined
+      : infrastructureFlowImpacts[elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(elementId)];
+    if (findPathMode.status === 'idle' && infrastructureImpacts !== undefined && infrastructureImpacts.length > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      const bounds = previewPane.getBoundingClientRect();
+      infrastructureFlowPicker = {
+        elementId,
+        left: Math.max(8, event.clientX - bounds.left + previewPane.scrollLeft),
+        top: Math.max(8, event.clientY - bounds.top + previewPane.scrollTop),
+      };
+      return;
+    }
+    const edgeFlowIds = diagramEdgeFlowIdsFromEvent(event);
     if (diagramEdgeFromEvent(event)) {
       event.preventDefault();
       event.stopPropagation();
+      if (edgeFlowIds.length > 0) openEdgeFlowPicker(event, edgeFlowIds);
       return;
     }
 
@@ -632,6 +675,38 @@
       }
     }
     return false;
+  }
+
+  function diagramEdgeFlowIdsFromEvent(event: Event): readonly string[] {
+    for (const current of eventElements(event)) {
+      if (current === svgHost) break;
+      if (!(current instanceof SVGGElement) || parseRenderIdentity(current.id)?.kind !== 'edge') continue;
+      return [...new Set(Array.from(current.classList, parseFlowClassToken).filter((value): value is string => value !== undefined))];
+    }
+    return [];
+  }
+
+  function openEdgeFlowPicker(event: MouseEvent, flowIds: readonly string[]): void {
+    const bounds = previewPane.getBoundingClientRect();
+    edgeFlowPicker = {
+      flowIds,
+      left: Math.max(8, event.clientX - bounds.left + previewPane.scrollLeft),
+      top: Math.max(8, event.clientY - bounds.top + previewPane.scrollTop),
+    };
+  }
+
+  function syncFlowPlayback(): void {
+    const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${flowPlaybackState.status}\0${flowPlaybackState.focusedOrdinal ?? ''}\0${flowPlaybackState.revision}`;
+    if (token === playbackToken) return;
+    releaseFlowPlayback?.();
+    releaseFlowPlayback = undefined;
+    playbackToken = token;
+    if (selectedFlowId !== undefined && svgHost instanceof Element) {
+      releaseFlowPlayback = startFlowPlayback(svgHost, selectedFlowId, {
+        playing: flowPlaybackState.status === 'playing',
+        focusedOrdinal: flowPlaybackState.focusedOrdinal,
+      });
+    }
   }
 
   function eventElements(event: Event): Element[] {
@@ -792,6 +867,49 @@
     {onCloseDiffPicker}
     onAction={onDiagramQuickAction}
   />
+  {#if edgeFlowPicker !== undefined}
+    <div class="edge-flow-picker" style={`left: ${edgeFlowPicker.left}px; top: ${edgeFlowPicker.top}px;`}>
+      <FlowPicker
+        flows={selectFlowDiagrams(flowDiagrams, edgeFlowPicker.flowIds)}
+        {selectedFlowId}
+        title="Flows using this connection"
+        onSelect={(flowId) => { edgeFlowPicker = undefined; onSelectFlow(flowId); }}
+        onOpenSequence={(flowId) => { edgeFlowPicker = undefined; onOpenFlowSequence(flowId); }}
+        onClose={() => edgeFlowPicker = undefined}
+      />
+    </div>
+  {/if}
+  {#if infrastructureFlowPicker !== undefined}
+    <div class="edge-flow-picker" style={`left: ${infrastructureFlowPicker.left}px; top: ${infrastructureFlowPicker.top}px;`}>
+      <AffectedFlowsPicker
+        impacts={infrastructureFlowImpacts[infrastructureFlowPicker.elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(infrastructureFlowPicker.elementId)] ?? []}
+        onSelect={(flowId) => { infrastructureFlowPicker = undefined; onSelectFlow(flowId); }}
+        onOpenSequence={(flowId) => { infrastructureFlowPicker = undefined; onOpenFlowSequence(flowId); }}
+        onClose={() => infrastructureFlowPicker = undefined}
+      />
+    </div>
+  {/if}
+  {#if sequenceFlow !== undefined}
+    <button class="flow-sequence-back" type="button" on:click={onCloseFlowSequence}>
+      <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+      <span>{sequenceFlow.title}</span>
+      <small>Back to architecture</small>
+    </button>
+  {/if}
+  {#if sequenceFlow === undefined && flowPlaybackState.flowId !== undefined}
+    {@const playbackFlow = flowDiagrams.find(({ id }) => id === flowPlaybackState.flowId)}
+    {#if playbackFlow !== undefined}
+      <FlowPlaybackControls
+        flow={playbackFlow}
+        state={flowPlaybackState}
+        onToggle={onToggleFlowPlayback}
+        onPrevious={onPreviousFlowStep}
+        onNext={onNextFlowStep}
+        onRestart={onRestartFlowPlayback}
+        onClose={onCloseFlowPlayback}
+      />
+    {/if}
+  {/if}
 </div>
 
 <style>
@@ -839,6 +957,53 @@
   .svg-host :global(g[id^="cluster_insight_cluster_"]) {
     cursor: pointer;
   }
+
+  .svg-host :global(g.edge[class*="archinsight-flow-"]) { cursor: pointer; }
+  .svg-host :global(g.archinsight-flow-impact) { cursor: help; }
+  .svg-host :global(.archinsight-flow-dot) {
+    fill: var(--color-primary, #36d074);
+    stroke: var(--archinsight-preview-bg, #2e2e2e);
+    stroke-width: 2px;
+    filter: drop-shadow(0 0 4px var(--color-primary, #36d074));
+    pointer-events: none;
+  }
+  .svg-host :global(.archinsight-flow-token-label) {
+    fill: var(--archinsight-preview-bg, #2e2e2e);
+    font-family: var(--archinsight-font-family, sans-serif);
+    font-size: 8px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .svg-host :global(g.archinsight-flow-step-active > path) {
+    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--color-primary, #36d074) 55%, transparent));
+  }
+
+  .edge-flow-picker {
+    position: absolute;
+    z-index: 100;
+    transform: translate(-16px, 10px);
+  }
+
+  .flow-sequence-back {
+    position: sticky;
+    top: 10px;
+    left: 10px;
+    z-index: 90;
+    align-self: start;
+    justify-self: start;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 6px;
+    align-items: center;
+    margin: 10px;
+    padding: 6px 9px;
+    border: 1px solid var(--archinsight-border, #454545);
+    border-radius: 5px;
+    background: var(--archinsight-toolbar-bg, #242424);
+    color: var(--archinsight-foreground, #eeeeee);
+    box-shadow: var(--archinsight-shadow, 0 4px 14px rgb(0 0 0 / 30%));
+  }
+  .flow-sequence-back small { grid-column: 2; color: var(--archinsight-muted, #a8a8a8); }
 
   .svg-host :global(.archinsight-drillable-card) {
     filter:

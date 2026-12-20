@@ -20,6 +20,13 @@ const shared = {
   preserveSymlinks: true,
   outdir: 'dist',
   external: ['vscode', '@viz-js/viz'],
+  alias: {
+    // Package-local file dependencies otherwise give each workspace package
+    // its own copy of the complete language runtime in the extension bundle.
+    '@insight/language': path.resolve('../packages/insight-language/src/index.ts'),
+    '@insight/language/node-parallel-parser': path.resolve('../packages/insight-language/src/node-parallel-parser.ts'),
+    '@insight/language/query-result-format': path.resolve('../packages/insight-language/src/query-result-format.ts'),
+  },
 };
 
 await build({
@@ -43,6 +50,7 @@ await build({
   chunkNames: 'diagram-chunks/[name]-[hash]',
   outExtension: { '.js': '.mjs' },
   alias: {
+    ...shared.alias,
     '@archinsight/icons': path.resolve('../packages/archinsight-icons/src/index.js'),
   },
 });

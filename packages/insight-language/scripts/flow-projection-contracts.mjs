@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import {
   BUILTIN_VIEW_QUERIES,
   coreLanguageSnapshot,
+  flowClassToken,
+  flowStepClassToken,
+  parseFlowClassToken,
+  parseFlowStepClassToken,
   linkProject,
   renderGraphviz,
   selectGraph,
@@ -62,6 +66,10 @@ storefront ~> payments
 assert.deepEqual(result.diagnostics.filter(({ level }) => level === undefined || level === "ERROR"), []);
 assert.equal(result.edges.filter(({ projected }) => projected !== true).length, 1,
   "flow-only interactions must not enter the logical architecture graph");
+assert.equal(parseFlowClassToken(flowClassToken("checkout")), "checkout");
+assert.deepEqual(parseFlowStepClassToken(flowStepClassToken("checkout", 3, "reverse")), {
+  flowId: "checkout", ordinal: 3, traversalDirection: "reverse",
+});
 
 assertProjection("c1", { context: "commerce", tab: "commerce.ai", view: "c1" }, {
   source: "commerce/shop",
@@ -101,6 +109,9 @@ function assertProjection(view, scope, endpoints) {
   const dot = renderGraphviz(result, graph, "light");
   assert(dot.includes("Observed in a flow; no declared wire"));
   assert.match(dot, /style="dotted"/);
+  assert(dot.includes(flowClassToken("checkout")));
+  assert(dot.includes(flowStepClassToken("checkout", 2, "forward")));
+  assert(dot.includes(flowStepClassToken("checkout", 3, "reverse")));
 }
 
 function source(sourceName, sourceText) {

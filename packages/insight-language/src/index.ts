@@ -162,11 +162,24 @@ export type { DiagramOccurrenceIdentity } from "./occurrence-identity.js";
 export { projectFlowsOntoRenderGraph, type FlowProjectionOptions } from "./flow-projection.js";
 export { buildFlowDeploymentIndexes, type FlowDeploymentIndexes } from "./flow-deployment-index.js";
 export {
+  flowInfrastructureImpactMetadata,
+  type FlowInfrastructureImpact,
+  type FlowInfrastructureImpactMetadata,
+} from "./flow-infrastructure-impact.js";
+export {
   flowSequenceDiagram,
+  flowSequenceDiagrams,
   type FlowSequenceDiagram,
   type FlowSequenceParticipant,
   type FlowSequenceStep,
 } from "./flow-sequence.js";
+export {
+  flowClassToken,
+  flowStepClassToken,
+  parseFlowClassToken,
+  parseFlowStepClassToken,
+  type FlowTraversalDirection,
+} from "./flow-render-identity.js";
 export {
   canonicalDiagramElementId,
   deploymentEnvironmentsForElement,

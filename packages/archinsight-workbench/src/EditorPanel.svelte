@@ -4,7 +4,7 @@
   import MonacoEditorPanel from './MonacoEditorPanel.svelte';
   import SvgPreviewPanel from './SvgPreviewPanel.svelte';
   import TableResultPanel from './TableResultPanel.svelte';
-  import type { QueryTableResult } from '@insight/language';
+  import type { FlowInfrastructureImpactMetadata, FlowSequenceDiagram, QueryTableResult } from '@insight/language';
   import type { DiagramQuickActionMetadata } from '@insight/language';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import type { EmptyWorkspaceAction, EmptyWorkspaceStrategy } from './empty-workspace-strategy';
@@ -12,6 +12,7 @@
   import type { DiagramDiffPickerState } from './versioned-diagram-diff';
   import type { DiagramNotice } from '@archinsight/contracts';
   import type { DiagramTransitionRequest } from './diagram-transitions';
+  import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
 
   export let active = false;
   export let svg: string | undefined;
@@ -52,6 +53,19 @@
   export let onCloseDiffPicker: () => void = () => {};
   export let onDiagramQuickAction: (action: DiagramQuickActionId, elementId: string, anchor?: DiagramQuickActionAnchor) => void = () => {};
   export let onSelectPathTarget: (elementId: string) => void = () => {};
+  export let flowDiagrams: readonly FlowSequenceDiagram[] = [];
+  export let selectedFlowId: string | undefined = undefined;
+  export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
+  export let onSelectFlow: (flowId: string | undefined) => void = () => {};
+  export let onOpenFlowSequence: (flowId: string) => void = () => {};
+  export let onCloseFlowSequence: () => void = () => {};
+  export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
+  export let onToggleFlowPlayback: () => void = () => {};
+  export let onPreviousFlowStep: () => void = () => {};
+  export let onNextFlowStep: () => void = () => {};
+  export let onRestartFlowPlayback: () => void = () => {};
+  export let onCloseFlowPlayback: () => void = () => {};
+  export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
   export let onBeginMessagesResize: (event: PointerEvent) => void;
   export let emptyStrategy: EmptyWorkspaceStrategy | undefined = undefined;
   export let onEmptyAction: (action: EmptyWorkspaceAction) => void = () => {};
@@ -148,6 +162,19 @@
         {onCloseDiffPicker}
         {onDiagramQuickAction}
         {onSelectPathTarget}
+        {flowDiagrams}
+        {selectedFlowId}
+        {sequenceFlow}
+        {onSelectFlow}
+        {onOpenFlowSequence}
+        {onCloseFlowSequence}
+        {flowPlaybackState}
+        {onToggleFlowPlayback}
+        {onPreviousFlowStep}
+        {onNextFlowStep}
+        {onRestartFlowPlayback}
+        {onCloseFlowPlayback}
+        {infrastructureFlowImpacts}
         {diagramIdentity}
         {diagramMode}
         {transitionRequest}

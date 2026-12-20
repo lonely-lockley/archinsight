@@ -7,7 +7,7 @@
   import RefreshActions from './RefreshActions.svelte';
   import type { EmptyWorkspaceAction, EmptyWorkspaceStrategy } from './empty-workspace-strategy';
   import type { DiagramMode, EditorViewMode, MessageView, SourceLocation } from './workspace-types';
-  import type { DiagramQuickActionMetadata, QueryParameterValue, QueryTableResult } from '@insight/language';
+  import type { DiagramQuickActionMetadata, FlowInfrastructureImpactMetadata, FlowSequenceDiagram, QueryParameterValue, QueryTableResult } from '@insight/language';
   import type { DiagramNotice } from '@archinsight/contracts';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import type { DiagramDiffMode, DiagramDiffPickerState } from './versioned-diagram-diff';
@@ -18,6 +18,7 @@
     type DiagramTransition,
     type DiagramTransitionRequest
   } from './diagram-transitions';
+  import { idleFlowPlayback, updateFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
 
   export let active = false;
   export let svg: string | undefined;
@@ -25,6 +26,7 @@
   export let queryResult: QueryTableResult | undefined = undefined;
   export let resultLoading = false;
   export let diagramIdentity = 'diagram';
+  export let activeSourceIdentity: string | undefined = undefined;
   export let diagramMode: DiagramMode;
   export let query: string;
   export let queryParameters: Readonly<Record<string, QueryParameterValue>> | undefined = undefined;
@@ -61,6 +63,8 @@
   export let deploymentMode: DeploymentMode = { status: 'idle' };
   export let diffMode: DiagramDiffMode = { status: 'idle' };
   export let activeTabOwnsQuickActionMode = true;
+  export let flowDiagrams: readonly FlowSequenceDiagram[] = [];
+  export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
 
   export let onSelectDiagramMode: (mode: DiagramMode) => void;
   export let onSelectDeploymentEnvironment: (environment: string) => void = () => {};
@@ -96,6 +100,34 @@
   let transitionSequence = 0;
   let transitionRequest: DiagramTransitionRequest | undefined;
   let pendingDeploymentAnchorId: string | undefined;
+  let flowPickerOpen = false;
+  let flowPlayback: FlowPlaybackState = idleFlowPlayback;
+  let sequenceFlow: FlowSequenceDiagram | undefined;
+  let sequenceSvg: string | undefined;
+  let sequenceGeneration = 0;
+  let observedSourceIdentity: string | undefined;
+  let autoSequenceHandled = false;
+
+  $: displayedSvg = sequenceFlow === undefined ? svg : sequenceSvg;
+  $: displayedNotice = sequenceFlow === undefined ? diagramNotice : undefined;
+  $: displayedQueryResult = sequenceFlow === undefined ? queryResult : undefined;
+  $: {
+    const availableFlowIds = new Set(flowDiagrams.map(({ id }) => id));
+    if (flowPlayback.flowId !== undefined && !availableFlowIds.has(flowPlayback.flowId)) flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
+    if (sequenceFlow !== undefined && !availableFlowIds.has(sequenceFlow.id)) closeFlowSequence();
+  }
+  $: if (activeSourceIdentity !== observedSourceIdentity) {
+    observedSourceIdentity = activeSourceIdentity;
+    autoSequenceHandled = false;
+    closeFlowSequence();
+  }
+  $: if (!autoSequenceHandled && activeSourceIdentity !== undefined) {
+    const authoredFlow = flowDiagrams.find(({ sourceIdentity }) => sourceIdentity === activeSourceIdentity);
+    if (authoredFlow !== undefined) {
+      autoSequenceHandled = true;
+      void openFlowSequence(authoredFlow.id);
+    }
+  }
 
   function requestTransition(transition: DiagramTransition | undefined): void {
     if (transition === undefined) return;
@@ -171,6 +203,69 @@
     }
     onReverseFindPath();
   }
+
+  function toggleFlowPicker(): void {
+    flowPickerOpen = !flowPickerOpen;
+  }
+
+  function selectFlow(flowId: string | undefined): void {
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'select', flowId });
+    flowPickerOpen = false;
+  }
+
+  function playbackOrdinals(): readonly number[] {
+    return flowDiagrams.find(({ id }) => id === flowPlayback.flowId)?.steps.map(({ ordinal }) => ordinal) ?? [];
+  }
+
+  function toggleFlowPlayback(): void {
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'toggle' });
+  }
+
+  function previousFlowStep(): void {
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'previous', ordinals: playbackOrdinals() });
+  }
+
+  function nextFlowStep(): void {
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'next', ordinals: playbackOrdinals() });
+  }
+
+  function restartFlowPlayback(): void {
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'restart' });
+  }
+
+  function closeFlowPlayback(): void {
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
+  }
+
+  async function openFlowSequence(flowId: string): Promise<void> {
+    const diagram = flowDiagrams.find(({ id }) => id === flowId);
+    if (diagram === undefined) return;
+    const generation = ++sequenceGeneration;
+    flowPickerOpen = false;
+    sequenceFlow = diagram;
+    sequenceSvg = undefined;
+    try {
+      const { createFlowSequenceRenderer } = await import('./flow-sequence-renderer');
+      const theme = document.body.classList.contains('vscode-light') ? 'light' : 'dark';
+      const renderer = await createFlowSequenceRenderer({ theme });
+      const rendered = await renderer.render({ diagram, renderId: `archinsight-flow-${generation}` });
+      if (generation === sequenceGeneration && sequenceFlow?.id === flowId) sequenceSvg = rendered.svg;
+    } catch (error) {
+      if (generation === sequenceGeneration) {
+        sequenceSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" role="img" aria-label="Flow sequence rendering failed"><text x="20" y="60" fill="currentColor">${escapeXml(error instanceof Error ? error.message : String(error))}</text></svg>`;
+      }
+    }
+  }
+
+  function closeFlowSequence(): void {
+    sequenceGeneration++;
+    sequenceFlow = undefined;
+    sequenceSvg = undefined;
+  }
+
+  function escapeXml(value: string): string {
+    return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!);
+  }
 </script>
 
 <section class:inactive={!active} class="workspace-editor">
@@ -192,6 +287,13 @@
       onSelectDiagramMode={selectDiagramMode}
       onSelectDeploymentEnvironment={selectDeploymentEnvironment}
       onCloseDeploymentPicker={closeDeploymentPicker}
+      {flowDiagrams}
+      selectedFlowId={flowPlayback.flowId}
+      {flowPickerOpen}
+      onToggleFlowPicker={toggleFlowPicker}
+      onSelectFlow={selectFlow}
+      onOpenFlowSequence={openFlowSequence}
+      onCloseFlowPicker={() => flowPickerOpen = false}
       {onToggleQuery}
       {onQueryChange}
       {onQueryParameterChange}
@@ -250,12 +352,12 @@
   <section class:no-toolbar={!active} class="editor-slot">
     <EditorPanel
       {active}
-      {svg}
-      {diagramNotice}
+      svg={displayedSvg}
+      diagramNotice={displayedNotice}
       {diagramIdentity}
       {diagramMode}
       {transitionRequest}
-      {queryResult}
+      queryResult={displayedQueryResult}
       {viewMode}
       {diagramScale}
       {diagramFit}
@@ -292,6 +394,19 @@
       onDiagramQuickAction={executeDiagramQuickAction}
       onSelectPathTarget={selectPathTarget}
       {onBeginMessagesResize}
+      {flowDiagrams}
+      selectedFlowId={flowPlayback.flowId}
+      {sequenceFlow}
+      flowPlaybackState={flowPlayback}
+      onSelectFlow={selectFlow}
+      onOpenFlowSequence={openFlowSequence}
+      onCloseFlowSequence={closeFlowSequence}
+      onToggleFlowPlayback={toggleFlowPlayback}
+      onPreviousFlowStep={previousFlowStep}
+      onNextFlowStep={nextFlowStep}
+      onRestartFlowPlayback={restartFlowPlayback}
+      onCloseFlowPlayback={closeFlowPlayback}
+      {infrastructureFlowImpacts}
     />
   </section>
 </section>

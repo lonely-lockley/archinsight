@@ -2,6 +2,8 @@ import {
   builtinViewDefinition,
   diagramQuickActionMetadata,
   discoverDeploymentEnvironments,
+  flowSequenceDiagrams,
+  flowInfrastructureImpactMetadata,
   type BuiltinDiagramView,
   type LanguageDiagnostic,
   type LinkProjectResult,
@@ -9,6 +11,8 @@ import {
   type RenderGraph,
   type RenderTheme,
   type DiagramDiff,
+  type FlowSequenceDiagram,
+  type FlowInfrastructureImpactMetadata,
 } from "@insight/language";
 import type { DiagramPreviewState, DiagramQueryState } from "./diagram-session.js";
 import {
@@ -31,6 +35,8 @@ export interface PreviewState extends DiagramPreviewState<DiagramView> {
   readonly contextId: string;
   readonly sourceName: string;
   readonly queryResult?: QueryTableResult;
+  readonly flowDiagrams: readonly FlowSequenceDiagram[];
+  readonly infrastructureFlowImpacts: FlowInfrastructureImpactMetadata;
 }
 
 interface DiagramLinkedProject {
@@ -68,7 +74,7 @@ export async function buildDiagramPreview(
       && input.current.diagnostics.some((diagnostic) => (diagnostic.level ?? "ERROR") === "ERROR")) {
     context.log("ERROR Query failed: Fix linker errors before running the query.");
     return {
-      ...state,
+      ...previewBase(input, state),
       contextId: "-",
       sourceName: input.sourceName,
       fileName: input.fileName,
@@ -100,7 +106,7 @@ async function previewState(
   try {
     if (input.missingQueryScope === true) {
       return {
-        ...state,
+        ...previewBase(input, state),
         contextId: context ?? "-",
         sourceName,
         fileName,
@@ -125,7 +131,7 @@ async function previewState(
     if (result.kind === "table") {
       renderingContext.log(`INFO ${queryFinishedMessage((renderingContext.now?.() ?? performance.now()) - startedAt, result.metadata.rowCount)}`);
       return {
-        ...state,
+        ...previewBase(input, state),
         contextId: context ?? "-",
         sourceName,
         fileName,
@@ -142,7 +148,7 @@ async function previewState(
       const notice = emptyDiagramNotice(mode, queryDriven, environment);
       renderingContext.log(`INFO ${notice.title}: ${notice.detail}`);
       return {
-        ...state,
+        ...previewBase(input, state),
         contextId: context ?? "-",
         sourceName,
         fileName,
@@ -154,7 +160,7 @@ async function previewState(
     const svg = rendered.svg!;
     renderingContext.log(`INFO ${queryFinishedMessage((renderingContext.now?.() ?? performance.now()) - startedAt)}`);
     return {
-      ...state,
+      ...previewBase(input, state),
       contextId: context ?? "-",
       sourceName,
       fileName,
@@ -167,7 +173,7 @@ async function previewState(
     const message = error instanceof Error ? error.message : String(error);
     renderingContext.log(`ERROR Query failed: ${message}`);
     return {
-      ...state,
+      ...previewBase(input, state),
       contextId: context ?? "-",
       sourceName,
       fileName,
@@ -195,7 +201,7 @@ export async function buildQuickActionPreview(
     );
     if (empty === true) {
       return {
-        ...state,
+        ...previewBase(input, state),
         contextId,
         sourceName: input.sourceName,
         fileName: input.fileName,
@@ -205,7 +211,7 @@ export async function buildQuickActionPreview(
       };
     }
     return {
-      ...state,
+      ...previewBase(input, state),
       contextId,
       sourceName: input.sourceName,
       fileName: input.fileName,
@@ -217,7 +223,7 @@ export async function buildQuickActionPreview(
     };
   } catch (error) {
     return {
-      ...state,
+      ...previewBase(input, state),
       contextId,
       sourceName: input.sourceName,
       fileName: input.fileName,
@@ -244,7 +250,7 @@ export async function buildDiagramDiffPreview(
     );
     if (empty === true) {
       return {
-        ...state,
+        ...previewBase(input, state),
         contextId: diff.graph.context || '-',
         sourceName: input.sourceName,
         fileName: input.fileName,
@@ -257,7 +263,7 @@ export async function buildDiagramDiffPreview(
       };
     }
     return {
-      ...state,
+      ...previewBase(input, state),
       contextId: diff.graph.context || '-',
       sourceName: input.sourceName,
       fileName: input.fileName,
@@ -272,7 +278,7 @@ export async function buildDiagramDiffPreview(
     };
   } catch (error) {
     return {
-      ...state,
+      ...previewBase(input, state),
       contextId: diff.graph.context || '-',
       sourceName: input.sourceName,
       fileName: input.fileName,
@@ -285,6 +291,20 @@ export async function buildDiagramDiffPreview(
       },
     };
   }
+}
+
+function previewBase(
+  input: DiagramRenderInput,
+  state: DiagramQueryState<DiagramView>,
+): DiagramQueryState<DiagramView> & {
+  readonly flowDiagrams: readonly FlowSequenceDiagram[];
+  readonly infrastructureFlowImpacts: FlowInfrastructureImpactMetadata;
+} {
+  return {
+    ...state,
+    flowDiagrams: flowSequenceDiagrams(input.current.result),
+    infrastructureFlowImpacts: flowInfrastructureImpactMetadata(input.current.result),
+  };
 }
 
 export function queryFinishedMessage(durationMs: number, rowCount?: number): string {

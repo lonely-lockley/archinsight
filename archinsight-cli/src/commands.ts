@@ -66,9 +66,8 @@ import {
   type DeploymentEnvironmentEntry,
   type LoadedProject,
 } from "./project-runtime.js";
-import { installSkillPackage } from "./skill/skill-installer.js";
-import { skillPackage } from "./skill/skill-package.js";
 import { resolveRenderTheme } from "./system-theme.js";
+import { formatFlowRootInventory, inventoryFlowRoots } from "./flow-root-inventory.js";
 
 function loadCliProject(args: ParsedArgs): Promise<LoadedProject> {
   return loadProject(projectPath(args), {
@@ -96,6 +95,19 @@ export async function runLink(args: ParsedArgs): Promise<void> {
     }
   }
   exitWithDiagnostics(project.diagnostics);
+}
+
+export async function runFlow(args: ParsedArgs): Promise<void> {
+  if (args.flowAction !== "roots") throw new CliError("Usage: archinsight flow roots [project-dir] [--format text|json]");
+  const project = await loadCliProject(args);
+  if (hasErrors(project.diagnostics)) {
+    process.stderr.write(formatDiagnostics(project.diagnostics));
+    process.exitCode = 1;
+    return;
+  }
+  const inventory = await inventoryFlowRoots(project.root, project.result.flows);
+  const format = outputFormat(args.format, "text");
+  await writeOutput(args.output, format === "json" ? `${JSON.stringify(inventory, null, 2)}\n` : formatFlowRootInventory(inventory));
 }
 
 export async function runRender(args: ParsedArgs): Promise<void> {
@@ -658,6 +670,10 @@ export async function runSkill(args: ParsedArgs): Promise<void> {
     throw new CliError("Usage: archinsight skill init [project-dir] [--target generic|codex|claude] [--out dir] [--force]");
   }
   const target = skillTarget(args.target);
+  const [{ installSkillPackage }, { skillPackage }] = await Promise.all([
+    import("./skill/skill-installer.js"),
+    import("./skill/skill-package.js"),
+  ]);
   process.stdout.write(await installSkillPackage(skillPackage(target), {
     projectRoot: projectPath(args),
     output: args.output,
