@@ -80,7 +80,7 @@ a specific mapping decision, for example:
 - Does `A -> B` represent a runtime call, data flow, or dependency ownership?
 - Is this system external to the modeled context, or only outside the current
   diagram's focal system?
-- Is this deployment node a concrete resource, a reusable environment slot, or
+- Is this deployment node a concrete resource, a reusable deployment slot, or
   a visual grouping?
 
 Continue with independent, well-supported facts while the answer is pending.

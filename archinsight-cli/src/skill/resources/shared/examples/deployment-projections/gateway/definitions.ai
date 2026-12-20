@@ -1,4 +1,4 @@
-define type GatewayEnvironment of Environment
+extend type Deployment
     Compute compute
     PublicGateway publicGateway
 

@@ -24,17 +24,19 @@ deployment production
     name = Production
 ```
 
-Projects normally define the infrastructure slots available in their environments:
+Projects normally define the infrastructure slots supplied by each deployment:
 
 ```insight
-define type CommerceEnvironment of Environment
-    Compute compute
-    Storage database
+extend type Deployment
+    required Compute compute
+    required Storage database
     Broker events
     NetworkConnection publicGateway
 ```
 
-Each deployment fills those slots with concrete infrastructure:
+`required` slots are checked on every concrete deployment, not on the
+`environment` header. Each deployment fills its slots with concrete
+infrastructure:
 
 ```insight
 environment eu
@@ -63,6 +65,30 @@ The same environment may contain several schemes, such as `production` and `test
 ```insight
 production from eu
 ```
+
+When deployment families need different contracts, derive separate deployment
+types and give each one a constructor. The environment type does not need to
+change:
+
+```insight
+define type ApplicationDeployment of Deployment
+    constructor applicationDeployment
+    required Compute compute
+
+define type AnalyticsDeployment of Deployment
+    constructor analyticsDeployment
+    required Storage warehouse
+```
+
+An inventory can then use `applicationDeployment production` and
+`analyticsDeployment reporting` under the same environment. A profile's
+`appliesTo` references select those concrete deployments, so `runsOn` and
+`uses` are resolved against the selected deployment's actual type.
+
+Projects created before deployment-owned slot contracts may declare slots on
+`Environment` or an environment subtype. The linker still accepts that form
+and validates required legacy slots on each deployment, but new models should
+put the contract on `Deployment` or one of its descendants.
 
 ## Infrastructure nesting and placement
 

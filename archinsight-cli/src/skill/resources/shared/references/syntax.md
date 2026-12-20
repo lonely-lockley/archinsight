@@ -128,8 +128,8 @@ define type Queue of InfrastructureComponent
 
     required Text name
 
-extend type Environment
-    Queue queue
+extend type Deployment
+    required Queue queue
 ```
 
 Type extension is a schema merge:
@@ -144,17 +144,19 @@ but reports a warning because a scattered effective schema is difficult to
 inspect and review. An agent should consolidate them rather than create another
 extension elsewhere.
 
-There are two valid ways to define environment slots, with different scope:
+There are two primary ways to define deployment slots, with different scope:
 
-- `extend type Environment` adds one project-wide slot schema to every
-  environment.
-- `define type ApplicationEnvironment of Environment` creates a distinct,
-  constructorless environment schema. Environment declarations infer that
-  subtype from its slot names when the match is unambiguous.
+- `extend type Deployment` adds one project-wide slot schema to every
+  deployment.
+- `define type ApplicationDeployment of Deployment`, together with a
+  constructor, creates a distinct deployment schema selected explicitly in an
+  inventory.
 
-Use the base-type extension when every environment shares one contract. Use a
-named subtype when the project needs isolated environment families. Do not
-describe these forms as interchangeable.
+Use the base-type extension when every deployment shares one contract. Use
+named subtypes when one environment can contain deployments with different
+contracts. `DeploymentProfile.appliesTo` selects concrete deployments, and
+profile actions resolve slots against their actual types. Environment-owned
+slot declarations are accepted only as a compatibility form for older models.
 
 After changing a type definition, run `archinsight structure . --format text`
 to see the updated type tree and available constructors.
@@ -324,7 +326,7 @@ There are three different `extend` forms. Do not mix them up:
 
 - `extend service checkout_api` extends an existing graph object instance in a
   context. It adds attributes, children, or links to that object.
-- `extend type Environment` extends the schema/type definition. It adds
+- `extend type Deployment` extends the schema/type definition. It adds
   attributes or child slots to the type, not to one object instance.
 - `extend presentation Wire` extends visual defaults for a type. It updates
   label slots, theme sections, or Graphviz settings for rendering.

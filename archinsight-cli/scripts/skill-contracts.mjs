@@ -242,6 +242,9 @@ function verifySharedFiles(output) {
 
   const deployment = readFileSync(path.join(output, "references", "deployment.md"), "utf8");
   assert(deployment.includes("references/deployment-projections.md"));
+  assert(deployment.includes("extend type Deployment"));
+  assert(deployment.includes("Required slots are validated on each deployment"));
+  assert.equal(deployment.includes("define type ApplicationEnvironment of Environment"), false);
   assert.equal(deployment.includes("## Projection execution semantics"), false);
   assert(deployment.includes("archinsight environments . -s <logical-source.ai> --format json"));
   assert.match(deployment, /Read the ids from `environments` and pass the selected id/);
@@ -256,6 +259,8 @@ function verifySharedFiles(output) {
   assert(projections.includes("[Scaling](scaling.md#framework-once-use-everywhere)"));
 
   const scaling = readFileSync(path.join(output, "references", "scaling.md"), "utf8");
+  assert(scaling.includes("extend type Deployment"));
+  assert(scaling.includes("ApplicationDeployment"));
   assert(scaling.includes("[Broker route](deployment-projections.md#broker-route)"));
   assert(scaling.includes("Broker events"));
   assert(scaling.includes("KafkaBroker of Broker"));
@@ -296,6 +301,9 @@ function verifySharedFiles(output) {
   assert(validation.includes("Validate `c4-code` as its own directory"));
 
   const syntax = readFileSync(path.join(output, "references", "syntax.md"), "utf8");
+  assert(syntax.includes("extend type Deployment"));
+  assert(syntax.includes("DeploymentProfile.appliesTo"));
+  assert.equal(syntax.includes("extend type Environment"), false);
   assert.equal(syntax.includes("Use built-in constructors for C4-style architecture"), false);
   assert(syntax.includes("Use built-in constructors for the C1-C3 parts of a C4 architecture"));
   assert(syntax.includes("constructorless `CodeElement` base"));

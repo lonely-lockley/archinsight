@@ -74,10 +74,10 @@ C4 query.
   used along a physical path. An environment route can place it between the
   endpoints of a logical wire.
 
-Add slots either by extending the shared `Environment` type or by defining a
-constructorless subtype. The extension gives every environment the same
-contract. A subtype keeps a contract isolated and is inferred from the slot
-names used by an environment's deployments.
+Add slots either by extending the shared `Deployment` type or by defining a
+deployment subtype with its own constructor. The extension gives every
+deployment the same contract. A subtype keeps a contract isolated and is
+selected explicitly by its constructor.
 
 Each environment source has one `environment <id>` header. Top-level
 `deployment` declarations following that header are owned by the environment,
@@ -95,40 +95,49 @@ only `route <name>`; the route implementation is owned by each environment.
 The `runsOn` attribute on `InfrastructureComponent` points to one named
 infrastructure instance. The target cannot be anonymous. By contrast,
 `runsOn compute` inside a `DeploymentProfile` names the `compute` slot and
-resolves a concrete target separately for every selected deployment.
+resolves a concrete target separately for every deployment selected by
+`appliesTo`. Slot availability comes from each selected deployment's actual
+type.
 
 ## Reading Type Extensions
 
 Project files can extend built-in or custom types:
 
 ```insight
-extend type Environment
-    Compute compute
+extend type Deployment
+    required Compute compute
     Storage storage
     Broker broker
 ```
 
 Interpretation:
 
-- this changes the `Environment` schema, not one concrete environment object;
-- every `environment <id>` can now contain or reference the added slots;
+- this changes the `Deployment` schema, not one concrete deployment object;
+- every `deployment <id>` must satisfy the added required slots and may fill
+  the optional slots;
 - existing inherited attributes and child slots remain available;
-- the project should keep all additions to `Environment` in this one
+- the project should keep all additions to `Deployment` in this one
   extension;
 - `archinsight structure . --format text` is the quickest way to inspect the
   effective type tree after extensions are applied.
 
-Use a dedicated subtype instead when different environment families need
+Use dedicated subtypes instead when different deployment families need
 different slots:
 
 ```insight
-define type ApplicationEnvironment of Environment
-    Compute compute
+define type ApplicationDeployment of Deployment
+    constructor applicationDeployment
+    required Compute compute
     NetworkConnection network
 ```
 
-The two forms are both valid but are not interchangeable: extending the base
-type is global, while defining a subtype introduces an isolated schema.
+Create instances with `applicationDeployment <id>`. The environment remains
+the namespace and does not need a matching subtype. Extending the base type is
+global, while defining a subtype introduces a separately constructible schema.
+
+Older projects may declare deployment slots on `Environment` or an environment
+subtype. The linker accepts that compatibility form and checks required legacy
+slots on each contained deployment. Do not generate new models in that form.
 
 Use `extend service checkout_api` or another constructor form only when you
 intend to extend one graph object instance in a `context`. Use `extend type`

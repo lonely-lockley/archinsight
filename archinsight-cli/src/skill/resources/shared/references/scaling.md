@@ -8,7 +8,7 @@ duplicating them.
 
 Prefer one shared framework per repository:
 
-- one definitions/framework area for environment types, custom infrastructure
+- one definitions/framework area for deployment types, custom infrastructure
   types, and presentation tweaks;
 - source files grouped by context directories when the repository is large;
 - model files that usually focus on one primary owned system being detailed;
@@ -24,11 +24,11 @@ Do not copy the same environment or infrastructure type definitions into every
 system file. Keep concrete inventory in environment files and keep each
 application's deployment profiles in its logical context.
 
-Use `extend type Environment` when the repository intentionally has one slot
-contract shared by every environment. If several environment families need
-different contracts, define constructorless subtypes such as
-`ApplicationEnvironment` and `DataEnvironment` instead. Keep either form in
-the shared framework area rather than repeating it in inventory files.
+Use `extend type Deployment` when the repository intentionally has one slot
+contract shared by every deployment. If one environment contains deployment
+families with different contracts, define constructible subtypes such as
+`ApplicationDeployment` and `DataDeployment` instead. Keep either form in the
+shared framework area rather than repeating it in inventory files.
 
 ## Framework Once, Use Everywhere
 
@@ -46,8 +46,8 @@ define type PublicGateway of NetworkConnection
 define type KafkaBroker of Broker
     constructor kafka
 
-extend type Environment
-    Compute compute
+extend type Deployment
+    required Compute compute
     Storage storage
     Broker events
     PublicGateway publicGateway

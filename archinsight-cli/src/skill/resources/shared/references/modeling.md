@@ -152,7 +152,7 @@ Do not invent a broker node just to make the diagram look familiar. If the
 chosen style is explicit deployment modeling, inventory records that a concrete
 broker exists, but inventory alone does not place an async logical wire in the
 Deployment view. The wire selects an environment route, such as `route events`.
-That route can pass through the environment's broker slot. The built-in `Broker`
+That route can pass through the selected deployment's broker slot. The built-in `Broker`
 is one option for the slot type. Derive product-specific types such as Kafka or
 RabbitMQ from `Broker` as needed. Read the [Broker route](deployment-projections.md#broker-route) example
 before modeling that path.
