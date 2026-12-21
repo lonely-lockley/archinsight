@@ -34,7 +34,7 @@
   import type { DiagramMode } from './workspace-types';
   import FlowPicker from './FlowPicker.svelte';
   import { selectFlowDiagrams } from './flow-picker-model';
-  import { startFlowPlayback } from './flow-playback';
+  import { flowPlaybackOrdinals, startFlowPlayback } from './flow-playback';
   import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
   import AffectedFlowsPicker from './AffectedFlowsPicker.svelte';
 
@@ -73,6 +73,7 @@
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
   export let onOpenFlowSource: (flowId: string) => void = () => {};
   export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
+  export let onFlowPlaybackOrdinalsChange: (flowId: string | undefined, ordinals: readonly number[]) => void = () => {};
   export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
 
   type DiagramCameraSnapshot = {
@@ -132,6 +133,7 @@
   const wheelClassifier = createDiagramWheelClassifier();
   let releaseFlowPlayback: (() => void) | undefined;
   let playbackToken: string | undefined;
+  let playbackOrdinalsToken: string | undefined;
   let edgeFlowPicker: { readonly flowIds: readonly string[]; readonly left: number; readonly top: number } | undefined;
   let infrastructureFlowPicker: { readonly elementId: string; readonly left: number; readonly top: number } | undefined;
   const edgeHitTolerance = 3;
@@ -736,6 +738,16 @@
   }
 
   function syncFlowPlayback(): void {
+    const ordinalsToken = `${svgViewportToken}\0${selectedFlowId ?? ''}`;
+    if (ordinalsToken !== playbackOrdinalsToken) {
+      playbackOrdinalsToken = ordinalsToken;
+      onFlowPlaybackOrdinalsChange(
+        selectedFlowId,
+        selectedFlowId !== undefined && svgHost instanceof Element
+          ? flowPlaybackOrdinals(svgHost, selectedFlowId)
+          : []
+      );
+    }
     const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${flowPlaybackState.status}\0${flowPlaybackState.focusedOrdinal ?? ''}\0${flowPlaybackState.revision}`;
     if (token === playbackToken) return;
     releaseFlowPlayback?.();

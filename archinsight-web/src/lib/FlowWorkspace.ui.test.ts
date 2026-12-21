@@ -34,8 +34,12 @@ describe('flow workspace UI', () => {
     document.body.append(target);
     const onOpenDeclaration = vi.fn();
     const onCloseQuickActions = vi.fn();
+    const flowWithHiddenStep: FlowSequenceDiagram = {
+      ...flow,
+      steps: [...flow.steps, { ...flow.steps[0]!, id: 'step-2', ordinal: 2 }]
+    };
     const edgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('edge', ['wire'])}" class="edge ${flowClassToken(flow.id)} ${flowStepClassToken(flow.id, 1, 'forward')}"><path d="M0 15 L100 15" /></g></svg>`;
-    const component = mount(WorkspaceEditor, { target, props: { ...workspaceProps([flow]), svg: edgeSvg, onOpenDeclaration, onCloseQuickActions } });
+    const component = mount(WorkspaceEditor, { target, props: { ...workspaceProps([flowWithHiddenStep]), svg: edgeSvg, onOpenDeclaration, onCloseQuickActions } });
     await tick();
 
     expect(target.querySelector('button[aria-label="Flows"]')).toBeNull();
@@ -54,6 +58,10 @@ describe('flow workspace UI', () => {
     target.querySelector<HTMLButtonElement>('button[aria-label="Next flow step"]')?.click();
     await tick();
     expect(target.textContent).toContain('step 1');
+    target.querySelector<HTMLButtonElement>('button[aria-label="Next flow step"]')?.click();
+    await tick();
+    expect(target.textContent).toContain('step 1');
+    expect(target.textContent).not.toContain('step 2');
     target.querySelector<HTMLButtonElement>('button[aria-label="Back to diagram"]')?.click();
     await tick();
     expect(target.querySelector('[aria-label="Flow playback mode"]')).toBeNull();

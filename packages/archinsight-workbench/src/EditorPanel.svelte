@@ -59,6 +59,7 @@
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
   export let onOpenFlowSource: (flowId: string) => void = () => {};
   export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
+  export let onFlowPlaybackOrdinalsChange: (flowId: string | undefined, ordinals: readonly number[]) => void = () => {};
   export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
   export let onBeginMessagesResize: (event: PointerEvent) => void;
   export let emptyStrategy: EmptyWorkspaceStrategy | undefined = undefined;
@@ -162,6 +163,7 @@
         {onSelectFlow}
         {onOpenFlowSource}
         {flowPlaybackState}
+        {onFlowPlaybackOrdinalsChange}
         {infrastructureFlowImpacts}
         {diagramIdentity}
         {diagramMode}

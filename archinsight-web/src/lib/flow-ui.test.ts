@@ -2,7 +2,7 @@
 
 import { flowClassToken, flowStepClassToken, type FlowSequenceDiagram } from '@insight/language';
 import { filterFlowDiagrams, selectFlowDiagrams } from '@archinsight/workbench/flow-picker-model';
-import { flowPlaybackFrame, startFlowPlayback } from '@archinsight/workbench/flow-playback';
+import { flowPlaybackFrame, flowPlaybackOrdinals, startFlowPlayback } from '@archinsight/workbench/flow-playback';
 import { idleFlowPlayback, updateFlowPlayback } from '@archinsight/workbench/flow-playback-model';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +25,19 @@ describe('flow UI model', () => {
     expect(flowPlaybackFrame([2, 5], 110, 100, 20)).toEqual({ ordinal: 2, progress: 1 });
     expect(flowPlaybackFrame([2, 5], 170, 100, 20)).toEqual({ ordinal: 5, progress: .5 });
     expect(flowPlaybackFrame([], 20)).toBeUndefined();
+  });
+
+  it('derives playback steps only from edges rendered in the current diagram', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 4, 'forward')}"><path /></g>
+      <g class="edge ${flowStepClassToken('refund', 2, 'forward')}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'reverse')}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 4, 'forward')}"><path /></g>
+    </svg>`;
+
+    expect(flowPlaybackOrdinals(host, 'checkout')).toEqual([1, 4]);
+    expect(flowPlaybackOrdinals(host, 'refund')).toEqual([2]);
   });
 
   it('keeps play, pause, stepping, restart, and close in a pure state machine', () => {

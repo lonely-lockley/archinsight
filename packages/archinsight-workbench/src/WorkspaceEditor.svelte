@@ -101,6 +101,7 @@
   let transitionRequest: DiagramTransitionRequest | undefined;
   let pendingDeploymentAnchorId: string | undefined;
   let flowPlayback: FlowPlaybackState = idleFlowPlayback;
+  let visibleFlowPlaybackOrdinals: readonly number[] = [];
   let sequenceFlow: FlowSequenceDiagram | undefined;
   let sequenceSvg: string | undefined;
   let sequenceGeneration = 0;
@@ -210,7 +211,11 @@
   }
 
   function playbackOrdinals(): readonly number[] {
-    return flowDiagrams.find(({ id }) => id === flowPlayback.flowId)?.steps.map(({ ordinal }) => ordinal) ?? [];
+    return visibleFlowPlaybackOrdinals;
+  }
+
+  function updateFlowPlaybackOrdinals(flowId: string | undefined, ordinals: readonly number[]): void {
+    visibleFlowPlaybackOrdinals = flowId === flowPlayback.flowId ? ordinals : [];
   }
 
   function toggleFlowPlayback(): void {
@@ -416,6 +421,7 @@
       selectedFlowId={flowPlayback.flowId}
       {sequenceFlow}
       flowPlaybackState={flowPlayback}
+      onFlowPlaybackOrdinalsChange={updateFlowPlaybackOrdinals}
       onSelectFlow={selectFlow}
       onOpenFlowSource={openFlowSource}
       {infrastructureFlowImpacts}

@@ -86,6 +86,14 @@ export function startFlowPlayback(
   };
 }
 
+export function flowPlaybackOrdinals(host: Element, flowId: string): readonly number[] {
+  const ordinals = Array.from(host.querySelectorAll<SVGGElement>('g.edge'))
+    .flatMap((group) => Array.from(group.classList, parseFlowStepClassToken))
+    .filter((step) => step?.flowId === flowId)
+    .map((step) => step!.ordinal);
+  return [...new Set(ordinals)].sort((left, right) => left - right);
+}
+
 function flowOccurrences(host: Element, flowId: string): readonly {
   readonly group: SVGGElement;
   readonly path: SVGPathElement;
