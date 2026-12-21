@@ -3,11 +3,17 @@ import { parseFlowStepClassToken, type FlowSequenceStep } from '@insight/languag
 export interface FlowPlaybackFrame {
   readonly ordinal: number;
   readonly progress: number;
+  readonly visible: boolean;
+}
+
+export interface FlowPlaybackTimelineStep {
+  readonly ordinal: number;
+  readonly travelDurationMs: number;
+  readonly hiddenDurationMs: number;
 }
 
 export interface FlowPlaybackOptions {
   readonly stepDurationMs?: number;
-  readonly stepGapMs?: number;
   readonly requestFrame?: (callback: FrameRequestCallback) => number;
   readonly cancelFrame?: (handle: number) => void;
   readonly now?: () => number;
@@ -18,20 +24,27 @@ export interface FlowPlaybackOptions {
 }
 
 export function flowPlaybackFrame(
-  ordinals: readonly number[],
+  timeline: readonly FlowPlaybackTimelineStep[],
   elapsedMs: number,
-  stepDurationMs = 900,
-  stepGapMs = 0,
 ): FlowPlaybackFrame | undefined {
-  if (ordinals.length === 0) return undefined;
-  const slot = Math.max(1, stepDurationMs) + Math.max(0, stepGapMs);
-  const cycle = slot * ordinals.length;
-  const position = ((elapsedMs % cycle) + cycle) % cycle;
-  const index = Math.min(ordinals.length - 1, Math.floor(position / slot));
-  return {
-    ordinal: ordinals[index]!,
-    progress: Math.min(1, (position - index * slot) / Math.max(1, stepDurationMs)),
-  };
+  if (timeline.length === 0) return undefined;
+  const cycle = timeline.reduce((sum, step) =>
+    sum + Math.max(1, step.travelDurationMs) + Math.max(0, step.hiddenDurationMs), 0);
+  let position = ((elapsedMs % cycle) + cycle) % cycle;
+  for (const step of timeline) {
+    const travelDurationMs = Math.max(1, step.travelDurationMs);
+    if (position < travelDurationMs) {
+      return { ordinal: step.ordinal, progress: position / travelDurationMs, visible: true };
+    }
+    position -= travelDurationMs;
+    const hiddenDurationMs = Math.max(0, step.hiddenDurationMs);
+    if (position < hiddenDurationMs) {
+      return { ordinal: step.ordinal, progress: 1, visible: false };
+    }
+    position -= hiddenDurationMs;
+  }
+  const last = timeline[timeline.length - 1]!;
+  return { ordinal: last.ordinal, progress: 1, visible: false };
 }
 
 export function startFlowPlayback(
@@ -43,7 +56,8 @@ export function startFlowPlayback(
   const cancelFrame = options.cancelFrame ?? cancelAnimationFrame;
   const now = options.now ?? (() => performance.now());
   const occurrences = flowOccurrences(host, flowId);
-  const ordinals = [...new Set(occurrences.map(({ ordinal }) => ordinal))].sort((left, right) => left - right);
+  const timeline = flowPlaybackTimeline(occurrences, options.stepDurationMs ?? 900);
+  const ordinals = timeline.map(({ ordinal }) => ordinal);
   if (ordinals.length === 0) return () => {};
   const participatingGroups = new Set(occurrences.map(({ group }) => group));
   participatingGroups.forEach((group) => group.classList.add('archinsight-flow-participant'));
@@ -56,13 +70,13 @@ export function startFlowPlayback(
 
   const paint = (frame: FlowPlaybackFrame, showAll = false): void => {
     const activeGroups = new Set(
-      dots.filter(({ ordinal }) => ordinal === frame.ordinal).map(({ group }) => group)
+      dots.filter(({ ordinal }) => frame.visible && ordinal === frame.ordinal).map(({ group }) => group)
     );
     participatingGroups.forEach((group) => group.classList.toggle('archinsight-flow-step-active', activeGroups.has(group)));
     for (const occurrence of dots) {
       const active = frame.ordinal === occurrence.ordinal;
-      occurrence.token.setAttribute('visibility', showAll || active ? 'visible' : 'hidden');
-      if (!showAll && !active) continue;
+      occurrence.token.setAttribute('visibility', showAll || (active && frame.visible) ? 'visible' : 'hidden');
+      if (!showAll && (!active || !frame.visible)) continue;
       const frameProgress = showAll ? .5 : frame.progress;
       const progress = occurrence.traversalDirection === 'reverse' ? 1 - frameProgress : frameProgress;
       const point = occurrence.path.getPointAtLength(occurrence.path.getTotalLength() * progress);
@@ -71,16 +85,16 @@ export function startFlowPlayback(
   };
   const render = (): void => {
     if (disposed) return;
-    const frame = flowPlaybackFrame(ordinals, now() - startedAt, options.stepDurationMs, options.stepGapMs);
+    const frame = flowPlaybackFrame(timeline, now() - startedAt);
     if (frame !== undefined) paint(frame);
     handle = requestFrame(render);
   };
   const reducedMotion = options.reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const focusedOrdinal = ordinals.includes(options.focusedOrdinal ?? -1) ? options.focusedOrdinal! : ordinals[0]!;
   if (reducedMotion) {
-    paint({ ordinal: focusedOrdinal, progress: .5 }, true);
+    paint({ ordinal: focusedOrdinal, progress: .5, visible: true }, true);
   } else if (options.playing === false) {
-    paint({ ordinal: focusedOrdinal, progress: .5 });
+    paint({ ordinal: focusedOrdinal, progress: .5, visible: true });
   } else {
     handle = requestFrame(render);
   }
@@ -124,6 +138,69 @@ function flowOccurrences(host: Element, flowId: string): readonly {
 }
 
 type FlowOccurrence = ReturnType<typeof flowOccurrences>[number];
+
+function flowPlaybackTimeline(
+  occurrences: readonly FlowOccurrence[],
+  referenceTravelDurationMs: number,
+): readonly FlowPlaybackTimelineStep[] {
+  const occurrencesByOrdinal = new Map<number, FlowOccurrence[]>();
+  for (const occurrence of occurrences) {
+    const ordinalOccurrences = occurrencesByOrdinal.get(occurrence.ordinal) ?? [];
+    ordinalOccurrences.push(occurrence);
+    occurrencesByOrdinal.set(occurrence.ordinal, ordinalOccurrences);
+  }
+  const entries = [...occurrencesByOrdinal.entries()].sort(([left], [right]) => left - right);
+  const entriesWithLength = entries.map(([ordinal, current]) => ({
+    ordinal,
+    current,
+    pathLength: current.reduce((sum, occurrence) => sum + occurrence.path.getTotalLength(), 0) / current.length,
+  }));
+  const referencePathLength = playbackMedian(entriesWithLength.map(({ pathLength }) => Math.max(1, pathLength)));
+  const pixelsPerMillisecond = referencePathLength / Math.max(1, referenceTravelDurationMs);
+  return entriesWithLength.map(({ ordinal, current, pathLength }, index) => {
+    const next = entries[(index + 1) % entries.length]![1];
+    return {
+      ordinal,
+      travelDurationMs: Math.max(1, pathLength) / pixelsPerMillisecond,
+      hiddenDurationMs: playbackTransitionDistance(current, next) / pixelsPerMillisecond,
+    };
+  });
+}
+
+function playbackMedian(values: readonly number[]): number {
+  if (values.length === 0) return 1;
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1]! + sorted[middle]!) / 2
+    : sorted[middle]!;
+}
+
+function playbackTransitionDistance(
+  current: readonly FlowOccurrence[],
+  next: readonly FlowOccurrence[],
+): number {
+  let shortest = Number.POSITIVE_INFINITY;
+  for (const from of current) {
+    const fromPoint = playbackOccurrencePoint(from, 'end');
+    for (const to of next) {
+      const toPoint = playbackOccurrencePoint(to, 'start');
+      shortest = Math.min(shortest, Math.hypot(toPoint.x - fromPoint.x, toPoint.y - fromPoint.y));
+    }
+  }
+  return Number.isFinite(shortest) ? shortest : 0;
+}
+
+function playbackOccurrencePoint(
+  occurrence: FlowOccurrence,
+  endpoint: 'start' | 'end',
+): DOMPoint {
+  const forwardDistance = endpoint === 'start' ? 0 : occurrence.path.getTotalLength();
+  const distance = occurrence.traversalDirection === 'forward'
+    ? forwardDistance
+    : occurrence.path.getTotalLength() - forwardDistance;
+  return occurrence.path.getPointAtLength(distance);
+}
 
 interface PlaybackLabelRow {
   readonly kind: 'title' | 'source' | 'description';

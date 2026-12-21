@@ -19,18 +19,16 @@ describe('flow UI model', () => {
     expect(selectFlowDiagrams(flows, ['refund']).map(({ id }) => id)).toEqual(['refund']);
   });
 
-  it('advances steps in ordinal order with a gap between them', () => {
-    expect(flowPlaybackFrame([2, 5], 0, 100, 20)).toEqual({ ordinal: 2, progress: 0 });
-    expect(flowPlaybackFrame([2, 5], 50, 100, 20)).toEqual({ ordinal: 2, progress: .5 });
-    expect(flowPlaybackFrame([2, 5], 110, 100, 20)).toEqual({ ordinal: 2, progress: 1 });
-    expect(flowPlaybackFrame([2, 5], 170, 100, 20)).toEqual({ ordinal: 5, progress: .5 });
+  it('advances through visible paths and invisible geometry-based transitions', () => {
+    const timeline = [
+      { ordinal: 2, travelDurationMs: 100, hiddenDurationMs: 20 },
+      { ordinal: 5, travelDurationMs: 100, hiddenDurationMs: 40 },
+    ];
+    expect(flowPlaybackFrame(timeline, 0)).toEqual({ ordinal: 2, progress: 0, visible: true });
+    expect(flowPlaybackFrame(timeline, 50)).toEqual({ ordinal: 2, progress: .5, visible: true });
+    expect(flowPlaybackFrame(timeline, 110)).toEqual({ ordinal: 2, progress: 1, visible: false });
+    expect(flowPlaybackFrame(timeline, 170)).toEqual({ ordinal: 5, progress: .5, visible: true });
     expect(flowPlaybackFrame([], 20)).toBeUndefined();
-  });
-
-  it('moves directly onto the next edge without a default dwell', () => {
-    expect(flowPlaybackFrame([2, 5], 899)).toEqual({ ordinal: 2, progress: 899 / 900 });
-    expect(flowPlaybackFrame([2, 5], 900)).toEqual({ ordinal: 5, progress: 0 });
-    expect(flowPlaybackFrame([2, 5], 901)).toEqual({ ordinal: 5, progress: 1 / 900 });
   });
 
   it('derives playback steps only from edges rendered in the current diagram', () => {
@@ -69,7 +67,6 @@ describe('flow UI model', () => {
     const cancelFrame = vi.fn();
     const dispose = startFlowPlayback(host, 'checkout', {
       stepDurationMs: 100,
-      stepGapMs: 0,
       now: () => time,
       requestFrame: (next) => { callback = next; return 42; },
       cancelFrame,
@@ -95,6 +92,93 @@ describe('flow UI model', () => {
     expect(host.querySelector('g.edge > text')?.hasAttribute('visibility')).toBe(false);
     expect(host.querySelector('g.edge')?.classList.contains('archinsight-flow-participant')).toBe(false);
     expect(cancelFrame).toHaveBeenCalledWith(42);
+  });
+
+  it('keeps the token hidden for the straight-line travel time through components', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward')}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 2, 'forward')}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 3, 'reverse')}"><path /></g>
+    </svg>`;
+    const paths = Array.from(host.querySelectorAll<SVGPathElement>('path'));
+    paths.forEach((path, index) => {
+      const startX = index * 140;
+      path.getTotalLength = () => 100;
+      path.getPointAtLength = (length) => ({ x: startX + length, y: 10 } as DOMPoint);
+    });
+    let callback: FrameRequestCallback | undefined;
+    let time = 0;
+    const dispose = startFlowPlayback(host, 'checkout', {
+      stepDurationMs: 100,
+      now: () => time,
+      requestFrame: (next) => { callback = next; return 1; },
+      cancelFrame: vi.fn(),
+    });
+    const token = (ordinal: string) => Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'))
+      .find((candidate) => candidate.textContent === ordinal)!;
+
+    time = 99;
+    callback?.(time);
+    expect(token('1').getAttribute('visibility')).toBe('visible');
+    expect(token('1').getAttribute('transform')).toBe('translate(99 10)');
+
+    time = 100;
+    callback?.(time);
+    expect(Array.from(host.querySelectorAll('.archinsight-flow-token'))
+      .every((candidate) => candidate.getAttribute('visibility') === 'hidden')).toBe(true);
+
+    time = 139;
+    callback?.(time);
+    expect(token('2').getAttribute('visibility')).toBe('hidden');
+
+    time = 140;
+    callback?.(time);
+    expect(token('2').getAttribute('visibility')).toBe('visible');
+    expect(token('2').getAttribute('transform')).toBe('translate(140 10)');
+
+    time = 380;
+    callback?.(time);
+    expect(token('3').getAttribute('visibility')).toBe('visible');
+    expect(token('3').getAttribute('transform')).toBe('translate(380 10)');
+    dispose();
+  });
+
+  it('moves at one constant speed across short paths, long paths, and hidden transitions', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward')}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 2, 'forward')}"><path /></g>
+    </svg>`;
+    const [shortPath, longPath] = Array.from(host.querySelectorAll<SVGPathElement>('path'));
+    shortPath!.getTotalLength = () => 50;
+    shortPath!.getPointAtLength = (length) => ({ x: length, y: 10 } as DOMPoint);
+    longPath!.getTotalLength = () => 150;
+    longPath!.getPointAtLength = (length) => ({ x: 100 + length, y: 10 } as DOMPoint);
+    let callback: FrameRequestCallback | undefined;
+    let time = 0;
+    const dispose = startFlowPlayback(host, 'checkout', {
+      stepDurationMs: 100,
+      now: () => time,
+      requestFrame: (next) => { callback = next; return 1; },
+      cancelFrame: vi.fn(),
+    });
+    const token = (ordinal: string) => Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'))
+      .find((candidate) => candidate.textContent === ordinal)!;
+
+    time = 25;
+    callback?.(time);
+    expect(token('1').getAttribute('transform')).toBe('translate(25 10)');
+
+    time = 75;
+    callback?.(time);
+    expect(token('1').getAttribute('visibility')).toBe('hidden');
+    expect(token('2').getAttribute('visibility')).toBe('hidden');
+
+    time = 125;
+    callback?.(time);
+    expect(token('2').getAttribute('transform')).toBe('translate(125 10)');
+    dispose();
   });
 
   it('decorates every visible step when one edge is reused by the flow', () => {
