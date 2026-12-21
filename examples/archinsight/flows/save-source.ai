@@ -18,25 +18,29 @@ monaco_editor -> api_resources
     codeSource = archinsight-web/src/lib/api.ts
     codeSymbol = saveFile
     codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-api_resources -> auth_filter
-    codeSource = archinsight-web/src/lib/server/repository/project-file-service.ts
-    codeSymbol = save
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-api_resources <- auth_filter
-    description = Returns the authenticated project principal
-api_resources -> repository_service
-    codeSource = archinsight-web/src/lib/server/repository/project-file-service.ts
-    codeSymbol = save
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-repository_service -> repository_mapper
-    codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
-    codeSymbol = save
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-repository_service <- repository_mapper
-    description = Returns the updated file node
-api_resources <- repository_service
-    description = Returns the persisted source
-monaco_editor <- api_resources
-    description = Marks the tab as saved and schedules diagram analysis
-user <- monaco_editor
-    description = Confirms that the active tab is saved
+
+group = Authorize and persist the source
+    api_resources -> auth_filter
+        codeSource = archinsight-web/src/lib/server/repository/project-file-service.ts
+        codeSymbol = save
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    api_resources <- auth_filter
+        description = Returns the authenticated project principal
+    api_resources -> repository_service
+        codeSource = archinsight-web/src/lib/server/repository/project-file-service.ts
+        codeSymbol = save
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_service -> repository_mapper
+        codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
+        codeSymbol = save
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_service <- repository_mapper
+        description = Returns the updated file node
+    api_resources <- repository_service
+        description = Returns the persisted source
+
+group = Refresh the editor
+    monaco_editor <- api_resources
+        description = Marks the tab as saved and schedules diagram analysis
+    user <- monaco_editor
+        description = Confirms that the active tab is saved

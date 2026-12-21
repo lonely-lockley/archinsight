@@ -30,71 +30,82 @@ monaco_editor -> api_resources
     codeSource = archinsight-web/src/lib/workspace/analysis/analysis-runner.ts
     codeSymbol = runLink
     codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-api_resources -> auth_filter
-    codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
-    codeSymbol = linkForProject
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-api_resources <- auth_filter
-    description = Returns the authorized project identity
-api_resources -> repository_service
-    codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
-    codeSymbol = analyzeStoredProject
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-repository_service -> repository_mapper
-    codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
-    codeSymbol = sources
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-repository_service <- repository_mapper
-    description = Returns stored Insight sources
-api_resources <- repository_service
-    description = Returns the stored project snapshot
-api_resources -> language_pipeline
-    codeSource = archinsight-web/src/routes/api/projects/[projectId]/link/+server.ts
-    codeSymbol = POST
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-language_pipeline -> model_parser
-    codeSource = archinsight-web/src/lib/server/language/project-analysis-cache.ts
-    codeSymbol = analyze
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-model_parser -> layout_lexer
-    codeSource = packages/insight-language/src/parser-facade.ts
-    codeSymbol = parseInsightSource
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-model_parser <- layout_lexer
-    description = Returns indentation-aware tokens
-language_pipeline <- model_parser
-    description = Returns parsed project documents
-language_pipeline -> project_linker
-    codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
-    codeSymbol = linkFromAnalysis
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-project_linker -> type_system
-    codeSource = packages/insight-language/src/project-linker.ts
-    codeSymbol = linkProject
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-project_linker <- type_system
-    description = Returns resolved type and operator semantics
-language_pipeline <- project_linker
-    description = Returns linked project analysis
-language_pipeline -> graph_query_engine
-    codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
-    codeSymbol = linkFromAnalysis
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-language_pipeline <- graph_query_engine
-    description = Returns the selected render graph
-language_pipeline -> dot_renderer
-    codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
-    codeSymbol = linkFromAnalysis
-    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-language_pipeline <- dot_renderer
-    description = Returns DOT for the selected diagram
-api_resources <- language_pipeline
-    description = Returns linked analysis, diagnostics, and DOT artifacts
+group = Load authorized project sources
+    api_resources -> auth_filter
+        codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
+        codeSymbol = linkForProject
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    api_resources <- auth_filter
+        description = Returns the authorized project identity
+    api_resources -> repository_service
+        codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
+        codeSymbol = analyzeStoredProject
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_service -> repository_mapper
+        codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
+        codeSymbol = sources
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_service <- repository_mapper
+        description = Returns stored Insight sources
+    api_resources <- repository_service
+        description = Returns the stored project snapshot
+
+group = Analyze and select the diagram
+    api_resources -> language_pipeline
+        codeSource = archinsight-web/src/routes/api/projects/[projectId]/link/+server.ts
+        codeSymbol = POST
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    language_pipeline -> model_parser
+        codeSource = archinsight-web/src/lib/server/language/project-analysis-cache.ts
+        codeSymbol = analyze
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    model_parser -> layout_lexer
+        codeSource = packages/insight-language/src/parser-facade.ts
+        codeSymbol = parseInsightSource
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    model_parser <- layout_lexer
+        description = Returns indentation-aware tokens
+    language_pipeline <- model_parser
+        description = Returns parsed project documents
+    language_pipeline -> project_linker
+        codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
+        codeSymbol = linkFromAnalysis
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    project_linker -> type_system
+        codeSource = packages/insight-language/src/project-linker.ts
+        codeSymbol = linkProject
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    project_linker <- type_system
+        description = Returns resolved type and operator semantics
+    language_pipeline <- project_linker
+        description = Returns linked project analysis
+    language_pipeline -> graph_query_engine
+        codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
+        codeSymbol = linkFromAnalysis
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    language_pipeline <- graph_query_engine
+        description = Returns the selected render graph
+    language_pipeline -> dot_renderer
+        codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
+        codeSymbol = linkFromAnalysis
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    language_pipeline <- dot_renderer
+        description = Returns DOT for the selected diagram
+    api_resources <- language_pipeline
+        description = Returns linked analysis, diagnostics, and DOT artifacts
+
 diagram_preview <- api_resources
     description = Receives linked analysis, diagnostics, and DOT artifacts
 diagram_preview -> browser_graphviz_worker
     codeSource = archinsight-web/src/lib/graphviz-renderer.ts
     codeSymbol = render
     codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-diagram_preview <- browser_graphviz_worker
-    description = Displays the rendered SVG
+
+condition
+    if = Browser rendering succeeds
+        diagram_preview <- browser_graphviz_worker
+            description = Displays the rendered SVG
+    else
+        diagram_preview <- browser_graphviz_worker
+            description = Reports a browser rendering failure
+        ref render_fallback
