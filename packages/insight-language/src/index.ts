@@ -176,7 +176,6 @@ export {
   type FlowSequenceCondition,
   type FlowSequenceConditionBranch,
   type FlowSequenceReference,
-  type FlowSequenceBacklink,
   type FlowSequenceParticipantCard,
   type FlowSequenceParticipantTheme,
   type FlowSequenceParticipant,

@@ -108,3 +108,4 @@ condition
     else
         diagram_preview <- browser_graphviz_worker
             description = Reports a browser rendering failure
+        ref render_fallback

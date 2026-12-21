@@ -126,10 +126,6 @@ describe('shared transport contracts', () => {
               }]
             }]
           }]
-        }],
-        referencedBy: [{
-          flowId: 'render_fallback', title: 'Fall back to server-side rendering',
-          declaration: { sourceName: 'render-fallback.ai', line: 1, column: 1 }
         }]
       }],
       infrastructureFlowImpacts: {
@@ -154,10 +150,6 @@ describe('shared transport contracts', () => {
                 ]
               }]
             }] }]
-          }],
-          referencedBy: [{
-            flowId: 'render_fallback',
-            declaration: { sourceName: 'render-fallback.ai', line: 1, column: 1 }
           }]
         }],
         infrastructureFlowImpacts: { 'eu/redis': [{ flowId: 'checkout', kinds: ['route'] }] }

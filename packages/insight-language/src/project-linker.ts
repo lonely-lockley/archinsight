@@ -1199,6 +1199,7 @@ function linkFlows(
       flowIds.set(parsed.id, parsed);
     }
   }
+  validateReciprocalFlowReferences(flowIds, diagnostics);
   for (const document of documents) {
     const parsed = document.flow;
     if (parsed === undefined) continue;
@@ -1409,6 +1410,47 @@ function linkFlows(
     flows,
     participationsByEdge: Object.fromEntries([...participations].map(([edgeId, values]) => [edgeId, values])),
   };
+}
+
+function validateReciprocalFlowReferences(
+  flowsById: ReadonlyMap<string, ParsedFlow>,
+  diagnostics: LanguageDiagnostic[],
+): void {
+  const referencesByFlow = new Map<string, ReadonlyMap<string, ParsedFlowReference>>();
+  for (const flow of flowsById.values()) {
+    const references = new Map<string, ParsedFlowReference>();
+    visitParsedFlowReferences(flow.body, (reference) => {
+      if (!references.has(reference.targetFlowId)) references.set(reference.targetFlowId, reference);
+    });
+    referencesByFlow.set(flow.id, references);
+  }
+  for (const [flowId, references] of referencesByFlow) {
+    for (const [targetFlowId, reference] of references) {
+      if (targetFlowId === flowId || !flowsById.has(targetFlowId)) continue;
+      if (referencesByFlow.get(targetFlowId)?.has(flowId) === true) continue;
+      diagnostics.push({
+        code: "FLOW_REFERENCE_RECIPROCAL_MISSING",
+        message: `Referenced flow '${targetFlowId}' must declare a reciprocal ref to '${flowId}'`,
+        sourceName: flowsById.get(flowId)!.sourceName,
+        ...reference.targetPosition,
+      });
+    }
+  }
+}
+
+function visitParsedFlowReferences(
+  body: readonly ParsedFlowBodyItem[],
+  visit: (reference: ParsedFlowReference) => void,
+): void {
+  for (const item of body) {
+    if (item.kind === "reference") {
+      visit(item);
+    } else if (item.kind === "group" || item.kind === "loop") {
+      visitParsedFlowReferences(item.body, visit);
+    } else if (item.kind === "condition") {
+      for (const branch of item.branches) visitParsedFlowReferences(branch.body, visit);
+    }
+  }
 }
 
 function linkFlowBody(

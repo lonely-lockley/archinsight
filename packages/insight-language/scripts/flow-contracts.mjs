@@ -191,7 +191,9 @@ assert.equal(removedParticipant.result.flows[0].interactions[0].conformance, "un
 const structured = linkProject({
   snapshot: coreLanguageSnapshot,
   sources: [
-    ...resultSourceSubset(),
+    ...resultSourceSubset().map((item) => item.sourceName === "checkout-flow.ai"
+      ? { ...item, source: `${item.source}\n\nref structured\n` }
+      : item),
     source("structured-flow.ai", `
 flow structured
     name = Structured flow
@@ -267,6 +269,49 @@ assert.deepEqual(invalidStructure.diagnostics.filter(({ code }) => code.startsWi
 ]);
 assert.equal(invalidStructure.diagnostics.find(({ code }) => code === "FLOW_REFERENCE_NOT_FOUND")?.level ?? "ERROR", "ERROR",
   "an unresolved Flow reference must be a linker error");
+
+const missingReciprocalReference = linkProject({
+  snapshot: coreLanguageSnapshot,
+  sources: [
+    source("caller-flow.ai", `
+flow caller
+
+ref callee
+`),
+    source("callee-flow.ai", `
+flow callee
+`),
+  ],
+});
+assert.deepEqual(missingReciprocalReference.diagnostics.filter(({ code }) => code === "FLOW_REFERENCE_RECIPROCAL_MISSING"), [{
+  code: "FLOW_REFERENCE_RECIPROCAL_MISSING",
+  message: "Referenced flow 'callee' must declare a reciprocal ref to 'caller'",
+  sourceName: "caller-flow.ai",
+  line: 3,
+  column: 5,
+  endLine: 3,
+  endColumn: 11,
+}]);
+
+const reciprocalNestedReference = linkProject({
+  snapshot: coreLanguageSnapshot,
+  sources: [
+    source("caller-flow.ai", `
+flow caller
+
+ref callee
+`),
+    source("callee-flow.ai", `
+flow callee
+
+condition
+    if = Completed
+        ref caller
+`),
+  ],
+});
+assert.equal(reciprocalNestedReference.diagnostics.some(({ code }) => code === "FLOW_REFERENCE_RECIPROCAL_MISSING"), false,
+  "a reciprocal ref nested in a condition branch must satisfy the linker invariant");
 
 const invalid = linkProject({
   snapshot: coreLanguageSnapshot,

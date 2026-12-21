@@ -195,13 +195,15 @@ describe('flow sequence renderer', () => {
               }]
             }]
           }, {
-            kind: 'else', id: 'no-session', label: '', body: [{ kind: 'reference', id: 'session-reference', targetFlowId: 'login', title: 'OIDC login', resolved: true }]
+            kind: 'else', id: 'no-session', label: '', body: [
+              { kind: 'reference', id: 'session-reference', targetFlowId: 'login', title: 'OIDC login', resolved: true },
+              {
+                kind: 'reference', id: 'render-fallback-reference', targetFlowId: 'render-fallback',
+                title: 'Fall back to server-side rendering', resolved: true,
+                declaration: { sourceName: 'flows/render-fallback.ai', line: 1, column: 1 }
+              }
+            ]
           }]
-        }],
-        referencedBy: [{
-          flowId: 'render-fallback',
-          title: 'Fall back to server-side rendering',
-          declaration: { sourceName: 'flows/render-fallback.ai', line: 1, column: 1 }
         }]
       },
       renderId: 'nested'
@@ -222,8 +224,8 @@ describe('flow sequence renderer', () => {
     expect(svg).toContain('id="flow-reference-login-reference"');
     expect(svg).toContain('ref: OIDC login');
     expect(svg).toContain('href="insight://goto?source=flows%2Foidc%20login.ai&amp;line=3&amp;column=1"');
-    expect(svg).toContain('class="flow-sequence-reference flow-sequence-reference-backlink"');
-    expect(svg).toContain('referenced by: Fall back to server-side rendering');
+    expect(svg).toContain('id="flow-reference-render-fallback-reference"');
+    expect(svg).toContain('ref: Fall back to server-side rendering');
     expect(svg).toContain('href="insight://goto?source=flows%2Frender-fallback.ai&amp;line=1&amp;column=1"');
     expect(svg).toContain('<title>Go to declaration</title>');
     expect(svg.match(/insight:\/\/goto/gu)).toHaveLength(2);

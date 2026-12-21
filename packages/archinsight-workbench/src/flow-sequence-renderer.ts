@@ -164,7 +164,6 @@ interface SequenceReferenceLayout {
   readonly depth: number;
   readonly title: string;
   readonly resolved: boolean;
-  readonly backlink: boolean;
   readonly declaration?: SourceLocation;
 }
 
@@ -195,7 +194,6 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
           depth,
           title: item.title,
           resolved: item.resolved,
-          backlink: false,
           ...(item.declaration === undefined ? {} : { declaration: item.declaration }),
         });
         continue;
@@ -235,17 +233,6 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
   };
   const body = diagram.body ?? diagram.steps.map(({ id }) => ({ kind: 'interaction' as const, stepId: id }));
   visit(body, 0);
-  for (const backlink of diagram.referencedBy ?? []) {
-    references.push({
-      id: `referenced-by-${backlink.flowId}`,
-      row: row++,
-      depth: 0,
-      title: backlink.title,
-      resolved: true,
-      backlink: true,
-      ...(backlink.declaration === undefined ? {} : { declaration: backlink.declaration }),
-    });
-  }
   for (const step of diagram.steps) {
     if (!stepRows.has(step.id)) stepRows.set(step.id, row++);
   }
@@ -323,9 +310,9 @@ function sequenceReferenceSvg(
   const inset = MARGIN_X + reference.depth * 8;
   const y = firstRowY + reference.row * STEP_HEIGHT - 17;
   const badge = [
-    `<g id="flow-reference-${safeDomId(reference.id)}" class="flow-sequence-reference${reference.backlink ? ' flow-sequence-reference-backlink' : ''}${reference.resolved ? '' : ' flow-sequence-reference-unresolved'}">`,
+    `<g id="flow-reference-${safeDomId(reference.id)}" class="flow-sequence-reference${reference.resolved ? '' : ' flow-sequence-reference-unresolved'}">`,
     `<rect x="${number(inset)}" y="${number(y)}" width="${number(width - inset * 2)}" height="34" rx="4" fill="none" stroke="${reference.resolved ? palette.message : palette.warning}" stroke-width="1.5" />`,
-    `<text x="${number(width / 2)}" y="${number(y + 21)}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="11" font-weight="bold" fill="${reference.resolved ? palette.message : palette.warning}">${escapeText(`${reference.backlink ? 'referenced by' : 'ref'}: ${reference.title}`)}</text>`,
+    `<text x="${number(width / 2)}" y="${number(y + 21)}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="11" font-weight="bold" fill="${reference.resolved ? palette.message : palette.warning}">${escapeText(`ref: ${reference.title}`)}</text>`,
     '</g>',
   ].join('');
   if (!reference.resolved || reference.declaration === undefined) return badge;

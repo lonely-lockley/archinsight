@@ -49,3 +49,5 @@ group = Complete the callback
         description = Returns the authenticated editor session
     user <- auth_menu
         description = Displays the authenticated workspace
+
+ref open_project

@@ -53,6 +53,8 @@ api <~ worker
     codeSymbol = publishCompleted
     codeSource = src/OrderWorker.ts
     description = Publishes the completion event
+
+ref structured
 `),
     source("drift-flow.ai", `
 flow drift
@@ -60,6 +62,8 @@ flow drift
 import api from context application
 
 api -> ghost
+
+ref structured
 `),
     source("structured-flow.ai", `
 flow structured
@@ -166,11 +170,6 @@ assert.deepEqual(nestedCondition.branches.map(({ kind, body }) => [kind, body[0]
 assert.deepEqual(nestedCondition.branches[0].body[0].declaration, checkout.declaration,
   "a resolved Flow reference must navigate to the target Flow declaration");
 assert.equal(structuredCondition.branches[1].body[0].title, "drift");
-assert.deepEqual(checkout.referencedBy.map(({ flowId, title, declaration }) => [flowId, title, declaration.sourceName]), [
-  ["structured", "Structured interaction", "structured-flow.ai"],
-]);
-assert.deepEqual(drift.referencedBy.map(({ flowId }) => flowId), ["structured"]);
-assert.equal(structured.referencedBy, undefined, "self references must not produce a navigation backlink");
 assert.equal(flowSequenceDiagram(result, "absent"), undefined);
 assert.deepEqual(flowSequenceDiagrams(result).map(({ id }) => id), ["checkout", "drift", "structured"]);
 
