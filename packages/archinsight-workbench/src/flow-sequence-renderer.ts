@@ -556,15 +556,23 @@ function stronglyConnectedParticipants(
 function stepTextSvg(step: FlowSequenceStep, x: number, arrowY: number, color: string): string {
   const rows = stepTextRows(step);
   const firstY = arrowY - 9 - (rows.length - 1) * 14;
-  return rows.map((row, index) =>
-    `<text class="flow-sequence-step-${row.kind}" xml:space="preserve" x="${number(x)}" y="${number(firstY + index * 14)}" text-anchor="middle" font-family="${FONT_FAMILY}"${row.bold ? ' font-weight="bold"' : ''} font-size="${row.fontSize}" fill="${color}">${escapeText(row.value)}</text>`
-  ).join('');
+  return rows.map((row, index) => {
+    const content = row.ordinalPrefix === undefined
+      ? escapeText(row.value)
+      : `<tspan font-weight="bold">${row.ordinalPrefix}.</tspan><tspan> ${escapeText(row.value)}</tspan>`;
+    return `<text class="flow-sequence-step-${row.kind}" xml:space="preserve" x="${number(x)}" y="${number(firstY + index * 14)}" text-anchor="middle" font-family="${FONT_FAMILY}"${row.bold ? ' font-weight="bold"' : ''} font-size="${row.fontSize}" fill="${color}">${content}</text>`;
+  }).join('');
 }
 
 function stepTextRows(step: FlowSequenceStep): readonly StepTextRow[] {
   const codeSymbol = step.codeSymbol ?? step.attributes.codeSymbol?.[0];
   const codeSource = step.codeSource ?? step.attributes.codeSource?.[0];
   const description = step.description ?? step.attributes.description?.[0];
+  if (step.authoredOperator === '<-') {
+    return description === undefined
+      ? [{ kind: 'title', value: `${step.ordinal}.`, fontSize: 12, bold: true }]
+      : [{ kind: 'description', value: description, ordinalPrefix: step.ordinal, fontSize: 10, bold: false }];
+  }
   return [
     { kind: 'title', value: codeSymbol === undefined ? `${step.ordinal}.` : `${step.ordinal}. ${codeSymbol}`, fontSize: 12, bold: true },
     ...(codeSource === undefined
@@ -676,6 +684,7 @@ interface CardTextRow {
 
 interface StepTextRow extends CardTextRow {
   readonly kind: 'title' | 'source' | 'description';
+  readonly ordinalPrefix?: number;
 }
 
 interface ParticipantLayout {

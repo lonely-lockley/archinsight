@@ -160,8 +160,10 @@ describe('flow sequence renderer', () => {
     const response = /<g id="flow-step-response"[\s\S]*?<\/g>/u.exec(svg)?.[0];
     expect(response).toContain('flow-sequence-step-reply');
     expect(response).toContain('Returns the result');
+    expect(response).toContain('<tspan font-weight="bold">2.</tspan><tspan> Returns the result</tspan>');
     expect(response).toContain('stroke-dasharray="5 4"');
     expect(response).toContain('marker-end="url(#reply-reply-arrow)"');
+    expect(response).not.toContain('flow-sequence-step-title');
     expect(response).not.toContain('flow-sequence-step-source');
   });
 
