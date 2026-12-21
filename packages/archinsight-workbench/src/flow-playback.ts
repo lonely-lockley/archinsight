@@ -187,12 +187,14 @@ function flowPlaybackTimeline(
   const referencePathLength = playbackMedian(segments.map(({ pathLength }) => Math.max(1, pathLength)));
   const pixelsPerMillisecond = referencePathLength / Math.max(1, referenceTravelDurationMs);
   return segments.map(({ ordinal, occurrence, pathLength }, index) => {
-    const next = segments[(index + 1) % segments.length]!.occurrence;
+    const next = segments[(index + 1) % segments.length]!;
     return {
       ordinal,
       occurrenceIndex: occurrence.occurrenceIndex,
       travelDurationMs: Math.max(1, pathLength) / pixelsPerMillisecond,
-      hiddenDurationMs: playbackTransitionDistance([occurrence], [next]) / pixelsPerMillisecond,
+      hiddenDurationMs: next.ordinal === ordinal + 1
+        ? playbackTransitionDistance([occurrence], [next.occurrence]) / pixelsPerMillisecond
+        : 0,
     };
   });
 }
