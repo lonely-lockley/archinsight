@@ -127,7 +127,9 @@ export function flowSequenceDiagram(
   if (flow === undefined) return undefined;
   const elementsById = new Map(result.elements.map((element) => [element.id, element]));
   const participants: FlowSequenceParticipant[] = flow.participants.map((participant) => {
-    const card = participantCard(result, participant, elementsById.get(participant.elementId ?? ""));
+    const element = elementsById.get(participant.elementId ?? "");
+    const card = participantCard(result, participant, element);
+    const declaration = element?.declaration ?? participant.declaration;
     return {
       id: participant.id,
       localId: participant.localId,
@@ -135,7 +137,7 @@ export function flowSequenceDiagram(
       kind: participant.kind,
       type: participant.type,
       ...(participant.elementId === undefined ? {} : { elementId: participant.elementId }),
-      ...(participant.declaration === undefined ? {} : { declaration: participant.declaration }),
+      ...(declaration === undefined ? {} : { declaration }),
       attributes: participant.attributes,
       card,
     };

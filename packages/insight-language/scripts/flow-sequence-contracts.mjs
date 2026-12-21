@@ -101,6 +101,10 @@ assert.deepEqual(checkout.participants.map(({ localId, label, kind }) => [localI
   ["worker", "Worker", "imported"],
   ["customer", "Customer", "local"],
 ]);
+assert.equal(checkout.participants[0].declaration.sourceName, "application.ai",
+  "an imported participant must navigate to the represented C element");
+assert.equal(checkout.participants[2].declaration.sourceName, "checkout-flow.ai",
+  "a local participant must navigate to its flow declaration");
 assert.deepEqual(checkout.participants[0].card, {
   title: "service",
   name: "Public API",

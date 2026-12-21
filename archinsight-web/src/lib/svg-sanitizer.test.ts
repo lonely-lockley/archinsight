@@ -61,6 +61,11 @@ describe('sanitizeSvg', () => {
     expect(sanitized).not.toContain('fill="url(');
   });
 
+  test('keeps trusted flow participant identities for source actions', () => {
+    const sanitized = sanitizeSvg('<svg xmlns="http://www.w3.org/2000/svg"><g class="flow-sequence-participant" data-flow-participant-id="application/api"><rect /></g></svg>');
+    expect(sanitized).toContain('data-flow-participant-id="application/api"');
+  });
+
   test('rejects non-svg markup', () => {
     expect(sanitizeSvg('<html><body>not svg</body></html>')).toBe('');
   });

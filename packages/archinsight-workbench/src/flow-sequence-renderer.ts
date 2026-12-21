@@ -285,7 +285,7 @@ function participantCardSvg(
     : first.fontSize + (baselines.at(-1) ?? 0) + last.fontSize * 0.3;
   const firstBaselineY = y + (height - blockHeight) / 2 + (first?.fontSize ?? 0);
   const parts = [
-    `<g id="flow-participant-${participantToken}-${position}" class="flow-sequence-participant flow-sequence-participant-${position} flow-sequence-participant-${participant.kind}">`,
+    `<g id="flow-participant-${participantToken}-${position}" class="flow-sequence-participant flow-sequence-participant-${position} flow-sequence-participant-${participant.kind}" data-flow-participant-id="${escapeAttribute(participant.id)}">`,
     `<path d="${roundedCardPath(x, y, width, height)}" fill="${escapeAttribute(colors.fill)}" stroke="${escapeAttribute(colors.stroke)}" />`,
   ];
   if (icon !== undefined && card.iconId !== undefined) {

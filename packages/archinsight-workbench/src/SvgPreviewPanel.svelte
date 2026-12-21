@@ -910,6 +910,7 @@
     {previewPane}
     {svgHost}
     metadata={quickActionMetadata}
+    {sequenceFlow}
     {findPathMode}
     renderToken={sanitizedSvg}
     {deploymentEnvironments}
@@ -925,6 +926,7 @@
     {onSelectDiffRevision}
     {onCompareDiff}
     {onCloseDiffPicker}
+    {onOpenDeclaration}
     onAction={onDiagramQuickAction}
   />
   {#if edgeFlowPicker !== undefined}

@@ -46,6 +46,7 @@ describe('flow sequence renderer', () => {
     expect(svg).toContain('font-family="Times,serif"');
     expect(svg).toContain('id="flow-participant-customer-top"');
     expect(svg).toContain('id="flow-participant-customer-bottom"');
+    expect(svg).toContain('data-flow-participant-id="customer"');
     expect(svg).toContain(`fill="${actorFill}"`);
     expect(svg).toContain(`fill="${serviceFill}"`);
     expect(svg).toContain('{actor}');

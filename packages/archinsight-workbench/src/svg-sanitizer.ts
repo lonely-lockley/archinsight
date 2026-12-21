@@ -28,6 +28,7 @@ const allowedSvgAttributes = new Set([
   'cx',
   'cy',
   'd',
+  'data-flow-participant-id',
   'dominant-baseline',
   'fill',
   'fill-rule',

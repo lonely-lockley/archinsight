@@ -2,7 +2,7 @@
 
 import SvgPreviewPanel from '@archinsight/workbench/svg-preview';
 import type { DeploymentMode } from '@archinsight/workbench/diagram-quick-actions';
-import { renderIdentity, type DiagramQuickActionMetadata } from '@insight/language';
+import { renderIdentity, type DiagramQuickActionMetadata, type FlowSequenceDiagram } from '@insight/language';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mount, tick, unmount } from 'svelte';
@@ -54,6 +54,32 @@ const compactSvg = `
     <text x="60" y="40">API</text>
   </g>
 </svg>`;
+
+const flowSequenceSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
+  <g id="flow-participant-api-top" class="flow-sequence-participant flow-sequence-participant-top" data-flow-participant-id="api">
+    <rect x="20" y="20" width="110" height="60" fill="#333"/><text x="75" y="50">API</text>
+  </g>
+  <g id="flow-participant-api-bottom" class="flow-sequence-participant flow-sequence-participant-bottom" data-flow-participant-id="api">
+    <rect x="20" y="100" width="110" height="60" fill="#333"/><text x="75" y="130">API</text>
+  </g>
+  <g id="flow-participant-ghost-top" class="flow-sequence-participant flow-sequence-participant-top" data-flow-participant-id="ghost">
+    <rect x="170" y="20" width="110" height="60" fill="#777"/><text x="225" y="50">Ghost</text>
+  </g>
+</svg>`;
+
+const sequenceFlow: FlowSequenceDiagram = {
+  id: 'checkout',
+  title: 'Checkout',
+  sourceIdentity: 'checkout-flow.ai',
+  participants: [{
+    id: 'api', localId: 'api', label: 'API', kind: 'imported', type: 'Service', elementId: 'shop/api',
+    declaration: { sourceName: 'model.ai', line: 4, column: 5 }, attributes: {}
+  }, {
+    id: 'ghost', localId: 'ghost', label: 'Ghost', kind: 'unresolved', type: 'Element', attributes: {}
+  }],
+  steps: []
+};
 
 const contextBoundarySvg = `
 <svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
@@ -221,6 +247,47 @@ describe('SvgPreviewPanel quick actions', () => {
     await tick();
     target.querySelector<HTMLButtonElement>('button[aria-label="Go to declaration"]')?.click();
     expect(onDiagramQuickAction).toHaveBeenCalledWith('go-to-declaration', 'shop/api');
+
+    await unmount(component);
+  });
+
+  it('uses the quick-action corner as a direct goto-source action on flow cards', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const onOpenDeclaration = vi.fn();
+    const onDiagramQuickAction = vi.fn();
+    const component = mount(SvgPreviewPanel, {
+      target,
+      props: { svg: flowSequenceSvg, sequenceFlow, onOpenDeclaration, onDiagramQuickAction }
+    });
+    await settle();
+
+    const sourceButtons = target.querySelectorAll<HTMLButtonElement>('button[aria-label="Go to API source"]');
+    expect(sourceButtons).toHaveLength(2);
+    expect(sourceButtons[0]?.textContent).toBe('⌘Go to declaration');
+    const tooltip = sourceButtons[0]?.querySelector<HTMLElement>('.archinsight-flow-source-label');
+    expect(tooltip?.textContent).toBe('Go to declaration');
+    expect(getComputedStyle(tooltip!).backgroundColor).not.toBe('transparent');
+    expect(target.querySelector('button[aria-label*="Ghost"]')).toBeNull();
+    sourceButtons[0]?.click();
+    await tick();
+    expect(onOpenDeclaration).toHaveBeenCalledWith({ source: 'model.ai', line: 4, column: 5 });
+    expect(onDiagramQuickAction).not.toHaveBeenCalled();
+    expect(target.querySelector('[role="menu"]')).toBeNull();
+
+    await unmount(component);
+  });
+
+  it('does not expose flow goto-source actions when declaration navigation is unavailable', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const component = mount(SvgPreviewPanel, {
+      target,
+      props: { svg: flowSequenceSvg, sequenceFlow, declarationNavigationAvailable: false }
+    });
+    await settle();
+
+    expect(target.querySelector('[data-flow-source-participant-id]')).toBeNull();
 
     await unmount(component);
   });
