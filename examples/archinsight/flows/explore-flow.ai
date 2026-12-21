@@ -33,25 +33,23 @@ group = Discover a flow
 
 condition
     if = The flow is shown on the current architecture diagram
-        group = Animate matched relationships
-            flow_picker -> flow_playback_controller
-                codeSource = packages/archinsight-workbench/src/WorkspaceEditor.svelte
-                codeSymbol = selectFlow
-                codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-            flow_playback_controller -> diagram_preview
-                codeSource = packages/archinsight-workbench/src/flow-playback.ts
-                codeSymbol = startFlowPlayback
-                codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        flow_picker -> flow_playback_controller
+            codeSource = packages/archinsight-workbench/src/WorkspaceEditor.svelte
+            codeSymbol = selectFlow
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        flow_playback_controller -> diagram_preview
+            codeSource = packages/archinsight-workbench/src/flow-playback.ts
+            codeSymbol = startFlowPlayback
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
     elseIf = The standalone sequence is opened
-        group = Render the authored sequence
-            flow_picker -> sequence_renderer
-                codeSource = packages/archinsight-workbench/src/WorkspaceEditor.svelte
-                codeSymbol = openFlowSequence
-                codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-            sequence_renderer -> diagram_preview
-                codeSource = packages/archinsight-workbench/src/flow-sequence-renderer.ts
-                codeSymbol = render
-                codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        flow_picker -> sequence_renderer
+            codeSource = packages/archinsight-workbench/src/WorkspaceEditor.svelte
+            codeSymbol = openFlowSequence
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        sequence_renderer -> diagram_preview
+            codeSource = packages/archinsight-workbench/src/flow-sequence-renderer.ts
+            codeSymbol = render
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
 
 user <- diagram_preview
     description = Shows the selected flow as animated steps or a sequence projection
