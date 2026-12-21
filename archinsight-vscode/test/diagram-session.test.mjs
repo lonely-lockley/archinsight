@@ -194,6 +194,22 @@ test('downloads source, SVG, DOT, and webview-produced PNG through shared behavi
   assert.equal(Buffer.from(harness.saved[3].content).toString('utf8'), 'png');
 });
 
+test('downloads a displayed sequence override instead of the stored architecture preview', async () => {
+  const harness = createHarness();
+  const session = harness.session();
+  const sequence = { fileName: 'checkout.ai', svg: '<svg>sequence</svg>' };
+
+  assert.equal(await session.download('svg', undefined, sequence), true);
+  const png = session.download('png', undefined, sequence);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(harness.pngRequests, ['<svg>sequence</svg>']);
+  session.resolvePng('data:image/png;base64,cG5n');
+  assert.equal(await png, true);
+
+  assert.deepEqual(harness.saved.map(({ fileName }) => fileName), ['checkout.svg', 'checkout.png']);
+  assert.equal(Buffer.from(harness.saved[0].content).toString('utf8'), '<svg>sequence</svg>');
+});
+
 test('downloads table results as CSV and JSON', async () => {
   const queryResult = {
     schemaVersion: 'aiq-table.v1',

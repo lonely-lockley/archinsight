@@ -17,7 +17,7 @@
     minSidebarWidth
   } from '$lib/workspace/shell/layout-model';
   import WorkspaceTabs from '$lib/workspace/shell/WorkspaceTabs.svelte';
-  import type { MessageView, TreeNode } from '@archinsight/workbench/types';
+  import type { DisplayedDiagramArtifact, MessageView, TreeNode } from '@archinsight/workbench/types';
   import type { DiagramQuickActionAnchor, DiagramQuickActionId } from '@archinsight/workbench/diagram-quick-actions';
   import type {
     WorkspaceShellControllers,
@@ -33,6 +33,7 @@
   let messagesPanel: HTMLElement;
   let lastAutoScrolledMessagesSignature = '';
   let deploymentPickerAnchor: DiagramQuickActionAnchor | undefined;
+  let displayedDiagramArtifact: DisplayedDiagramArtifact | undefined;
 
   $: projectQueries = discoverProjectQueries(view.state.tree);
   $: sidebarVisible = view.state.projectUi.sidebarVisible;
@@ -124,6 +125,7 @@
       quickActionMetadata={view.quickActionMetadata}
       flowDiagrams={view.flowDiagrams}
       infrastructureFlowImpacts={view.infrastructureFlowImpacts}
+      onDisplayedDiagramArtifactChange={(artifact) => displayedDiagramArtifact = artifact}
       findPathMode={view.state.findPathMode}
       isolateMode={view.state.isolateMode}
       deploymentMode={view.state.deploymentMode}
@@ -198,14 +200,14 @@
         onNewFile={() => void controllers.file.newFile()}
         onSave={() => void controllers.file.saveActiveTab()}
         onDownloadSource={controllers.download.source}
-        onDownloadSvg={controllers.download.svg}
-        onDownloadPng={() => void controllers.download.png()}
+        onDownloadSvg={() => controllers.download.svg(displayedDiagramArtifact)}
+        onDownloadPng={() => void controllers.download.png(displayedDiagramArtifact)}
         onDownloadDot={controllers.download.dot}
         onDownloadCsv={controllers.download.csv}
         onDownloadJson={controllers.download.json}
-        canDownloadSvg={view.canDownloadCurrentDiagram}
-        canDownloadPng={view.canDownloadCurrentDiagram}
-        canDownloadDot={view.activeTab?.dot !== undefined}
+        canDownloadSvg={displayedDiagramArtifact === undefined ? view.canDownloadCurrentDiagram : displayedDiagramArtifact.svg !== undefined}
+        canDownloadPng={displayedDiagramArtifact === undefined ? view.canDownloadCurrentDiagram : displayedDiagramArtifact.svg !== undefined}
+        canDownloadDot={displayedDiagramArtifact === undefined && view.activeTab?.dot !== undefined}
         tableResult={view.activeTab?.queryResult !== undefined}
         newFileState={view.newTabState}
         saveState={view.saveState}

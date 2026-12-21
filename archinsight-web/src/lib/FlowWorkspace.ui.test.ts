@@ -161,20 +161,26 @@ describe('flow workspace UI', () => {
   it('renders a source-faithful sequence lazily and returns to the architecture diagram', async () => {
     const target = document.createElement('div');
     document.body.append(target);
+    const onDisplayedDiagramArtifactChange = vi.fn();
     const component = mount(WorkspaceEditor, {
       target,
-      props: { ...workspaceProps([flow]), activeSourceIdentity: 'checkout.ai' }
+      props: { ...workspaceProps([flow]), activeSourceIdentity: 'checkout.ai', onDisplayedDiagramArtifactChange }
     });
 
     await waitFor(() => target.querySelector('button[aria-label="Back to architecture"]') !== null);
     await waitFor(() => target.querySelector('.svg-host svg')?.textContent?.includes('Customer') === true);
     expect(target.querySelector('.svg-host svg')?.textContent).toContain('checkout');
     expect(target.querySelector('.flow-sequence-back')).toBeNull();
+    expect(onDisplayedDiagramArtifactChange).toHaveBeenLastCalledWith(expect.objectContaining({
+      fileName: 'checkout.ai',
+      svg: expect.stringContaining('Customer')
+    }));
 
     target.querySelector<HTMLButtonElement>('button[aria-label="Back to architecture"]')?.click();
     await waitFor(() => target.querySelector('.svg-host svg')?.getAttribute('viewBox') === '0 0 10 10');
     expect(target.querySelector('button[aria-label="Back to architecture"]')).toBeNull();
     expect(target.querySelector('.svg-host svg')?.getAttribute('viewBox')).toBe('0 0 10 10');
+    expect(onDisplayedDiagramArtifactChange).toHaveBeenLastCalledWith(undefined);
 
     await unmount(component);
   });

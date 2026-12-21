@@ -170,6 +170,17 @@ describe('shared transport contracts', () => {
     });
   });
 
+  it('validates a displayed diagram override for VS Code downloads', () => {
+    expect(parseWorkbenchWebviewToHostMessage({
+      command: 'download', kind: 'svg', diagram: { fileName: 'checkout.ai', svg: '<svg />' }
+    })).toEqual({
+      command: 'download', kind: 'svg', diagram: { fileName: 'checkout.ai', svg: '<svg />' }
+    });
+    expect(() => parseWorkbenchWebviewToHostMessage({
+      command: 'download', kind: 'png', diagram: { fileName: 'checkout.ai', svg: 42 }
+    })).toThrow(ContractValidationError);
+  });
+
   it('validates diagram quick-action messages and state', () => {
     expect(parseWorkbenchWebviewToHostMessage({
       command: 'diagramQuickAction', action: 'drill-down', elementId: 'shop/api'

@@ -1863,7 +1863,7 @@ class ArchinsightWorkbenchEditorSession {
       return;
     }
     if (message.command === "download") {
-      await this.download(message.kind);
+      await this.download(message.kind, message.diagram);
       return;
     }
     if (message.command === "editQuery") {
@@ -2651,13 +2651,23 @@ class ArchinsightWorkbenchEditorSession {
     }
   }
 
-  async download(kind: DiagramArtifactKind): Promise<void> {
+  async download(
+    kind: DiagramArtifactKind,
+    diagramOverride?: { readonly fileName: string; readonly svg: string },
+  ): Promise<void> {
     const current = this.project.current;
     const sourceName = this.sourceName(current);
-    await this.diagram.download(kind, kind === "source" ? {
-      fileName: this.fileName(),
-      source: this.sourceText(current, sourceName),
-    } : undefined);
+    await this.diagram.download(
+      kind,
+      kind === "source" ? {
+        fileName: this.fileName(),
+        source: this.sourceText(current, sourceName),
+      } : undefined,
+      diagramOverride === undefined ? undefined : {
+        fileName: path.basename(diagramOverride.fileName),
+        svg: diagramOverride.svg,
+      },
+    );
   }
 
   private isReadOnly(): boolean {

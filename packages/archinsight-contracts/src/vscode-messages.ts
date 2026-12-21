@@ -134,7 +134,11 @@ export type WorkbenchWebviewToHostMessage =
   | { command: 'render'; view: BuiltinDiagramView; query: string; parameters?: Readonly<Record<string, QueryParameterValue>> }
   | { command: 'selectDeploymentEnvironment' }
   | { command: 'refresh' }
-  | { command: 'download'; kind: 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json' }
+  | {
+    command: 'download';
+    kind: 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json';
+    diagram?: { fileName: string; svg: string };
+  }
   | { command: 'editQuery'; view: BuiltinDiagramView; query: string }
   | { command: 'png'; dataUrl: string }
   | { command: 'complete'; requestId: number; sourceName: string; source: string; cursorOffset: number }
@@ -221,7 +225,17 @@ export function parseWorkbenchWebviewToHostMessage(value: unknown): WorkbenchWeb
     case 'download': {
       const kind = string(input.kind, 'kind');
       if (!['source', 'svg', 'png', 'dot', 'csv', 'json'].includes(kind)) throw new ContractValidationError('download kind is invalid');
-      return { command: 'download', kind: kind as 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json' };
+      const diagram = input.diagram === undefined ? undefined : record(input.diagram, 'diagram');
+      return {
+        command: 'download',
+        kind: kind as 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json',
+        ...(diagram === undefined ? {} : {
+          diagram: {
+            fileName: string(diagram.fileName, 'diagram.fileName'),
+            svg: string(diagram.svg, 'diagram.svg')
+          }
+        })
+      };
     }
     case 'png': return { command: 'png', dataUrl: string(input.dataUrl, 'dataUrl') };
     case 'complete': return {

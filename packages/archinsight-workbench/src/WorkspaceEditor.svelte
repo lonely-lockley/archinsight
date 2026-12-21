@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import DiagramActions from './DiagramActions.svelte';
   import EditorPanel from './EditorPanel.svelte';
   import EditorViewActions from './EditorViewActions.svelte';
@@ -6,7 +7,7 @@
   import QueryEditorPanel from './QueryEditorPanel.svelte';
   import RefreshActions from './RefreshActions.svelte';
   import type { EmptyWorkspaceAction, EmptyWorkspaceStrategy } from './empty-workspace-strategy';
-  import type { DiagramMode, EditorViewMode, MessageView, SourceLocation } from './workspace-types';
+  import type { DiagramMode, DisplayedDiagramArtifact, EditorViewMode, MessageView, SourceLocation } from './workspace-types';
   import type { DiagramQuickActionMetadata, FlowInfrastructureImpactMetadata, FlowSequenceDiagram, QueryParameterValue, QueryTableResult } from '@insight/language';
   import type { DiagramNotice } from '@archinsight/contracts';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
@@ -65,6 +66,7 @@
   export let activeTabOwnsQuickActionMode = true;
   export let flowDiagrams: readonly FlowSequenceDiagram[] = [];
   export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
+  export let onDisplayedDiagramArtifactChange: (artifact: DisplayedDiagramArtifact | undefined) => void = () => {};
 
   export let onSelectDiagramMode: (mode: DiagramMode) => void;
   export let onSelectDeploymentEnvironment: (environment: string) => void = () => {};
@@ -107,6 +109,8 @@
   let sequenceGeneration = 0;
   let observedSourceIdentity: string | undefined;
   let autoSequenceHandled = false;
+
+  onDestroy(() => onDisplayedDiagramArtifactChange(undefined));
 
   $: displayedSvg = sequenceFlow === undefined ? svg : sequenceSvg;
   $: displayedNotice = sequenceFlow === undefined ? diagramNotice : undefined;
@@ -253,14 +257,19 @@
     const diagram = flowDiagrams.find(({ id }) => id === flowId);
     if (diagram === undefined) return;
     const generation = ++sequenceGeneration;
+    const fileName = diagram.sourceIdentity.split('/').at(-1) ?? diagram.sourceIdentity;
     sequenceFlow = diagram;
     sequenceSvg = undefined;
+    onDisplayedDiagramArtifactChange({ fileName });
     try {
       const { createFlowSequenceRenderer } = await import('./flow-sequence-renderer');
       const theme = document.body.classList.contains('vscode-light') ? 'light' : 'dark';
       const renderer = await createFlowSequenceRenderer({ theme });
       const rendered = await renderer.render({ diagram, renderId: `archinsight-flow-${generation}` });
-      if (generation === sequenceGeneration && sequenceFlow?.id === flowId) sequenceSvg = rendered.svg;
+      if (generation === sequenceGeneration && sequenceFlow?.id === flowId) {
+        sequenceSvg = rendered.svg;
+        onDisplayedDiagramArtifactChange({ fileName, svg: rendered.svg });
+      }
     } catch (error) {
       if (generation === sequenceGeneration) {
         sequenceSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" role="img" aria-label="Flow sequence rendering failed"><text x="20" y="60" fill="currentColor">${escapeXml(error instanceof Error ? error.message : String(error))}</text></svg>`;
@@ -272,6 +281,7 @@
     sequenceGeneration++;
     sequenceFlow = undefined;
     sequenceSvg = undefined;
+    onDisplayedDiagramArtifactChange(undefined);
   }
 
   function escapeXml(value: string): string {

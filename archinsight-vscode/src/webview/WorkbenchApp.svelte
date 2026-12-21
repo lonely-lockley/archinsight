@@ -48,7 +48,7 @@
     diagramModeDefinition,
     diagramModeForQuery
   } from '@archinsight/workbench/presets';
-  import type { DiagramMode, EditorViewMode, MessageView, SourceLocation } from '@archinsight/workbench/types';
+  import type { DiagramMode, DisplayedDiagramArtifact, EditorViewMode, MessageView, SourceLocation } from '@archinsight/workbench/types';
   import { registerQueryCompletionProvider, registerQueryLanguage } from '@archinsight/workbench/query-monaco';
   import { createQueryScopeWidgets } from '@archinsight/workbench/query-scope-widgets';
   import {
@@ -151,10 +151,13 @@
   let diffPickerState: DiagramDiffPickerState = closedDiagramDiffPicker;
   let diffPickerAnchor: DiagramQuickActionAnchor | undefined;
   let diffMode: DiagramDiffMode = idleDiagramDiffMode;
+  let displayedDiagramArtifact: DisplayedDiagramArtifact | undefined;
 
   $: messages = panelMessages(diagnostics, renderError);
   $: workAreaStyle = 'grid-template-rows: minmax(0, 1fr);';
-  $: canDownloadDiagram = svg !== undefined && renderError === undefined;
+  $: canDownloadDiagram = displayedDiagramArtifact === undefined
+    ? svg !== undefined && renderError === undefined
+    : displayedDiagramArtifact.svg !== undefined;
   $: declarationNavigationAvailable = diagramDiffDeclarationNavigationAvailable(diffMode);
 
   onMount(() => {
@@ -705,7 +708,10 @@
   }
 
   function download(kind: 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json'): void {
-    vscode.postMessage({ command: 'download', kind });
+    const diagram = (kind === 'svg' || kind === 'png') && displayedDiagramArtifact?.svg !== undefined
+      ? { fileName: displayedDiagramArtifact.fileName, svg: displayedDiagramArtifact.svg }
+      : undefined;
+    vscode.postMessage({ command: 'download', kind, ...(diagram === undefined ? {} : { diagram }) });
   }
 
   function openDeclaration(declaration: SourceLocation): void {
@@ -918,6 +924,7 @@
   onDiagramVisibleScaleChange={(scale) => diagramScale = scale}
   onDiagramScaleChange={setDiagramScale}
   onOpenDeclaration={openDeclaration}
+  onDisplayedDiagramArtifactChange={(artifact) => displayedDiagramArtifact = artifact}
   onDiagramQuickAction={diagramQuickAction}
   onSelectPathTarget={selectPathTarget}
   onCancelFindPath={cancelFindPath}
@@ -940,7 +947,7 @@
     onDownloadJson={() => download('json')}
     canDownloadSvg={canDownloadDiagram}
     canDownloadPng={canDownloadDiagram}
-    canDownloadDot={dot !== undefined && renderError === undefined}
+    canDownloadDot={displayedDiagramArtifact === undefined && dot !== undefined && renderError === undefined}
     tableResult={queryResult !== undefined}
   />
 </WorkspaceEditor>
