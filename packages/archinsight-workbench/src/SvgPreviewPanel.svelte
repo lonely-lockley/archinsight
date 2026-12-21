@@ -35,7 +35,6 @@
   import FlowPicker from './FlowPicker.svelte';
   import { selectFlowDiagrams } from './flow-picker-model';
   import { startFlowPlayback } from './flow-playback';
-  import FlowPlaybackControls from './FlowPlaybackControls.svelte';
   import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
   import AffectedFlowsPicker from './AffectedFlowsPicker.svelte';
 
@@ -74,11 +73,6 @@
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
   export let onOpenFlowSource: (flowId: string) => void = () => {};
   export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
-  export let onToggleFlowPlayback: () => void = () => {};
-  export let onPreviousFlowStep: () => void = () => {};
-  export let onNextFlowStep: () => void = () => {};
-  export let onRestartFlowPlayback: () => void = () => {};
-  export let onCloseFlowPlayback: () => void = () => {};
   export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
 
   type DiagramCameraSnapshot = {
@@ -934,20 +928,6 @@
         onClose={() => infrastructureFlowPicker = undefined}
       />
     </div>
-  {/if}
-  {#if sequenceFlow === undefined && flowPlaybackState.flowId !== undefined}
-    {@const playbackFlow = flowDiagrams.find(({ id }) => id === flowPlaybackState.flowId)}
-    {#if playbackFlow !== undefined}
-      <FlowPlaybackControls
-        flow={playbackFlow}
-        state={flowPlaybackState}
-        onToggle={onToggleFlowPlayback}
-        onPrevious={onPreviousFlowStep}
-        onNext={onNextFlowStep}
-        onRestart={onRestartFlowPlayback}
-        onClose={onCloseFlowPlayback}
-      />
-    {/if}
   {/if}
 </div>
 

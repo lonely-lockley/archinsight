@@ -110,6 +110,7 @@
   $: displayedSvg = sequenceFlow === undefined ? svg : sequenceSvg;
   $: displayedNotice = sequenceFlow === undefined ? diagramNotice : undefined;
   $: displayedQueryResult = sequenceFlow === undefined ? queryResult : undefined;
+  $: playbackFlow = flowDiagrams.find(({ id }) => id === flowPlayback.flowId);
   $: {
     const availableFlowIds = new Set(flowDiagrams.map(({ id }) => id));
     if (flowPlayback.flowId !== undefined && !availableFlowIds.has(flowPlayback.flowId)) flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
@@ -134,6 +135,7 @@
   }
 
   function selectDiagramMode(mode: DiagramMode): void {
+    if (flowPlayback.flowId !== undefined) closeFlowPlayback();
     if (activeTabOwnsQuickActionMode) {
       const hasResult = findPathMode.status === 'showing-path'
         || isolateMode.status !== 'idle'
@@ -223,12 +225,13 @@
     flowPlayback = updateFlowPlayback(flowPlayback, { type: 'next', ordinals: playbackOrdinals() });
   }
 
-  function restartFlowPlayback(): void {
-    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'restart' });
-  }
-
   function closeFlowPlayback(): void {
     flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
+  }
+
+  function closeFlowPlaybackStack(): void {
+    closeFlowPlayback();
+    closeQuickActions();
   }
 
   function openFlowSource(flowId: string): void {
@@ -331,11 +334,18 @@
         {isolateMode}
         {deploymentMode}
         {diffMode}
+        flow={playbackFlow}
+        flowPlaybackState={flowPlayback}
         onCancel={onCancelFindPath}
         onBackQuickAction={backQuickAction}
         onCloseQuickActions={closeQuickActions}
         {onCancelDiff}
         onReverse={reverseFindPath}
+        onPreviousFlowStep={previousFlowStep}
+        onToggleFlowPlayback={toggleFlowPlayback}
+        onNextFlowStep={nextFlowStep}
+        onBackFlowPlayback={closeFlowPlayback}
+        onCloseFlowPlayback={closeFlowPlaybackStack}
       />
       <DiagramActions
         slot="diagram-actions"
@@ -408,11 +418,6 @@
       flowPlaybackState={flowPlayback}
       onSelectFlow={selectFlow}
       onOpenFlowSource={openFlowSource}
-      onToggleFlowPlayback={toggleFlowPlayback}
-      onPreviousFlowStep={previousFlowStep}
-      onNextFlowStep={nextFlowStep}
-      onRestartFlowPlayback={restartFlowPlayback}
-      onCloseFlowPlayback={closeFlowPlayback}
       {infrastructureFlowImpacts}
     />
   </section>

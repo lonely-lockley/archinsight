@@ -33,8 +33,9 @@ describe('flow workspace UI', () => {
     const target = document.createElement('div');
     document.body.append(target);
     const onOpenDeclaration = vi.fn();
+    const onCloseQuickActions = vi.fn();
     const edgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('edge', ['wire'])}" class="edge ${flowClassToken(flow.id)} ${flowStepClassToken(flow.id, 1, 'forward')}"><path d="M0 15 L100 15" /></g></svg>`;
-    const component = mount(WorkspaceEditor, { target, props: { ...workspaceProps([flow]), svg: edgeSvg, onOpenDeclaration } });
+    const component = mount(WorkspaceEditor, { target, props: { ...workspaceProps([flow]), svg: edgeSvg, onOpenDeclaration, onCloseQuickActions } });
     await tick();
 
     expect(target.querySelector('button[aria-label="Flows"]')).toBeNull();
@@ -44,13 +45,28 @@ describe('flow workspace UI', () => {
 
     target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
     await tick();
-    expect(target.querySelector('section[aria-label="Flow playback: Checkout"]')).not.toBeNull();
+    expect(target.querySelector('[aria-label="Flow playback mode"]')).not.toBeNull();
+    expect(target.querySelector<HTMLButtonElement>('button[aria-label="Previous flow step"]')).not.toBeNull();
+    expect(target.querySelector<HTMLButtonElement>('button[aria-label="Next flow step"]')).not.toBeNull();
     target.querySelector<HTMLButtonElement>('button[aria-label="Pause flow playback"]')?.click();
     await tick();
     expect(target.querySelector('button[aria-label="Play flow"]')).not.toBeNull();
-    target.querySelector<HTMLButtonElement>('button[aria-label="Close flow playback"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Next flow step"]')?.click();
     await tick();
-    expect(target.querySelector('section[aria-label="Flow playback: Checkout"]')).toBeNull();
+    expect(target.textContent).toContain('step 1');
+    target.querySelector<HTMLButtonElement>('button[aria-label="Back to diagram"]')?.click();
+    await tick();
+    expect(target.querySelector('[aria-label="Flow playback mode"]')).toBeNull();
+    expect(onCloseQuickActions).not.toHaveBeenCalled();
+
+    target.querySelector('.archinsight-edge-hit-target')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 18 }));
+    await tick();
+    target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
+    await tick();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Exit to diagram"]')?.click();
+    await tick();
+    expect(target.querySelector('[aria-label="Flow playback mode"]')).toBeNull();
+    expect(onCloseQuickActions).toHaveBeenCalledOnce();
 
     target.querySelector('.archinsight-edge-hit-target')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 18 }));
     await tick();
