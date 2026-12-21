@@ -70,6 +70,13 @@ assert.equal(parseFlowClassToken(flowClassToken("checkout")), "checkout");
 assert.deepEqual(parseFlowStepClassToken(flowStepClassToken("checkout", 3, "reverse")), {
   flowId: "checkout", ordinal: 3, traversalDirection: "reverse",
 });
+assert.deepEqual(parseFlowStepClassToken(flowStepClassToken("checkout", 3, "reverse", 7, true)), {
+  flowId: "checkout",
+  ordinal: 3,
+  traversalDirection: "reverse",
+  playbackOrder: 7,
+  playbackContinuousFromPrevious: true,
+});
 
 assertProjection("c1", { context: "commerce", tab: "commerce.ai", view: "c1" }, {
   source: "commerce/shop",
@@ -95,11 +102,16 @@ function assertProjection(view, scope, endpoints) {
   assert(async, `${view}: observed-only async edge is missing`);
   assert.deepEqual([sync.source, sync.target], [endpoints.source, endpoints.target]);
   assert.deepEqual([async.source, async.target], [endpoints.source, endpoints.target]);
-  assert.deepEqual(sync.flowParticipations.map(({ ordinal, traversalDirection }) => [ordinal, traversalDirection]), [
-    [2, "forward"],
-    [3, "reverse"],
+  assert.deepEqual(sync.flowParticipations.map(({ ordinal, traversalDirection, playbackOrder, playbackContinuousFromPrevious }) =>
+    [ordinal, traversalDirection, playbackOrder, playbackContinuousFromPrevious]), [
+    [2, "forward", 1, false],
+    [3, "reverse", 2, true],
   ]);
-  assert.deepEqual(async.flowParticipations.map(({ ordinal }) => ordinal), [4, 5]);
+  assert.deepEqual(async.flowParticipations.map(({ ordinal, playbackOrder, playbackContinuousFromPrevious }) =>
+    [ordinal, playbackOrder, playbackContinuousFromPrevious]), [
+    [4, 3, true],
+    [5, 4, false],
+  ]);
   assert.equal(graph.elements["checkout-flow.ai"], undefined);
   assert.equal(graph.elements.customer, undefined);
   assert(graph.elements[endpoints.source]);

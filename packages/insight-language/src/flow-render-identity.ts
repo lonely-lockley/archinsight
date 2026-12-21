@@ -11,8 +11,13 @@ export function flowStepClassToken(
   flowId: string,
   ordinal: number,
   traversalDirection: FlowTraversalDirection,
+  playbackOrder?: number,
+  playbackContinuousFromPrevious = false,
 ): string {
-  return `${flowStepClassPrefix}${encodeFlowId(flowId)}-${ordinal}-${traversalDirection}`;
+  const playback = playbackOrder === undefined
+    ? ""
+    : `-${playbackOrder}-${playbackContinuousFromPrevious ? "continuous" : "jump"}`;
+  return `${flowStepClassPrefix}${encodeFlowId(flowId)}-${ordinal}-${traversalDirection}${playback}`;
 }
 
 export function parseFlowClassToken(token: string): string | undefined {
@@ -24,16 +29,28 @@ export function parseFlowStepClassToken(token: string): {
   readonly flowId: string;
   readonly ordinal: number;
   readonly traversalDirection: FlowTraversalDirection;
+  readonly playbackOrder?: number;
+  readonly playbackContinuousFromPrevious?: boolean;
 } | undefined {
   if (!token.startsWith(flowStepClassPrefix)) return undefined;
-  const match = /^(.*)-(\d+)-(forward|reverse)$/.exec(token.slice(flowStepClassPrefix.length));
+  const match = /^(.*)-(\d+)-(forward|reverse)(?:-(\d+)-(continuous|jump))?$/.exec(token.slice(flowStepClassPrefix.length));
   if (match === null) return undefined;
-  const [encodedFlowId, encodedOrdinal, encodedDirection] = match.slice(1);
+  const [encodedFlowId, encodedOrdinal, encodedDirection, encodedPlaybackOrder, encodedContinuity] = match.slice(1);
   if (encodedFlowId === undefined || encodedOrdinal === undefined || encodedDirection === undefined) return undefined;
   const flowId = decodeFlowId(encodedFlowId);
   const ordinal = Number(encodedOrdinal);
   if (flowId === undefined || !Number.isSafeInteger(ordinal) || ordinal < 1) return undefined;
-  return { flowId, ordinal, traversalDirection: encodedDirection as FlowTraversalDirection };
+  const playbackOrder = encodedPlaybackOrder === undefined ? undefined : Number(encodedPlaybackOrder);
+  if (playbackOrder !== undefined && (!Number.isSafeInteger(playbackOrder) || playbackOrder < 1)) return undefined;
+  return {
+    flowId,
+    ordinal,
+    traversalDirection: encodedDirection as FlowTraversalDirection,
+    ...(playbackOrder === undefined ? {} : {
+      playbackOrder,
+      playbackContinuousFromPrevious: encodedContinuity === "continuous",
+    }),
+  };
 }
 
 function encodeFlowId(flowId: string): string {

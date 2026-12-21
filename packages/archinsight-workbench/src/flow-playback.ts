@@ -3,6 +3,7 @@ import { parseFlowStepClassToken, type FlowSequenceStep } from '@insight/languag
 export interface FlowPlaybackFrame {
   readonly ordinal: number;
   readonly occurrenceIndex?: number;
+  readonly playbackOrder?: number;
   readonly progress: number;
   readonly visible: boolean;
 }
@@ -10,6 +11,7 @@ export interface FlowPlaybackFrame {
 export interface FlowPlaybackTimelineStep {
   readonly ordinal: number;
   readonly occurrenceIndex?: number;
+  readonly playbackOrder?: number;
   readonly travelDurationMs: number;
   readonly hiddenDurationMs: number;
 }
@@ -39,6 +41,7 @@ export function flowPlaybackFrame(
       return {
         ordinal: step.ordinal,
         ...(step.occurrenceIndex === undefined ? {} : { occurrenceIndex: step.occurrenceIndex }),
+        ...(step.playbackOrder === undefined ? {} : { playbackOrder: step.playbackOrder }),
         progress: position / travelDurationMs,
         visible: true,
       };
@@ -49,6 +52,7 @@ export function flowPlaybackFrame(
       return {
         ordinal: step.ordinal,
         ...(step.occurrenceIndex === undefined ? {} : { occurrenceIndex: step.occurrenceIndex }),
+        ...(step.playbackOrder === undefined ? {} : { playbackOrder: step.playbackOrder }),
         progress: 1,
         visible: false,
       };
@@ -59,6 +63,7 @@ export function flowPlaybackFrame(
   return {
     ordinal: last.ordinal,
     ...(last.occurrenceIndex === undefined ? {} : { occurrenceIndex: last.occurrenceIndex }),
+    ...(last.playbackOrder === undefined ? {} : { playbackOrder: last.playbackOrder }),
     progress: 1,
     visible: false,
   };
@@ -141,6 +146,8 @@ function flowOccurrences(host: Element, flowId: string): readonly {
   readonly ordinal: number;
   readonly occurrenceIndex: number;
   readonly traversalDirection: 'forward' | 'reverse';
+  readonly playbackOrder?: number;
+  readonly playbackContinuousFromPrevious?: boolean;
 }[] {
   const occurrences = [];
   for (const group of host.querySelectorAll<SVGGElement>('g.edge')) {
@@ -155,6 +162,10 @@ function flowOccurrences(host: Element, flowId: string): readonly {
         ordinal: step!.ordinal,
         occurrenceIndex: occurrences.length,
         traversalDirection: step!.traversalDirection,
+        ...(step!.playbackOrder === undefined ? {} : { playbackOrder: step!.playbackOrder }),
+        ...(step!.playbackContinuousFromPrevious === undefined
+          ? {}
+          : { playbackContinuousFromPrevious: step!.playbackContinuousFromPrevious }),
       });
     }
   }
@@ -165,35 +176,56 @@ type FlowOccurrence = ReturnType<typeof flowOccurrences>[number];
 
 function isActiveOccurrence(occurrence: FlowOccurrence, frame: FlowPlaybackFrame): boolean {
   return frame.ordinal === occurrence.ordinal
-    && (frame.occurrenceIndex === undefined || frame.occurrenceIndex === occurrence.occurrenceIndex);
+    && (frame.playbackOrder === undefined || frame.playbackOrder === occurrence.playbackOrder)
+    && (frame.playbackOrder !== undefined
+      || frame.occurrenceIndex === undefined
+      || frame.occurrenceIndex === occurrence.occurrenceIndex);
 }
 
 function flowPlaybackTimeline(
   occurrences: readonly FlowOccurrence[],
   referenceTravelDurationMs: number,
 ): readonly FlowPlaybackTimelineStep[] {
-  const occurrencesByOrdinal = new Map<number, FlowOccurrence[]>();
+  const grouped = new Map<string, FlowOccurrence[]>();
   for (const occurrence of occurrences) {
-    const ordinalOccurrences = occurrencesByOrdinal.get(occurrence.ordinal) ?? [];
-    ordinalOccurrences.push(occurrence);
-    occurrencesByOrdinal.set(occurrence.ordinal, ordinalOccurrences);
+    const key = occurrence.playbackOrder === undefined
+      ? `occurrence:${occurrence.occurrenceIndex}`
+      : `playback:${occurrence.playbackOrder}`;
+    const values = grouped.get(key) ?? [];
+    values.push(occurrence);
+    grouped.set(key, values);
   }
-  const entries = [...occurrencesByOrdinal.entries()].sort(([left], [right]) => left - right);
-  const segments = entries.flatMap(([ordinal, current]) => current.map((occurrence) => ({
-    ordinal,
-    occurrence,
-    pathLength: occurrence.path.getTotalLength(),
-  })));
+  const segments = [...grouped.values()].map((group) => ({
+    ordinal: group[0]!.ordinal,
+    occurrences: group,
+    playbackOrder: group[0]!.playbackOrder,
+    occurrenceIndex: group[0]!.playbackOrder === undefined ? group[0]!.occurrenceIndex : undefined,
+    pathLength: group.reduce((sum, occurrence) => sum + occurrence.path.getTotalLength(), 0) / group.length,
+  })).sort((left, right) => {
+    if (left.playbackOrder !== undefined && right.playbackOrder !== undefined) {
+      return left.playbackOrder - right.playbackOrder;
+    }
+    return left.ordinal - right.ordinal
+      || (left.occurrenceIndex ?? 0) - (right.occurrenceIndex ?? 0);
+  });
   const referencePathLength = playbackMedian(segments.map(({ pathLength }) => Math.max(1, pathLength)));
   const pixelsPerMillisecond = referencePathLength / Math.max(1, referenceTravelDurationMs);
-  return segments.map(({ ordinal, occurrence, pathLength }, index) => {
+  return segments.map(({ ordinal, occurrences: current, pathLength, playbackOrder, occurrenceIndex }, index) => {
     const next = segments[(index + 1) % segments.length]!;
+    const explicitlyContinuous = next.occurrences.filter(({ playbackContinuousFromPrevious }) =>
+      playbackContinuousFromPrevious === true
+    );
+    const legacyContinuous = next.occurrences.every(({ playbackContinuousFromPrevious }) =>
+      playbackContinuousFromPrevious === undefined
+    ) && next.ordinal === ordinal + 1;
     return {
       ordinal,
-      occurrenceIndex: occurrence.occurrenceIndex,
+      ...(playbackOrder === undefined ? {} : { playbackOrder }),
+      ...(occurrenceIndex === undefined ? {} : { occurrenceIndex }),
       travelDurationMs: Math.max(1, pathLength) / pixelsPerMillisecond,
-      hiddenDurationMs: next.ordinal === ordinal + 1
-        ? playbackTransitionDistance([occurrence], [next.occurrence]) / pixelsPerMillisecond
+      hiddenDurationMs: (explicitlyContinuous.length > 0 || legacyContinuous)
+        ? playbackTransitionDistance(current, explicitlyContinuous.length > 0 ? explicitlyContinuous : next.occurrences)
+          / pixelsPerMillisecond
         : 0,
     };
   });

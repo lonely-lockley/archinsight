@@ -162,6 +162,75 @@ describe('flow UI model', () => {
     dispose();
   });
 
+  it('uses indexed physical order, direction, and continuity for deployment playback', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 1, 'reverse', 2, true)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'reverse', 1, false)}"><path /></g>
+    </svg>`;
+    const [second, first] = Array.from(host.querySelectorAll<SVGPathElement>('path'));
+    second!.getTotalLength = () => 100;
+    second!.getPointAtLength = (length) => ({ x: length, y: 10 } as DOMPoint);
+    first!.getTotalLength = () => 100;
+    first!.getPointAtLength = (length) => ({ x: 140 + length, y: 10 } as DOMPoint);
+    let callback: FrameRequestCallback | undefined;
+    let time = 0;
+    const dispose = startFlowPlayback(host, 'checkout', {
+      stepDurationMs: 100,
+      now: () => time,
+      requestFrame: (next) => { callback = next; return 1; },
+      cancelFrame: vi.fn(),
+    });
+    const visibleTransform = () => Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'))
+      .find((token) => token.getAttribute('visibility') === 'visible')?.getAttribute('transform');
+
+    callback?.(time);
+    expect(visibleTransform()).toBe('translate(240 10)');
+
+    time = 139;
+    callback?.(time);
+    expect(visibleTransform()).toBeUndefined();
+
+    time = 140;
+    callback?.(time);
+    expect(visibleTransform()).toBe('translate(100 10)');
+    dispose();
+  });
+
+  it('plays the same indexed route phase in different environments concurrently', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 2, true)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 1, false)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 2, true)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 1, false)}"><path /></g>
+    </svg>`;
+    const starts = [100, 0, 300, 200];
+    Array.from(host.querySelectorAll<SVGPathElement>('path')).forEach((path, index) => {
+      path.getTotalLength = () => 100;
+      path.getPointAtLength = (length) => ({ x: starts[index]! + length, y: 10 } as DOMPoint);
+    });
+    let callback: FrameRequestCallback | undefined;
+    let time = 0;
+    const dispose = startFlowPlayback(host, 'checkout', {
+      stepDurationMs: 100,
+      now: () => time,
+      requestFrame: (next) => { callback = next; return 1; },
+      cancelFrame: vi.fn(),
+    });
+    const visibleTransforms = () => Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'))
+      .filter((token) => token.getAttribute('visibility') === 'visible')
+      .map((token) => token.getAttribute('transform'));
+
+    callback?.(time);
+    expect(visibleTransforms()).toEqual(['translate(0 10)', 'translate(200 10)']);
+
+    time = 100;
+    callback?.(time);
+    expect(visibleTransforms()).toEqual(['translate(100 10)', 'translate(300 10)']);
+    dispose();
+  });
+
   it('keeps the token hidden for the straight-line travel time through components', () => {
     const host = document.createElement('div');
     host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">

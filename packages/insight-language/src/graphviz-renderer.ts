@@ -351,7 +351,13 @@ function writeEdge(
   }
   const flowClasses = edge.flowParticipations?.flatMap((participation) => [
     flowClassToken(participation.flowId),
-    flowStepClassToken(participation.flowId, participation.ordinal, participation.traversalDirection),
+    flowStepClassToken(
+      participation.flowId,
+      participation.ordinal,
+      participation.traversalDirection,
+      participation.playbackOrder,
+      participation.playbackContinuousFromPrevious,
+    ),
   ]) ?? [];
   if (flowClasses.length > 0) {
     properties.class = [...new Set([

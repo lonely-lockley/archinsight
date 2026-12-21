@@ -351,6 +351,9 @@ export interface FlowDeploymentParticipation extends FlowEdgeParticipation {
   readonly logicalEdgeId: LinkedEdgeId;
   readonly deploymentEdgeId: LinkedEdgeId;
   readonly environment?: string;
+  readonly physicalOrder: number;
+  readonly physicalTraversalDirection: "forward" | "reverse";
+  readonly physicalContinuousFromPrevious: boolean;
 }
 
 export type FlowInfrastructureExposureKind = "placement" | "use" | "route";
@@ -568,6 +571,11 @@ export interface RenderGraphEdge {
 export interface FlowRenderParticipation extends FlowEdgeParticipation {
   readonly sourceIdentity: string;
   readonly conformance: LinkedFlowInteraction["conformance"];
+  readonly environment?: string;
+  readonly physicalOrder?: number;
+  readonly physicalContinuousFromPrevious?: boolean;
+  readonly playbackOrder?: number;
+  readonly playbackContinuousFromPrevious?: boolean;
 }
 
 export interface RenderGraphGroup {

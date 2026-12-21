@@ -17,6 +17,9 @@ export interface FlowDeploymentIndexes {
   readonly realizationsByFlow: Readonly<Record<string, readonly FlowInteractionRealization[]>>;
 }
 
+type FlowDeploymentParticipationDraft = Omit<FlowDeploymentParticipation,
+  "physicalOrder" | "physicalTraversalDirection" | "physicalContinuousFromPrevious">;
+
 export function buildFlowDeploymentIndexes(
   contexts: readonly LinkedContext[],
   elements: readonly LinkedElement[],
@@ -53,7 +56,7 @@ export function buildFlowDeploymentIndexes(
     }
   }
 
-  const participationsByDeploymentEdge = new Map<string, FlowDeploymentParticipation[]>();
+  const participationsByDeploymentEdge = new Map<string, FlowDeploymentParticipationDraft[]>();
   const exposuresByInfrastructure = new Map<string, FlowInfrastructureExposure[]>();
   const participationIdentities = new Map<string, Set<string>>();
   const exposureIdentities = new Map<string, Set<string>>();
@@ -118,7 +121,12 @@ export function buildFlowDeploymentIndexes(
     }
   }
 
-  const deploymentParticipations = [...participationsByDeploymentEdge.values()].flat();
+  const orderedParticipationsByDeploymentEdge = orderDeploymentParticipations(
+    participationsByDeploymentEdge,
+    flows,
+    edges,
+  );
+  const deploymentParticipations = [...orderedParticipationsByDeploymentEdge.values()].flat();
   const infrastructureExposures = [...exposuresByInfrastructure.values()].flat();
   const deploymentByInteraction = groupByInteraction(deploymentParticipations);
   const exposuresByInteraction = groupByInteraction(infrastructureExposures);
@@ -147,7 +155,9 @@ export function buildFlowDeploymentIndexes(
           status: mapped ? "mapped" : "unmapped",
           ...(reason === undefined ? {} : { reason }),
           logicalEdgeIds: [...interaction.matchedEdgeIds],
-          deploymentEdgeIds: unique(environmentPhysical.map((item) => item.deploymentEdgeId)).sort(),
+          deploymentEdgeIds: unique([...environmentPhysical]
+            .sort((left, right) => left.physicalOrder - right.physicalOrder)
+            .map((item) => item.deploymentEdgeId)),
           infrastructureIds: unique(environmentExposures.map((item) => item.infrastructureId)).sort(),
         };
         appendUnique(realizationsByFlow, realizationIdentities, flow.id, realization, realizationKey);
@@ -156,10 +166,68 @@ export function buildFlowDeploymentIndexes(
   }
 
   return {
-    participationsByDeploymentEdge: recordOfSorted(participationsByDeploymentEdge, compareDeploymentParticipation),
+    participationsByDeploymentEdge: recordOfSorted(orderedParticipationsByDeploymentEdge, compareDeploymentParticipation),
     exposuresByInfrastructure: recordOfSorted(exposuresByInfrastructure, compareExposure),
     realizationsByFlow: recordOfSorted(realizationsByFlow, compareRealization),
   };
+}
+
+function orderDeploymentParticipations(
+  participationsByDeploymentEdge: ReadonlyMap<string, readonly FlowDeploymentParticipationDraft[]>,
+  flows: readonly LinkedFlow[],
+  edges: readonly LinkedEdge[],
+): Map<string, FlowDeploymentParticipation[]> {
+  const edgesById = new Map(edges.map((edge, index) => [edge.id, { edge, index }]));
+  const interactionsById = new Map(flows.flatMap((flow) =>
+    flow.interactions.map((interaction) => [interaction.id, interaction] as const)
+  ));
+  const grouped = new Map<string, FlowDeploymentParticipationDraft[]>();
+  for (const participations of participationsByDeploymentEdge.values()) {
+    for (const participation of participations) {
+      const key = `${participation.interactionId}\0${participation.environment ?? ""}`;
+      const values = grouped.get(key) ?? [];
+      values.push(participation);
+      grouped.set(key, values);
+    }
+  }
+  const result = new Map<string, FlowDeploymentParticipation[]>();
+  for (const values of grouped.values()) {
+    const interaction = interactionsById.get(values[0]!.interactionId);
+    if (interaction === undefined) continue;
+    const remaining = [...values].sort((left, right) =>
+      (edgesById.get(left.deploymentEdgeId)?.index ?? Number.MAX_SAFE_INTEGER)
+        - (edgesById.get(right.deploymentEdgeId)?.index ?? Number.MAX_SAFE_INTEGER)
+    );
+    let current = interaction.traversalSource;
+    let continuous = false;
+    let physicalOrder = 1;
+    while (remaining.length > 0) {
+      const connectedIndex = remaining.findIndex((participation) => {
+        const edge = edgesById.get(participation.deploymentEdgeId)?.edge;
+        return edge?.source === current || edge?.target === current;
+      });
+      const selectedIndex = connectedIndex < 0 ? 0 : connectedIndex;
+      const selected = remaining.splice(selectedIndex, 1)[0]!;
+      const edge = edgesById.get(selected.deploymentEdgeId)?.edge;
+      if (edge === undefined) continue;
+      const physicalTraversalDirection = connectedIndex < 0 || edge.source === current
+        ? "forward" as const
+        : "reverse" as const;
+      const ordered: FlowDeploymentParticipation = {
+        ...selected,
+        physicalOrder,
+        physicalTraversalDirection,
+        physicalContinuousFromPrevious: continuous && connectedIndex >= 0,
+      };
+      const target = result.get(selected.deploymentEdgeId) ?? [];
+      target.push(ordered);
+      result.set(selected.deploymentEdgeId, target);
+      current = physicalTraversalDirection === "forward" ? edge.target : edge.source;
+      continuous = true;
+      physicalOrder += 1;
+    }
+  }
+  return result;
 }
 
 function participation(flow: LinkedFlow, interaction: LinkedFlowInteraction): FlowEdgeParticipation {
@@ -316,7 +384,7 @@ function groupByInteraction<T extends FlowEdgeParticipation>(values: readonly T[
   return result;
 }
 
-function deploymentParticipationKey(value: FlowDeploymentParticipation): string {
+function deploymentParticipationKey(value: FlowDeploymentParticipationDraft): string {
   return [value.interactionId, value.logicalEdgeId, value.deploymentEdgeId, value.environment ?? ""].join("\0");
 }
 

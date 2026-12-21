@@ -5,6 +5,7 @@ import {
   coreLanguageSnapshot,
   flowInfrastructureImpactMetadata,
   linkProject,
+  projectFlowsOntoRenderGraph,
   ProjectLinkerState,
   renderGraphviz,
   selectGraph,
@@ -130,6 +131,62 @@ assert(euGraph.edges.some(({ edge, flowParticipations }) =>
   result.flowParticipationsByDeploymentEdge[edge.id]?.length > 0
     && flowParticipations?.some(({ flowId }) => flowId === "checkout") === true
 ), "deployment diagrams must carry flow participation metadata on physical edges");
+const euCheckoutRealization = result.flowRealizationsByFlow.checkout.find(({ interactionId, environment }) =>
+  interactionId === checkoutMapped.id && environment === "eu"
+);
+assert(euCheckoutRealization);
+assert.deepEqual(euCheckoutRealization.deploymentEdgeIds.map((id) => {
+  const edge = result.edges.find((candidate) => candidate.id === id);
+  return [edge?.source, edge?.target];
+}), [
+  ["eu/redis", "application/api"],
+  ["application/worker", "eu/redis"],
+], "deployment realization edges must follow flow traversal rather than linked-edge or hash order");
+assert.deepEqual(euCheckoutRealization.deploymentEdgeIds.map((id) => {
+  const participation = result.flowParticipationsByDeploymentEdge[id]?.find(({ interactionId, environment }) =>
+    interactionId === checkoutMapped.id && environment === "eu"
+  );
+  return [
+    participation?.physicalOrder,
+    participation?.physicalTraversalDirection,
+    participation?.physicalContinuousFromPrevious,
+  ];
+}), [
+  [1, "reverse", false],
+  [2, "reverse", true],
+]);
+assert.deepEqual(euGraph.edges.flatMap((edge) => (edge.flowParticipations ?? [])
+  .filter(({ flowId }) => flowId === "checkout")
+  .map((participation) => ({ edge, participation })))
+  .sort((left, right) => left.participation.playbackOrder - right.participation.playbackOrder)
+  .map(({ edge, participation }) => [
+    edge.source,
+    edge.target,
+    participation.traversalDirection,
+    participation.playbackOrder,
+    participation.playbackContinuousFromPrevious,
+  ]), [
+  ["eu/redis", "application/api@@eu/compute", "reverse", 1, false],
+  ["application/worker@@eu/compute", "eu/redis", "reverse", 2, true],
+], "D2 rendering must preserve indexed physical route order and direction");
+const allEnvironmentPhysicalGraph = projectFlowsOntoRenderGraph(result, {
+  context: "application",
+  elements: Object.fromEntries(result.elements.map((element) => [element.id, element])),
+  edges: result.edges
+    .filter((edge) => result.flowParticipationsByDeploymentEdge[edge.id]?.some(({ flowId }) => flowId === "checkout"))
+    .map((edge) => ({ edge, source: edge.source, target: edge.target, derived: true, projected: true })),
+  groups: [],
+  externalElements: [],
+});
+const phasesByEnvironmentAndHop = allEnvironmentPhysicalGraph.edges.flatMap((edge) =>
+  (edge.flowParticipations ?? []).filter(({ flowId }) => flowId === "checkout")
+).map(({ environment, physicalOrder, playbackOrder }) => [environment, physicalOrder, playbackOrder]);
+assert.deepEqual(phasesByEnvironmentAndHop.sort(), [
+  ["eu", 1, 1],
+  ["eu", 2, 2],
+  ["us", 1, 1],
+  ["us", 2, 2],
+].sort(), "the same physical hop in independent environments must share one playback phase");
 assert(renderGraphviz(result, euGraph).includes("archinsight-flow-impact"),
   "affected infrastructure nodes must remain discoverable in rendered SVG");
 

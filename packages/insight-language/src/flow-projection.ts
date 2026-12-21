@@ -1,4 +1,6 @@
 import type {
+  FlowDeploymentParticipation,
+  FlowEdgeParticipation,
   FlowRenderParticipation,
   LinkedEdge,
   LinkedElement,
@@ -104,7 +106,8 @@ export function projectFlowsOntoRenderGraph(
     }
   }
 
-  return { ...graph, elements, externalElements: [...externalElements], edges: edges.map((edge) => edge.flowParticipations === undefined
+  const sequencedEdges = withFlowPlaybackSequence(edges);
+  return { ...graph, elements, externalElements: [...externalElements], edges: sequencedEdges.map((edge) => edge.flowParticipations === undefined
     ? edge
     : { ...edge, flowParticipations: [...edge.flowParticipations].sort(compareParticipation) }) };
 }
@@ -112,12 +115,22 @@ export function projectFlowsOntoRenderGraph(
 function renderParticipation(
   sourceIdentity: string,
   interaction: LinkedFlowInteraction,
-  participation: Pick<FlowRenderParticipation, "flowId" | "interactionId" | "ordinal" | "traversalDirection">,
+  participation: Pick<FlowEdgeParticipation, "flowId" | "interactionId" | "ordinal" | "traversalDirection">
+    & Partial<Pick<FlowDeploymentParticipation,
+      "environment" | "physicalOrder" | "physicalTraversalDirection" | "physicalContinuousFromPrevious">>,
 ): FlowRenderParticipation {
   return {
-    ...participation,
+    flowId: participation.flowId,
+    interactionId: participation.interactionId,
+    ordinal: participation.ordinal,
+    traversalDirection: participation.physicalTraversalDirection ?? participation.traversalDirection,
     sourceIdentity,
     conformance: interaction.conformance,
+    ...(participation.environment === undefined ? {} : { environment: participation.environment }),
+    ...(participation.physicalOrder === undefined ? {} : { physicalOrder: participation.physicalOrder }),
+    ...(participation.physicalContinuousFromPrevious === undefined
+      ? {}
+      : { physicalContinuousFromPrevious: participation.physicalContinuousFromPrevious }),
   };
 }
 
@@ -195,14 +208,88 @@ function observedLinkedEdge(
 }
 
 function withFlowParticipation(edge: RenderGraphEdge, participation: FlowRenderParticipation): RenderGraphEdge {
-  if (edge.flowParticipations?.some((item) => item.interactionId === participation.interactionId) === true) {
+  if (edge.flowParticipations?.some((item) => item.interactionId === participation.interactionId
+      && item.environment === participation.environment
+      && item.physicalOrder === participation.physicalOrder) === true) {
     return edge;
   }
   return { ...edge, flowParticipations: [...(edge.flowParticipations ?? []), participation] };
 }
 
+function withFlowPlaybackSequence(edges: readonly RenderGraphEdge[]): readonly RenderGraphEdge[] {
+  const result = edges.map((edge) => edge.flowParticipations === undefined
+    ? edge
+    : { ...edge, flowParticipations: edge.flowParticipations.map((participation) => ({ ...participation })) });
+  const occurrencesByFlow = new Map<string, Array<{
+    readonly edgeIndex: number;
+    readonly participationIndex: number;
+    readonly edge: RenderGraphEdge;
+    readonly participation: FlowRenderParticipation;
+  }>>();
+  result.forEach((edge, edgeIndex) => edge.flowParticipations?.forEach((participation, participationIndex) => {
+    const occurrences = occurrencesByFlow.get(participation.flowId) ?? [];
+    occurrences.push({ edgeIndex, participationIndex, edge, participation });
+    occurrencesByFlow.set(participation.flowId, occurrences);
+  }));
+  for (const occurrences of occurrencesByFlow.values()) {
+    occurrences.sort((left, right) => left.participation.ordinal - right.participation.ordinal
+      || (left.participation.physicalOrder ?? Number.MAX_SAFE_INTEGER)
+        - (right.participation.physicalOrder ?? Number.MAX_SAFE_INTEGER)
+      || (left.participation.environment ?? "").localeCompare(right.participation.environment ?? "")
+      || left.edgeIndex - right.edgeIndex
+      || left.participationIndex - right.participationIndex);
+    const previousByEnvironment = new Map<string, typeof occurrences[number]>();
+    let playbackOrder = 0;
+    let previousPhase: string | undefined;
+    occurrences.forEach((occurrence) => {
+      const phase = `${occurrence.participation.ordinal}\0${occurrence.participation.physicalOrder ?? "logical"}`;
+      if (phase !== previousPhase) {
+        playbackOrder += 1;
+        previousPhase = phase;
+      }
+      const environment = occurrence.participation.environment ?? "";
+      const previous = previousByEnvironment.get(environment);
+      const playbackContinuousFromPrevious = previous !== undefined
+        && renderOccurrencesConnect(previous, occurrence);
+      const edge = result[occurrence.edgeIndex]!;
+      const participations = [...edge.flowParticipations!];
+      participations[occurrence.participationIndex] = {
+        ...occurrence.participation,
+        playbackOrder,
+        playbackContinuousFromPrevious,
+      };
+      result[occurrence.edgeIndex] = { ...edge, flowParticipations: participations };
+      previousByEnvironment.set(environment, occurrence);
+    });
+  }
+  return result;
+}
+
+function renderOccurrencesConnect(
+  previous: { readonly edge: RenderGraphEdge; readonly participation: FlowRenderParticipation },
+  current: { readonly edge: RenderGraphEdge; readonly participation: FlowRenderParticipation },
+): boolean {
+  const previousParticipation = previous.participation;
+  const currentParticipation = current.participation;
+  if ((previousParticipation.environment ?? "") !== (currentParticipation.environment ?? "")) return false;
+  if (previousParticipation.interactionId === currentParticipation.interactionId) {
+    return currentParticipation.physicalOrder === (previousParticipation.physicalOrder ?? -1) + 1
+      && currentParticipation.physicalContinuousFromPrevious === true;
+  }
+  return currentParticipation.ordinal === previousParticipation.ordinal + 1
+    && renderTraversalEnd(previous.edge, previousParticipation) === renderTraversalStart(current.edge, currentParticipation);
+}
+
+function renderTraversalStart(edge: RenderGraphEdge, participation: FlowRenderParticipation): string {
+  return participation.traversalDirection === "forward" ? edge.source : edge.target;
+}
+
+function renderTraversalEnd(edge: RenderGraphEdge, participation: FlowRenderParticipation): string {
+  return participation.traversalDirection === "forward" ? edge.target : edge.source;
+}
+
 function compareParticipation(left: FlowRenderParticipation, right: FlowRenderParticipation): number {
   return left.flowId.localeCompare(right.flowId)
-    || left.ordinal - right.ordinal
+    || (left.playbackOrder ?? left.ordinal) - (right.playbackOrder ?? right.ordinal)
     || left.interactionId.localeCompare(right.interactionId);
 }
