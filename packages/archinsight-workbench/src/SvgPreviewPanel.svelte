@@ -738,6 +738,7 @@
   }
 
   function syncFlowPlayback(): void {
+    const selectedFlow = flowDiagrams.find(({ id }) => id === selectedFlowId);
     const ordinalsToken = `${svgViewportToken}\0${selectedFlowId ?? ''}`;
     if (ordinalsToken !== playbackOrdinalsToken) {
       playbackOrdinalsToken = ordinalsToken;
@@ -748,7 +749,13 @@
           : []
       );
     }
-    const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${flowPlaybackState.status}\0${flowPlaybackState.focusedOrdinal ?? ''}\0${flowPlaybackState.revision}`;
+    const stepLabelsToken = selectedFlow?.steps.map((step) => [
+      step.ordinal,
+      step.codeSymbol ?? step.attributes.codeSymbol?.[0] ?? step.label,
+      step.codeSource ?? step.attributes.codeSource?.[0] ?? '',
+      step.description ?? step.attributes.description?.[0] ?? '',
+    ].join('\0')).join('\u0001') ?? '';
+    const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${stepLabelsToken}\0${flowPlaybackState.status}\0${flowPlaybackState.focusedOrdinal ?? ''}\0${flowPlaybackState.revision}`;
     if (token === playbackToken) return;
     releaseFlowPlayback?.();
     releaseFlowPlayback = undefined;
@@ -757,6 +764,7 @@
       releaseFlowPlayback = startFlowPlayback(svgHost, selectedFlowId, {
         playing: flowPlaybackState.status === 'playing',
         focusedOrdinal: flowPlaybackState.focusedOrdinal,
+        steps: selectedFlow?.steps,
       });
     }
   }
@@ -992,10 +1000,10 @@
   .svg-host :global(g.edge[class*="archinsight-flow-"]) { cursor: pointer; }
   .svg-host :global(g.archinsight-flow-impact) { cursor: help; }
   .svg-host :global(.archinsight-flow-dot) {
-    fill: var(--color-primary, #36d074);
+    fill: var(--archinsight-flow-accent, #a78bfa);
     stroke: var(--archinsight-preview-bg, #2e2e2e);
     stroke-width: 2px;
-    filter: drop-shadow(0 0 4px var(--color-primary, #36d074));
+    filter: drop-shadow(0 0 5px var(--archinsight-flow-accent, #a78bfa));
     pointer-events: none;
   }
   .svg-host :global(.archinsight-flow-token-label) {
@@ -1005,8 +1013,35 @@
     font-weight: 700;
     pointer-events: none;
   }
-  .svg-host :global(g.archinsight-flow-step-active > path) {
-    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--color-primary, #36d074) 55%, transparent));
+  .svg-host :global(g.archinsight-flow-participant > path:not(.archinsight-edge-hit-target)),
+  .svg-host :global(g.archinsight-flow-participant > polygon) {
+    filter:
+      drop-shadow(0 0 2px var(--archinsight-flow-accent, #a78bfa))
+      drop-shadow(0 0 6px color-mix(in srgb, var(--archinsight-flow-accent, #a78bfa) 62%, transparent));
+  }
+  .svg-host :global(g.archinsight-flow-step-active > path:not(.archinsight-edge-hit-target)),
+  .svg-host :global(g.archinsight-flow-step-active > polygon) {
+    filter:
+      drop-shadow(0 0 3px var(--archinsight-flow-accent, #a78bfa))
+      drop-shadow(0 0 9px color-mix(in srgb, var(--archinsight-flow-accent, #a78bfa) 78%, transparent));
+  }
+  .svg-host :global(.archinsight-flow-step-label) {
+    pointer-events: none;
+  }
+  .svg-host :global(.archinsight-flow-step-label-background) {
+    fill: color-mix(in srgb, var(--archinsight-preview-bg, #2e2e2e) 92%, var(--archinsight-flow-accent, #a78bfa));
+    stroke: var(--archinsight-flow-accent, #a78bfa);
+    stroke-width: 1px;
+  }
+  .svg-host :global(.archinsight-flow-step-label-text) {
+    fill: var(--archinsight-foreground, #eeeeee);
+    font-family: var(--archinsight-font-family, sans-serif);
+    font-size: 9px;
+  }
+  .svg-host :global(.archinsight-flow-step-label-title) {
+    fill: var(--archinsight-flow-accent, #a78bfa);
+    font-size: 10px;
+    font-weight: 700;
   }
 
   .edge-flow-picker {

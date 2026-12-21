@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { flowClassToken, flowStepClassToken, type FlowSequenceDiagram } from '@insight/language';
+import { flowClassToken, flowStepClassToken, type FlowSequenceDiagram, type FlowSequenceStep } from '@insight/language';
 import { filterFlowDiagrams, selectFlowDiagrams } from '@archinsight/workbench/flow-picker-model';
 import { flowPlaybackFrame, flowPlaybackOrdinals, startFlowPlayback } from '@archinsight/workbench/flow-playback';
 import { idleFlowPlayback, updateFlowPlayback } from '@archinsight/workbench/flow-playback-model';
@@ -66,7 +66,8 @@ describe('flow UI model', () => {
       stepGapMs: 0,
       now: () => time,
       requestFrame: (next) => { callback = next; return 42; },
-      cancelFrame
+      cancelFrame,
+      steps: [flowStep(1, 'submitOrder', 'src/CheckoutController.ts', 'Submits checkout')]
     });
 
     time = 50;
@@ -75,10 +76,41 @@ describe('flow UI model', () => {
     expect(token?.getAttribute('transform')).toBe('translate(50 7)');
     expect(token?.getAttribute('visibility')).toBe('visible');
     expect(token?.textContent).toBe('1');
+    expect(host.querySelector('g.edge')?.classList.contains('archinsight-flow-participant')).toBe(true);
+    const flowLabel = host.querySelector('.archinsight-flow-step-label');
+    expect(flowLabel?.textContent).toContain('submitOrder');
+    expect(flowLabel?.textContent).toContain('[ src/CheckoutController.ts ]');
+    expect(flowLabel?.textContent).toContain('Submits checkout');
 
     dispose();
     expect(host.querySelector('circle')).toBeNull();
+    expect(host.querySelector('.archinsight-flow-step-label')).toBeNull();
+    expect(host.querySelector('g.edge')?.classList.contains('archinsight-flow-participant')).toBe(false);
     expect(cancelFrame).toHaveBeenCalledWith(42);
+  });
+
+  it('decorates every visible step when one edge is reused by the flow', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg"><g class="edge ${flowStepClassToken('checkout', 1, 'forward')} ${flowStepClassToken('checkout', 3, 'reverse')}"><path /></g></svg>`;
+    const path = host.querySelector('path') as SVGPathElement;
+    path.getTotalLength = () => 10;
+    path.getPointAtLength = () => ({ x: 5, y: 4 } as DOMPoint);
+
+    const dispose = startFlowPlayback(host, 'checkout', {
+      playing: false,
+      focusedOrdinal: 3,
+      steps: [
+        flowStep(1, 'request', 'src/API.ts', 'Sends request'),
+        flowStep(3, undefined, undefined, 'Returns response'),
+      ]
+    });
+
+    expect(host.querySelectorAll('.archinsight-flow-token')).toHaveLength(2);
+    expect(host.querySelectorAll('.archinsight-flow-step-label')).toHaveLength(2);
+    expect(host.querySelectorAll('.archinsight-flow-step-label')[1]?.textContent).toContain('Returns response');
+    expect(Array.from(host.querySelectorAll('.archinsight-flow-token'))
+      .find((token) => token.textContent === '3')?.getAttribute('visibility')).toBe('visible');
+    dispose();
   });
 
   it('uses static numbered tokens instead of continuous motion when reduced motion is requested', () => {
@@ -98,4 +130,30 @@ describe('flow UI model', () => {
 
 function diagram(id: string, title: string, description: string): FlowSequenceDiagram {
   return { id, title, description, sourceIdentity: `${id}.ai`, participants: [], steps: [] };
+}
+
+function flowStep(
+  ordinal: number,
+  codeSymbol: string | undefined,
+  codeSource: string | undefined,
+  description: string | undefined,
+): FlowSequenceStep {
+  return {
+    id: `step-${ordinal}`,
+    ordinal,
+    source: 'customer',
+    target: 'api',
+    label: codeSymbol ?? '',
+    ...(codeSymbol === undefined ? {} : { codeSymbol }),
+    ...(codeSource === undefined ? {} : { codeSource }),
+    ...(description === undefined ? {} : { description }),
+    type: 'wire',
+    operator: '->',
+    authoredOperator: '->',
+    traversalDirection: ordinal === 3 ? 'reverse' : 'forward',
+    asynchronous: false,
+    conformance: 'local',
+    matchedEdgeIds: [],
+    attributes: {},
+  };
 }
