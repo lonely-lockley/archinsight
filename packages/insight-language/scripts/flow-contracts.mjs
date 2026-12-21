@@ -199,6 +199,8 @@ flow structured
 import checkout_controller from context commerce as storefront
 import payment_adapter from context billing as payments
 
+ref checkout
+
 condition
     if = Session exists
         group = Load project
@@ -224,7 +226,10 @@ assert.deepEqual(structuredFlow.interactions.map(({ ordinal, authoredOperator })
   [1, "->"],
   [2, "<-"],
 ]);
-const outerCondition = structuredFlow.body[0];
+assert.equal(structuredFlow.body[0].kind, "reference");
+assert.equal(structuredFlow.body[0].targetFlowId, "checkout");
+assert.equal(structuredFlow.body[0].resolved, true, "a Flow may use another Flow as its top-level input");
+const outerCondition = structuredFlow.body[1];
 assert.equal(outerCondition.kind, "condition");
 assert.equal(outerCondition.branches.length, 2);
 assert.equal(outerCondition.branches[0].kind, "if");

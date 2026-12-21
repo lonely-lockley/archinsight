@@ -259,6 +259,13 @@ function flowCompletionSuggestsForwardAndReverseWireOperators() {
 }
 
 function flowCompletionSuggestsRecursiveControlItems() {
+  const topLevel = itemLabels(completeAtMarker(`flow checkout
+
+__CURSOR__`));
+  for (const expected of ["group =", "loop =", "condition", "ref"]) {
+    assert(topLevel.has(expected), `${expected} missing from top-level Flow items: ${[...topLevel].join(", ")}`);
+  }
+
   const nested = itemLabels(completeAtMarker(`flow checkout
 
 condition

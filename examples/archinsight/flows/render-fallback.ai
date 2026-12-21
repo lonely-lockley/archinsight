@@ -12,6 +12,8 @@ component browser_graphviz_worker
     name = Browser Graphviz worker
     technology = Web Worker, viz-js
 
+ref link_and_render
+
 group = Detect the browser rendering failure
     diagram_preview -> browser_graphviz_worker
         codeSource = archinsight-web/src/lib/graphviz-renderer.ts

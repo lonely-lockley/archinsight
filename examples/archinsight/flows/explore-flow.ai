@@ -3,7 +3,6 @@ flow explore_flow
     description = Selects a linked Flow, animates its steps on the current diagram, and optionally opens its sequence projection
 
 import user from context archinsight
-import project_linker from context archinsight
 import diagram_preview from context archinsight
 
 component flow_picker
@@ -19,8 +18,6 @@ component sequence_renderer
     technology = TypeScript, SVG
 
 group = Discover a flow
-    diagram_preview <- project_linker
-        description = Receives flow diagrams, edge participations, and deployment impact indexes with linked analysis
     user -> diagram_preview
         description = Opens the Flow quick action on a diagram, edge, or infrastructure element
         codeSource = packages/archinsight-workbench/src/SvgPreviewPanel.svelte

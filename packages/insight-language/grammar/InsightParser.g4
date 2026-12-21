@@ -23,8 +23,8 @@ flowFile
 
 flowTopLevelItem
     : namedImportDeclaration
-    | annotatedObjectDeclaration
     | flowBodyItem
+    | annotatedObjectDeclaration
     | trivia
     ;
 
