@@ -197,6 +197,11 @@ describe('flow sequence renderer', () => {
           }, {
             kind: 'else', id: 'no-session', label: '', body: [{ kind: 'reference', id: 'session-reference', targetFlowId: 'login', title: 'OIDC login', resolved: true }]
           }]
+        }],
+        referencedBy: [{
+          flowId: 'render-fallback',
+          title: 'Fall back to server-side rendering',
+          declaration: { sourceName: 'flows/render-fallback.ai', line: 1, column: 1 }
         }]
       },
       renderId: 'nested'
@@ -217,8 +222,11 @@ describe('flow sequence renderer', () => {
     expect(svg).toContain('id="flow-reference-login-reference"');
     expect(svg).toContain('ref: OIDC login');
     expect(svg).toContain('href="insight://goto?source=flows%2Foidc%20login.ai&amp;line=3&amp;column=1"');
+    expect(svg).toContain('class="flow-sequence-reference flow-sequence-reference-backlink"');
+    expect(svg).toContain('referenced by: Fall back to server-side rendering');
+    expect(svg).toContain('href="insight://goto?source=flows%2Frender-fallback.ai&amp;line=1&amp;column=1"');
     expect(svg).toContain('<title>Go to declaration</title>');
-    expect(svg.match(/insight:\/\/goto/gu)).toHaveLength(1);
+    expect(svg.match(/insight:\/\/goto/gu)).toHaveLength(2);
     expect(svg).toContain('flow-sequence-reference-unresolved');
     expect(svg).not.toContain('>condition<');
     const firstBranch = /<g id="flow-condition-branch-has-session"[\s\S]*?<\/g>/u.exec(svg)?.[0];

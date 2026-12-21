@@ -1,5 +1,6 @@
 import type {
   LinkedElement,
+  LinkedFlow,
   LinkedFlowInteraction,
   LinkedFlowBodyItem,
   LinkedFlowParticipant,
@@ -102,6 +103,12 @@ export interface FlowSequenceReference {
   readonly declaration?: SourceLocation;
 }
 
+export interface FlowSequenceBacklink {
+  readonly flowId: string;
+  readonly title: string;
+  readonly declaration?: SourceLocation;
+}
+
 export interface FlowSequenceDiagram {
   readonly id: string;
   readonly title: string;
@@ -111,24 +118,74 @@ export interface FlowSequenceDiagram {
   readonly participants: readonly FlowSequenceParticipant[];
   readonly steps: readonly FlowSequenceStep[];
   readonly body?: readonly FlowSequenceBodyItem[];
+  readonly referencedBy?: readonly FlowSequenceBacklink[];
 }
 
 export function flowSequenceDiagrams(result: LinkProjectResult): readonly FlowSequenceDiagram[] {
-  return result.flows.flatMap(({ id }) => {
-    const diagram = flowSequenceDiagram(result, id);
-    return diagram === undefined ? [] : [diagram];
-  });
+  const index = flowSequenceIndex(result);
+  return result.flows.map((flow) => projectFlowSequence(result, flow, index));
 }
 
 export function flowSequenceDiagram(
   result: LinkProjectResult,
   flowId: string,
 ): FlowSequenceDiagram | undefined {
-  const flow = result.flows.find(({ id }) => id === flowId);
+  const index = flowSequenceIndex(result);
+  const flow = index.flowsById.get(flowId);
   if (flow === undefined) return undefined;
-  const elementsById = new Map(result.elements.map((element) => [element.id, element]));
+  return projectFlowSequence(result, flow, index);
+}
+
+interface FlowSequenceIndex {
+  readonly flowsById: ReadonlyMap<string, LinkedFlow>;
+  readonly elementsById: ReadonlyMap<string, LinkedElement>;
+  readonly referencedByFlowId: ReadonlyMap<string, readonly LinkedFlow[]>;
+}
+
+function flowSequenceIndex(result: LinkProjectResult): FlowSequenceIndex {
+  const flowsById = new Map(result.flows.map((flow) => [flow.id, flow]));
+  const references = new Map<string, Map<string, LinkedFlow>>();
+  for (const flow of result.flows) {
+    visitFlowReferences(flow.body, (targetFlowId) => {
+      if (targetFlowId === flow.id || !flowsById.has(targetFlowId)) return;
+      const referencingFlows = references.get(targetFlowId) ?? new Map<string, LinkedFlow>();
+      referencingFlows.set(flow.id, flow);
+      references.set(targetFlowId, referencingFlows);
+    });
+  }
+  return {
+    flowsById,
+    elementsById: new Map(result.elements.map((element) => [element.id, element])),
+    referencedByFlowId: new Map([...references].map(([flowId, referencingFlows]) => [flowId, [...referencingFlows.values()]])),
+  };
+}
+
+function visitFlowReferences(
+  body: readonly LinkedFlowBodyItem[],
+  visit: (targetFlowId: string) => void,
+): void {
+  for (const item of body) {
+    if (item.kind === "reference") {
+      if (item.resolved) visit(item.targetFlowId);
+      continue;
+    }
+    if (item.kind === "group" || item.kind === "loop") {
+      visitFlowReferences(item.body, visit);
+      continue;
+    }
+    if (item.kind === "condition") {
+      for (const branch of item.branches) visitFlowReferences(branch.body, visit);
+    }
+  }
+}
+
+function projectFlowSequence(
+  result: LinkProjectResult,
+  flow: LinkedFlow,
+  index: FlowSequenceIndex,
+): FlowSequenceDiagram {
   const participants: FlowSequenceParticipant[] = flow.participants.map((participant) => {
-    const element = elementsById.get(participant.elementId ?? "");
+    const element = index.elementsById.get(participant.elementId ?? "");
     const card = participantCard(result, participant, element);
     const declaration = element?.declaration ?? participant.declaration;
     return {
@@ -182,6 +239,11 @@ export function flowSequenceDiagram(
     attributes: interaction.attributes,
   }));
   const stepIds = new Set(steps.map(({ id }) => id));
+  const referencedBy = (index.referencedByFlowId.get(flow.id) ?? []).map((referencingFlow): FlowSequenceBacklink => ({
+    flowId: referencingFlow.id,
+    title: referencingFlow.attributes.name?.[0] ?? referencingFlow.id,
+    ...(referencingFlow.declaration === undefined ? {} : { declaration: referencingFlow.declaration }),
+  }));
   return {
     id: flow.id,
     title: flow.attributes.name?.[0] ?? flow.id,
@@ -190,13 +252,14 @@ export function flowSequenceDiagram(
     ...(flow.declaration === undefined ? {} : { declaration: flow.declaration }),
     participants,
     steps,
-    body: sequenceBody(flow.body, result, stepIds),
+    body: sequenceBody(flow.body, index.flowsById, stepIds),
+    ...(referencedBy.length === 0 ? {} : { referencedBy }),
   };
 }
 
 function sequenceBody(
   body: readonly LinkedFlowBodyItem[],
-  result: LinkProjectResult,
+  flowsById: ReadonlyMap<string, LinkedFlow>,
   stepIds: ReadonlySet<string>,
 ): readonly FlowSequenceBodyItem[] {
   return body.flatMap((item): readonly FlowSequenceBodyItem[] => {
@@ -204,7 +267,7 @@ function sequenceBody(
       return stepIds.has(item.interactionId) ? [{ kind: "interaction", stepId: item.interactionId }] : [];
     }
     if (item.kind === "group" || item.kind === "loop") {
-      return [{ kind: item.kind, id: item.id, label: item.label, body: sequenceBody(item.body, result, stepIds) }];
+      return [{ kind: item.kind, id: item.id, label: item.label, body: sequenceBody(item.body, flowsById, stepIds) }];
     }
     if (item.kind === "condition") {
       return [{
@@ -214,11 +277,11 @@ function sequenceBody(
           kind: branch.kind,
           id: branch.id,
           label: branch.label,
-          body: sequenceBody(branch.body, result, stepIds),
+          body: sequenceBody(branch.body, flowsById, stepIds),
         })),
       }];
     }
-    const target = result.flows.find(({ id }) => id === item.targetFlowId);
+    const target = flowsById.get(item.targetFlowId);
     return [{
       kind: "reference",
       id: item.id,

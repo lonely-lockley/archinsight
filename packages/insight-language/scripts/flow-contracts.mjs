@@ -265,6 +265,8 @@ assert.deepEqual(invalidStructure.diagnostics.filter(({ code }) => code.startsWi
   "FLOW_CONDITION_ELSE_MUST_BE_LAST",
   "FLOW_REFERENCE_NOT_FOUND",
 ]);
+assert.equal(invalidStructure.diagnostics.find(({ code }) => code === "FLOW_REFERENCE_NOT_FOUND")?.level ?? "ERROR", "ERROR",
+  "an unresolved Flow reference must be a linker error");
 
 const invalid = linkProject({
   snapshot: coreLanguageSnapshot,

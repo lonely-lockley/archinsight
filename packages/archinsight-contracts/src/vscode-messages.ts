@@ -426,6 +426,17 @@ function flowSequenceDiagrams(value: unknown): readonly FlowSequenceDiagram[] {
         };
       }),
       ...(input.body === undefined ? {} : { body: flowSequenceBody(input.body, `${label}.body`) }),
+      ...(input.referencedBy === undefined ? {} : {
+        referencedBy: array(input.referencedBy, `${label}.referencedBy`).map((backlink, backlinkIndex) => {
+          const backlinkLabel = `${label}.referencedBy[${backlinkIndex}]`;
+          const value = record(backlink, backlinkLabel);
+          return {
+            flowId: string(value.flowId, `${backlinkLabel}.flowId`),
+            title: string(value.title, `${backlinkLabel}.title`),
+            ...(value.declaration === undefined ? {} : { declaration: sourceLocation(value.declaration, `${backlinkLabel}.declaration`) }),
+          };
+        }),
+      }),
     };
   });
 }
