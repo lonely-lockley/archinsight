@@ -103,8 +103,8 @@ assert.deepEqual(result.diagnostics.filter(({ code }) => code.startsWith("FLOW_"
   sourceName: "checkout-flow.ai",
   line: 18,
   column: 1,
-  endLine: 19,
-  endColumn: 9,
+  endLine: 18,
+  endColumn: 23,
 }]);
 
 const relinked = linkProject({

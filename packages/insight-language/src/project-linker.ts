@@ -139,6 +139,7 @@ interface ParsedFlowInteraction {
   readonly assignedScalarAttributes: Set<string>;
   readonly leftPosition: SourcePosition;
   readonly rightPosition: SourcePosition;
+  readonly headerPosition: SourcePosition;
   readonly line: number;
   readonly column: number;
   readonly endLine?: number;
@@ -1339,7 +1340,7 @@ function linkFlows(
           code: "FLOW_WIRE_MISSING",
           message: `Flow interaction '${interaction.leftId} ${interaction.authoredOperator} ${interaction.rightId}' has no compatible declared wire`,
           sourceName: parsed.sourceName,
-          ...diagnosticPosition(interaction),
+          ...interaction.headerPosition,
         });
       } else if (conformance === "ambiguous") {
         diagnostics.push({
@@ -1347,7 +1348,7 @@ function linkFlows(
           code: "FLOW_WIRE_AMBIGUOUS",
           message: `Flow interaction '${interaction.leftId} ${interaction.authoredOperator} ${interaction.rightId}' matches ${candidateEdges.length} declared wires; add a discriminating call or via attribute`,
           sourceName: parsed.sourceName,
-          ...diagnosticPosition(interaction),
+          ...interaction.headerPosition,
         });
       }
       const linked: LinkedFlowInteraction = {
@@ -2055,6 +2056,8 @@ function collectFlowInteraction(
       ...position(operatorNode, document.sourceName),
     });
   }
+  const leftPosition = position(left, document.sourceName);
+  const rightPosition = position(right, document.sourceName);
   const interaction: ParsedFlowInteraction = {
     leftId: left.getText(),
     rightId: right.getText(),
@@ -2064,8 +2067,14 @@ function collectFlowInteraction(
     scalarAttributes: {},
     scalarAttributePositions: {},
     assignedScalarAttributes: new Set(),
-    leftPosition: position(left, document.sourceName),
-    rightPosition: position(right, document.sourceName),
+    leftPosition,
+    rightPosition,
+    headerPosition: {
+      line: leftPosition.line,
+      column: leftPosition.column,
+      endLine: rightPosition.endLine ?? rightPosition.line,
+      endColumn: rightPosition.endColumn ?? rightPosition.column + right.getText().length,
+    },
     ...position(relation, document.sourceName),
   };
   for (const assignment of children(relation, "assignment")) {
