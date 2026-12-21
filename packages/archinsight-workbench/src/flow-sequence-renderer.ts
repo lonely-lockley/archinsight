@@ -5,7 +5,8 @@ import type {
   FlowSequenceParticipant,
   FlowSequenceParticipantCard,
   FlowSequenceParticipantTheme,
-  FlowSequenceStep
+  FlowSequenceStep,
+  SourceLocation
 } from '@insight/language';
 
 export interface FlowSequenceRendererOptions {
@@ -163,6 +164,7 @@ interface SequenceReferenceLayout {
   readonly depth: number;
   readonly title: string;
   readonly resolved: boolean;
+  readonly declaration?: SourceLocation;
 }
 
 function sequenceLayout(diagram: FlowSequenceDiagram): {
@@ -186,7 +188,14 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
         continue;
       }
       if (item.kind === 'reference') {
-        references.push({ id: item.id, row: row++, depth, title: item.title, resolved: item.resolved });
+        references.push({
+          id: item.id,
+          row: row++,
+          depth,
+          title: item.title,
+          resolved: item.resolved,
+          ...(item.declaration === undefined ? {} : { declaration: item.declaration }),
+        });
         continue;
       }
       if (item.kind === 'group' || item.kind === 'loop') {
@@ -300,12 +309,23 @@ function sequenceReferenceSvg(
 ): string {
   const inset = MARGIN_X + reference.depth * 8;
   const y = firstRowY + reference.row * STEP_HEIGHT - 17;
-  return [
+  const badge = [
     `<g id="flow-reference-${safeDomId(reference.id)}" class="flow-sequence-reference${reference.resolved ? '' : ' flow-sequence-reference-unresolved'}">`,
     `<rect x="${number(inset)}" y="${number(y)}" width="${number(width - inset * 2)}" height="34" rx="4" fill="none" stroke="${reference.resolved ? palette.message : palette.warning}" stroke-width="1.5" />`,
     `<text x="${number(width / 2)}" y="${number(y + 21)}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="11" font-weight="bold" fill="${reference.resolved ? palette.message : palette.warning}">${escapeText(`ref: ${reference.title}`)}</text>`,
     '</g>',
   ].join('');
+  if (!reference.resolved || reference.declaration === undefined) return badge;
+  return [
+    `<a href="${escapeAttribute(declarationHref(reference.declaration))}" aria-label="Go to declaration">`,
+    '<title>Go to declaration</title>',
+    badge,
+    '</a>',
+  ].join('');
+}
+
+function declarationHref(declaration: SourceLocation): string {
+  return `insight://goto?source=${encodeURIComponent(declaration.sourceName)}&line=${declaration.line}&column=${declaration.column}`;
 }
 
 function participantCardSvg(

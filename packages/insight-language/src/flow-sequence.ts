@@ -99,6 +99,7 @@ export interface FlowSequenceReference {
   readonly targetFlowId: string;
   readonly title: string;
   readonly resolved: boolean;
+  readonly declaration?: SourceLocation;
 }
 
 export interface FlowSequenceDiagram {
@@ -224,6 +225,7 @@ function sequenceBody(
       targetFlowId: item.targetFlowId,
       title: target?.attributes.name?.[0] ?? item.targetFlowId,
       resolved: item.resolved,
+      ...(target?.declaration === undefined ? {} : { declaration: target.declaration }),
     }];
   });
 }

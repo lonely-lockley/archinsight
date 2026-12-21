@@ -182,7 +182,12 @@ describe('flow sequence renderer', () => {
                   {
                     kind: 'condition', id: 'nested-condition', branches: [
                       { kind: 'if', id: 'needs-worker', label: 'Worker is required', body: [{ kind: 'interaction', stepId: 'two' }] },
-                      { kind: 'else-if', id: 'needs-login', label: 'Login is required', body: [{ kind: 'reference', id: 'login-reference', targetFlowId: 'login', title: 'OIDC login', resolved: true }] },
+                      {
+                        kind: 'else-if', id: 'needs-login', label: 'Login is required', body: [{
+                          kind: 'reference', id: 'login-reference', targetFlowId: 'login', title: 'OIDC login', resolved: true,
+                          declaration: { sourceName: 'flows/oidc login.ai', line: 3, column: 1 }
+                        }]
+                      },
                       { kind: 'else', id: 'fallback', label: '', body: [{ kind: 'reference', id: 'missing-reference', targetFlowId: 'missing', title: 'missing', resolved: false }] }
                     ]
                   }
@@ -211,6 +216,9 @@ describe('flow sequence renderer', () => {
     expect(svg).toContain('else if: Login is required');
     expect(svg).toContain('id="flow-reference-login-reference"');
     expect(svg).toContain('ref: OIDC login');
+    expect(svg).toContain('href="insight://goto?source=flows%2Foidc%20login.ai&amp;line=3&amp;column=1"');
+    expect(svg).toContain('<title>Go to declaration</title>');
+    expect(svg.match(/insight:\/\/goto/gu)).toHaveLength(1);
     expect(svg).toContain('flow-sequence-reference-unresolved');
     expect(svg).not.toContain('>condition<');
     const firstBranch = /<g id="flow-condition-branch-has-session"[\s\S]*?<\/g>/u.exec(svg)?.[0];

@@ -66,6 +66,12 @@ const flowSequenceSvg = `
   <g id="flow-participant-ghost-top" class="flow-sequence-participant flow-sequence-participant-top" data-flow-participant-id="ghost">
     <rect x="170" y="20" width="110" height="60" fill="#777"/><text x="225" y="50">Ghost</text>
   </g>
+  <a href="insight://goto?source=login.ai&amp;line=3&amp;column=1" aria-label="Go to declaration">
+    <title>Go to declaration</title>
+    <g id="flow-reference-login" class="flow-sequence-reference">
+      <rect x="20" y="82" width="260" height="16" fill="none"/><text x="150" y="94">ref: Login</text>
+    </g>
+  </a>
 </svg>`;
 
 const sequenceFlow: FlowSequenceDiagram = {
@@ -78,7 +84,11 @@ const sequenceFlow: FlowSequenceDiagram = {
   }, {
     id: 'ghost', localId: 'ghost', label: 'Ghost', kind: 'unresolved', type: 'Element', attributes: {}
   }],
-  steps: []
+  steps: [],
+  body: [{
+    kind: 'reference', id: 'login', targetFlowId: 'login', title: 'Login', resolved: true,
+    declaration: { sourceName: 'login.ai', line: 3, column: 1 }
+  }]
 };
 
 const contextBoundarySvg = `
@@ -274,6 +284,26 @@ describe('SvgPreviewPanel quick actions', () => {
     expect(onOpenDeclaration).toHaveBeenCalledWith({ source: 'model.ai', line: 4, column: 5 });
     expect(onDiagramQuickAction).not.toHaveBeenCalled();
     expect(target.querySelector('[role="menu"]')).toBeNull();
+
+    await unmount(component);
+  });
+
+  it('opens the target Flow declaration when its reference badge is clicked', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const onOpenDeclaration = vi.fn();
+    const component = mount(SvgPreviewPanel, {
+      target,
+      props: { svg: flowSequenceSvg, sequenceFlow, onOpenDeclaration }
+    });
+    await settle();
+
+    const reference = target.querySelector<SVGGElement>('#flow-reference-login rect')!;
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    reference.dispatchEvent(click);
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(onOpenDeclaration).toHaveBeenCalledWith({ source: 'login.ai', line: 3, column: 1 });
 
     await unmount(component);
   });

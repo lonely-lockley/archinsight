@@ -118,7 +118,10 @@ describe('shared transport contracts', () => {
               kind: 'group', id: 'group-1', label: 'Load project', body: [{
                 kind: 'loop', id: 'loop-1', label: 'For each source', body: [
                   { kind: 'interaction', stepId: 'step-1' },
-                  { kind: 'reference', id: 'reference-1', targetFlowId: 'login', title: 'OIDC login', resolved: true }
+                  {
+                    kind: 'reference', id: 'reference-1', targetFlowId: 'login', title: 'OIDC login', resolved: true,
+                    declaration: { sourceName: 'login.ai', line: 1, column: 1 }
+                  }
                 ]
               }]
             }]
@@ -138,7 +141,16 @@ describe('shared transport contracts', () => {
           id: 'checkout',
           declaration: { sourceName: 'checkout.ai', line: 1, column: 1 },
           steps: [{ ordinal: 1, codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout' }],
-          body: [{ kind: 'condition', branches: [{ body: [{ kind: 'group', body: [{ kind: 'loop' }] }] }] }]
+          body: [{
+            kind: 'condition', branches: [{ body: [{
+              kind: 'group', body: [{
+                kind: 'loop', body: [
+                  { kind: 'interaction' },
+                  { kind: 'reference', declaration: { sourceName: 'login.ai', line: 1, column: 1 } }
+                ]
+              }]
+            }] }]
+          }]
         }],
         infrastructureFlowImpacts: { 'eu/redis': [{ flowId: 'checkout', kinds: ['route'] }] }
       } });

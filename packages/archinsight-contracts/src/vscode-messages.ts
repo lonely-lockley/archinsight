@@ -473,6 +473,7 @@ function flowSequenceBody(value: unknown, label: string): readonly FlowSequenceB
         targetFlowId: string(input.targetFlowId, `${itemLabel}.targetFlowId`),
         title: string(input.title, `${itemLabel}.title`),
         resolved: boolean(input.resolved, `${itemLabel}.resolved`),
+        ...(input.declaration === undefined ? {} : { declaration: sourceLocation(input.declaration, `${itemLabel}.declaration`) }),
       };
     }
     throw new ContractValidationError(`${itemLabel}.kind is invalid`);
