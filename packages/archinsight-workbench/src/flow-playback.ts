@@ -21,7 +21,7 @@ export function flowPlaybackFrame(
   ordinals: readonly number[],
   elapsedMs: number,
   stepDurationMs = 900,
-  stepGapMs = 160,
+  stepGapMs = 0,
 ): FlowPlaybackFrame | undefined {
   if (ordinals.length === 0) return undefined;
   const slot = Math.max(1, stepDurationMs) + Math.max(0, stepGapMs);

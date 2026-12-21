@@ -27,6 +27,12 @@ describe('flow UI model', () => {
     expect(flowPlaybackFrame([], 20)).toBeUndefined();
   });
 
+  it('moves directly onto the next edge without a default dwell', () => {
+    expect(flowPlaybackFrame([2, 5], 899)).toEqual({ ordinal: 2, progress: 899 / 900 });
+    expect(flowPlaybackFrame([2, 5], 900)).toEqual({ ordinal: 5, progress: 0 });
+    expect(flowPlaybackFrame([2, 5], 901)).toEqual({ ordinal: 5, progress: 1 / 900 });
+  });
+
   it('derives playback steps only from edges rendered in the current diagram', () => {
     const host = document.createElement('div');
     host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
