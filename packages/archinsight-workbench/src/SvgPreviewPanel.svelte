@@ -140,6 +140,8 @@
   let playbackToken: string | undefined;
   let edgeFlowPicker: { readonly flowIds: readonly string[]; readonly left: number; readonly top: number } | undefined;
   let infrastructureFlowPicker: { readonly elementId: string; readonly left: number; readonly top: number } | undefined;
+  const edgeHitTolerance = 3;
+  const registeredEdgePaths = new WeakSet<SVGPathElement>();
 
   $: diagramWidth = naturalWidth > 0 ? `${naturalWidth * Math.max(scale, 0.01)}px` : 'auto';
   $: diagramHeight = naturalHeight > 0 ? `${naturalHeight * Math.max(scale, 0.01)}px` : 'auto';
@@ -185,6 +187,7 @@
 
   afterUpdate(() => {
     syncSvgClickHandler();
+    registerEdgeInteractionTargets();
     syncDiagramNodeState();
     syncFlowPlayback();
     void tick().then(reportVisibleScale);
@@ -572,6 +575,46 @@
     clickHandlerHost?.addEventListener('pointerdown', handleSvgPointerDown);
   }
 
+  function registerEdgeInteractionTargets(): void {
+    if (!(svgHost instanceof Element)) return;
+    for (const edge of svgHost.querySelectorAll<SVGGElement>('g[id]')) {
+      if (parseRenderIdentity(edge.id)?.kind !== 'edge' || edgeFlowIds(edge).length === 0) continue;
+      for (const path of edge.querySelectorAll<SVGPathElement>('path:not(.archinsight-edge-hit-target)')) {
+        if (registeredEdgePaths.has(path)) continue;
+        registeredEdgePaths.add(path);
+        const hitTarget = path.cloneNode(false) as SVGPathElement;
+        hitTarget.removeAttribute('id');
+        hitTarget.removeAttribute('class');
+        hitTarget.removeAttribute('marker-start');
+        hitTarget.removeAttribute('marker-mid');
+        hitTarget.removeAttribute('marker-end');
+        hitTarget.setAttribute('class', 'archinsight-edge-hit-target');
+        hitTarget.setAttribute('fill', 'none');
+        hitTarget.setAttribute('stroke', 'transparent');
+        hitTarget.setAttribute('stroke-dasharray', 'none');
+        hitTarget.setAttribute('stroke-width', numberAttribute(edgeStrokeWidth(path) + edgeHitTolerance * 2));
+        hitTarget.setAttribute('pointer-events', 'stroke');
+        hitTarget.setAttribute('vector-effect', 'non-scaling-stroke');
+        hitTarget.style.fill = 'none';
+        hitTarget.style.stroke = 'transparent';
+        hitTarget.style.strokeDasharray = 'none';
+        hitTarget.style.strokeWidth = hitTarget.getAttribute('stroke-width')!;
+        hitTarget.style.pointerEvents = 'stroke';
+        hitTarget.style.vectorEffect = 'non-scaling-stroke';
+        path.before(hitTarget);
+      }
+    }
+  }
+
+  function edgeStrokeWidth(path: SVGPathElement): number {
+    const width = Number.parseFloat(path.getAttribute('stroke-width') ?? path.style.strokeWidth);
+    return Number.isFinite(width) && width > 0 ? width : 1;
+  }
+
+  function numberAttribute(value: number): string {
+    return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/u, '').replace(/\.$/u, '');
+  }
+
   function handleSvgPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || diagramBoundaryElementIdFromEvent(event) === undefined) return;
     event.preventDefault();
@@ -680,9 +723,13 @@
     for (const current of eventElements(event)) {
       if (current === svgHost) break;
       if (!(current instanceof SVGGElement) || parseRenderIdentity(current.id)?.kind !== 'edge') continue;
-      return [...new Set(Array.from(current.classList, parseFlowClassToken).filter((value): value is string => value !== undefined))];
+      return edgeFlowIds(current);
     }
     return [];
+  }
+
+  function edgeFlowIds(edge: Element): readonly string[] {
+    return [...new Set(Array.from(edge.classList, parseFlowClassToken).filter((value): value is string => value !== undefined))];
   }
 
   function openEdgeFlowPicker(event: MouseEvent, flowIds: readonly string[]): void {

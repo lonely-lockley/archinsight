@@ -9,8 +9,6 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { BUILTIN_VIEW_DEFINITIONS, queryVariableOccurrences, type BuiltinViewDefinition, type QueryParameterValue } from '@insight/language';
   import DeploymentEnvironmentPicker from './DeploymentEnvironmentPicker.svelte';
-  import FlowPicker from './FlowPicker.svelte';
-  import type { FlowSequenceDiagram } from '@insight/language';
 
   export let diagramMode: DiagramMode;
   export let query: string;
@@ -28,13 +26,6 @@
   export let deploymentPickerOpen = false;
   export let onSelectDeploymentEnvironment: (environment: string) => void = () => {};
   export let onCloseDeploymentPicker: () => void = () => {};
-  export let flowDiagrams: readonly FlowSequenceDiagram[] = [];
-  export let selectedFlowId: string | undefined = undefined;
-  export let flowPickerOpen = false;
-  export let onToggleFlowPicker: () => void = () => {};
-  export let onSelectFlow: (flowId: string | undefined) => void = () => {};
-  export let onOpenFlowSequence: (flowId: string) => void = () => {};
-  export let onCloseFlowPicker: () => void = () => {};
   export let onToggleQuery: () => void;
   export let onQueryChange: (query: string) => void;
   export let onQueryParameterChange: (name: string, value: QueryParameterValue | undefined) => void = () => {};
@@ -287,33 +278,6 @@
           {/if}
         </div>
       {/if}
-      {#if flowDiagrams.length > 0}
-        <div class="flow-picker-host">
-          <button
-            aria-expanded={flowPickerOpen}
-            aria-haspopup="listbox"
-            aria-label="Flows"
-            class:active-mode={selectedFlowId !== undefined}
-            class="has-tooltip"
-            data-tooltip="Flows"
-            type="button"
-            on:click={onToggleFlowPicker}
-          >
-            <span aria-hidden="true">Flow</span>
-          </button>
-          {#if flowPickerOpen}
-            <div class="flow-picker-position">
-              <FlowPicker
-                flows={flowDiagrams}
-                {selectedFlowId}
-                onSelect={onSelectFlow}
-                onOpenSequence={onOpenFlowSequence}
-                onClose={onCloseFlowPicker}
-              />
-            </div>
-          {/if}
-        </div>
-      {/if}
     </div>
 
     {#if !queryDocument}
@@ -503,19 +467,6 @@
     position: relative;
     align-self: stretch;
     border-left: 1px solid var(--archinsight-border, #3a3a3a);
-  }
-
-  .flow-picker-host {
-    position: relative;
-    align-self: stretch;
-    border-left: 1px solid var(--archinsight-border, #3a3a3a);
-  }
-
-  .flow-picker-position {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 90;
   }
 
   .diagram-modes .custom-view-trigger {

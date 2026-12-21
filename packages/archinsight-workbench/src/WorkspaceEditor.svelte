@@ -100,7 +100,6 @@
   let transitionSequence = 0;
   let transitionRequest: DiagramTransitionRequest | undefined;
   let pendingDeploymentAnchorId: string | undefined;
-  let flowPickerOpen = false;
   let flowPlayback: FlowPlaybackState = idleFlowPlayback;
   let sequenceFlow: FlowSequenceDiagram | undefined;
   let sequenceSvg: string | undefined;
@@ -204,13 +203,8 @@
     onReverseFindPath();
   }
 
-  function toggleFlowPicker(): void {
-    flowPickerOpen = !flowPickerOpen;
-  }
-
   function selectFlow(flowId: string | undefined): void {
     flowPlayback = updateFlowPlayback(flowPlayback, { type: 'select', flowId });
-    flowPickerOpen = false;
   }
 
   function playbackOrdinals(): readonly number[] {
@@ -241,7 +235,6 @@
     const diagram = flowDiagrams.find(({ id }) => id === flowId);
     if (diagram === undefined) return;
     const generation = ++sequenceGeneration;
-    flowPickerOpen = false;
     sequenceFlow = diagram;
     sequenceSvg = undefined;
     try {
@@ -287,13 +280,6 @@
       onSelectDiagramMode={selectDiagramMode}
       onSelectDeploymentEnvironment={selectDeploymentEnvironment}
       onCloseDeploymentPicker={closeDeploymentPicker}
-      {flowDiagrams}
-      selectedFlowId={flowPlayback.flowId}
-      {flowPickerOpen}
-      onToggleFlowPicker={toggleFlowPicker}
-      onSelectFlow={selectFlow}
-      onOpenFlowSequence={openFlowSequence}
-      onCloseFlowPicker={() => flowPickerOpen = false}
       {onToggleQuery}
       {onQueryChange}
       {onQueryParameterChange}

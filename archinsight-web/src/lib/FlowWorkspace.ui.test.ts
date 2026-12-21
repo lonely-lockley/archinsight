@@ -28,20 +28,20 @@ const flow: FlowSequenceDiagram = {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('flow workspace UI', () => {
-  it('offers the shared searchable flow picker in the diagram toolbar', async () => {
+  it('opens the searchable flow picker from a connection without adding a toolbar button', async () => {
     const target = document.createElement('div');
     document.body.append(target);
-    const component = mount(WorkspaceEditor, { target, props: workspaceProps([flow]) });
+    const edgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('edge', ['wire'])}" class="edge ${flowClassToken(flow.id)} ${flowStepClassToken(flow.id, 1, 'forward')}"><path d="M0 15 L100 15" /></g></svg>`;
+    const component = mount(WorkspaceEditor, { target, props: { ...workspaceProps([flow]), svg: edgeSvg } });
     await tick();
 
-    const trigger = target.querySelector<HTMLButtonElement>('button[aria-label="Flows"]')!;
-    trigger.click();
+    expect(target.querySelector('button[aria-label="Flows"]')).toBeNull();
+    target.querySelector('.archinsight-edge-hit-target')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 18 }));
     await tick();
-    expect(target.querySelector('[role="dialog"][aria-label="Flows"]')).not.toBeNull();
+    expect(target.querySelector('[role="dialog"][aria-label="Flows using this connection"]')).not.toBeNull();
 
     target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
     await tick();
-    expect(trigger.classList.contains('active-mode')).toBe(true);
     expect(target.querySelector('section[aria-label="Flow playback: Checkout"]')).not.toBeNull();
     target.querySelector<HTMLButtonElement>('button[aria-label="Pause flow playback"]')?.click();
     await tick();
@@ -57,11 +57,21 @@ describe('flow workspace UI', () => {
     const target = document.createElement('div');
     document.body.append(target);
     const onSelectFlow = vi.fn();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('edge', ['wire'])}" class="edge ${flowClassToken(flow.id)} ${flowStepClassToken(flow.id, 1, 'forward')}"><path d="M0 15 L100 15" /></g></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('edge', ['wire'])}" class="edge ${flowClassToken(flow.id)} ${flowStepClassToken(flow.id, 1, 'forward')}"><path d="M0 15 L100 15" stroke-width="2" /><text x="50" y="10">checkout</text></g></svg>`;
     const component = mount(SvgPreviewPanel, { target, props: { svg, flowDiagrams: [flow], onSelectFlow } });
     await tick();
 
-    target.querySelector('path')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 15 }));
+    const hitTarget = target.querySelector<SVGPathElement>('.archinsight-edge-hit-target');
+    expect(hitTarget?.getAttribute('stroke-width')).toBe('8');
+    expect(hitTarget?.getAttribute('vector-effect')).toBe('non-scaling-stroke');
+    hitTarget?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 18 }));
+    await tick();
+    expect(target.querySelectorAll('.archinsight-edge-hit-target')).toHaveLength(1);
+    expect(target.querySelector('[role="dialog"][aria-label="Flows using this connection"]')).not.toBeNull();
+    target.querySelector<HTMLButtonElement>('.archinsight-picker__footer button:last-child')?.click();
+    await tick();
+
+    target.querySelector('text')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 50, clientY: 10 }));
     await tick();
     expect(target.querySelector('[role="dialog"][aria-label="Flows using this connection"]')).not.toBeNull();
     target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
