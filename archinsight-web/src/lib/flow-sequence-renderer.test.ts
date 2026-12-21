@@ -194,7 +194,10 @@ describe('flow sequence renderer', () => {
       renderId: 'nested'
     });
 
-    expect(svg).toContain('id="flow-frame-outer-condition"');
+    expect(svg).not.toContain('id="flow-frame-outer-condition"');
+    expect(svg).not.toContain('flow-sequence-frame-condition');
+    expect(svg).toContain('id="flow-condition-branch-has-session"');
+    expect(svg).toContain('id="flow-condition-branch-no-session"');
     expect(svg).toContain('class="flow-sequence-frame flow-sequence-frame-group"');
     expect(svg).toContain('group: Load project');
     expect(svg).toContain('class="flow-sequence-frame flow-sequence-frame-loop"');
@@ -204,7 +207,7 @@ describe('flow sequence renderer', () => {
     expect(svg).toContain('id="flow-reference-login-reference"');
     expect(svg).toContain('ref: OIDC login');
     expect(svg).toContain('flow-sequence-reference-unresolved');
-    expect(svg).not.toContain('condition: condition');
+    expect(svg).not.toContain('>condition<');
     expect(svg.indexOf('1. submitCheckout')).toBeLessThan(svg.indexOf('2. processOrder'));
   });
 });

@@ -104,6 +104,9 @@ function renderSequenceSvg(
   for (const frame of sequence.frames) {
     parts.push(sequenceFrameSvg(frame, firstStepY, width, palette));
   }
+  for (const branch of sequence.conditionBranches) {
+    parts.push(sequenceConditionBranchSvg(branch, firstStepY, width, palette));
+  }
   for (const reference of sequence.references) {
     parts.push(sequenceReferenceSvg(reference, firstStepY, width, palette));
   }
@@ -128,12 +131,19 @@ function renderSequenceSvg(
 
 interface SequenceFrameLayout {
   readonly id: string;
-  readonly kind: 'group' | 'loop' | 'condition';
+  readonly kind: 'group' | 'loop';
   readonly label: string;
   readonly depth: number;
   readonly startRow: number;
   readonly endRow: number;
-  readonly branchRows: readonly { readonly row: number; readonly label: string }[];
+}
+
+interface SequenceConditionBranchLayout {
+  readonly id: string;
+  readonly kind: 'if' | 'else-if' | 'else';
+  readonly row: number;
+  readonly depth: number;
+  readonly label: string;
 }
 
 interface SequenceReferenceLayout {
@@ -148,10 +158,12 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
   readonly rowCount: number;
   readonly stepRows: ReadonlyMap<string, number>;
   readonly frames: readonly SequenceFrameLayout[];
+  readonly conditionBranches: readonly SequenceConditionBranchLayout[];
   readonly references: readonly SequenceReferenceLayout[];
 } {
   const stepRows = new Map<string, number>();
   const frames: SequenceFrameLayout[] = [];
+  const conditionBranches: SequenceConditionBranchLayout[] = [];
   const references: SequenceReferenceLayout[] = [];
   let row = 0;
   const visit = (items: readonly FlowSequenceBodyItem[], depth: number): void => {
@@ -164,8 +176,8 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
         references.push({ id: item.id, row: row++, depth, title: item.title, resolved: item.resolved });
         continue;
       }
-      const startRow = row++;
       if (item.kind === 'group' || item.kind === 'loop') {
+        const startRow = row++;
         visit(item.body, depth + 1);
         frames.push({
           id: item.id,
@@ -174,29 +186,21 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
           depth,
           startRow,
           endRow: Math.max(startRow, row - 1),
-          branchRows: [],
         });
         continue;
       }
-      const branchRows: { row: number; label: string }[] = [];
       item.branches.forEach((branch) => {
         const branchRow = row++;
-        branchRows.push({
+        conditionBranches.push({
+          id: branch.id,
+          kind: branch.kind,
           row: branchRow,
+          depth,
           label: branch.kind === 'else'
             ? 'else'
             : `${branch.kind === 'else-if' ? 'else if' : 'if'}: ${branch.label}`,
         });
         visit(branch.body, depth + 1);
-      });
-      frames.push({
-        id: item.id,
-        kind: 'condition',
-        label: '',
-        depth,
-        startRow,
-        endRow: Math.max(startRow, row - 1),
-        branchRows,
       });
     }
   };
@@ -209,6 +213,7 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
     rowCount: row,
     stepRows,
     frames: [...frames].sort((left, right) => left.depth - right.depth || left.startRow - right.startRow),
+    conditionBranches,
     references,
   };
 }
@@ -223,18 +228,28 @@ function sequenceFrameSvg(
   const top = firstRowY + frame.startRow * STEP_HEIGHT - 22;
   const bottom = firstRowY + frame.endRow * STEP_HEIGHT + 22;
   const frameWidth = width - inset * 2;
-  const parts = [
+  return [
     `<g id="flow-frame-${safeDomId(frame.id)}" class="flow-sequence-frame flow-sequence-frame-${frame.kind}">`,
     `<rect x="${number(inset)}" y="${number(top)}" width="${number(frameWidth)}" height="${number(bottom - top)}" rx="4" fill="none" stroke="${palette.lifeline}" stroke-width="1" />`,
-    `<text x="${number(inset + 8)}" y="${number(top + 15)}" font-family="${FONT_FAMILY}" font-size="10" font-weight="bold" fill="${palette.muted}">${escapeText(frame.label === '' ? frame.kind : `${frame.kind}: ${frame.label}`)}</text>`,
-  ];
-  for (const branch of frame.branchRows) {
-    const y = firstRowY + branch.row * STEP_HEIGHT - 20;
-    parts.push(`<line x1="${number(inset)}" y1="${number(y)}" x2="${number(inset + frameWidth)}" y2="${number(y)}" stroke="${palette.lifeline}" stroke-width="1" stroke-dasharray="4 4" />`);
-    parts.push(`<text x="${number(inset + 8)}" y="${number(y + 15)}" font-family="${FONT_FAMILY}" font-size="10" fill="${palette.muted}">${escapeText(branch.label)}</text>`);
-  }
-  parts.push('</g>');
-  return parts.join('');
+    `<text x="${number(inset + 8)}" y="${number(top + 15)}" font-family="${FONT_FAMILY}" font-size="10" font-weight="bold" fill="${palette.muted}">${escapeText(`${frame.kind}: ${frame.label}`)}</text>`,
+    '</g>',
+  ].join('');
+}
+
+function sequenceConditionBranchSvg(
+  branch: SequenceConditionBranchLayout,
+  firstRowY: number,
+  width: number,
+  palette: DiagramPalette,
+): string {
+  const inset = MARGIN_X + branch.depth * 8;
+  const y = firstRowY + branch.row * STEP_HEIGHT - 20;
+  return [
+    `<g id="flow-condition-branch-${safeDomId(branch.id)}" class="flow-sequence-condition-branch flow-sequence-condition-branch-${branch.kind}">`,
+    `<line x1="${number(inset)}" y1="${number(y)}" x2="${number(width - inset)}" y2="${number(y)}" stroke="${palette.lifeline}" stroke-width="1" stroke-dasharray="4 4" />`,
+    `<text x="${number(inset + 8)}" y="${number(y + 15)}" font-family="${FONT_FAMILY}" font-size="10" font-weight="bold" fill="${palette.muted}">${escapeText(branch.label)}</text>`,
+    '</g>',
+  ].join('');
 }
 
 function sequenceReferenceSvg(
