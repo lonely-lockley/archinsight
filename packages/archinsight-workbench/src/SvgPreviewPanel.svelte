@@ -72,7 +72,7 @@
   export let selectedFlowId: string | undefined = undefined;
   export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
-  export let onOpenFlowSequence: (flowId: string) => void = () => {};
+  export let onOpenFlowSource: (flowId: string) => void = () => {};
   export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
   export let onToggleFlowPlayback: () => void = () => {};
   export let onPreviousFlowStep: () => void = () => {};
@@ -920,7 +920,7 @@
         {selectedFlowId}
         title="Flows using this connection"
         onSelect={(flowId) => { edgeFlowPicker = undefined; onSelectFlow(flowId); }}
-        onOpenSequence={(flowId) => { edgeFlowPicker = undefined; onOpenFlowSequence(flowId); }}
+        onOpenSource={(flowId) => { edgeFlowPicker = undefined; onOpenFlowSource(flowId); }}
         onClose={() => edgeFlowPicker = undefined}
       />
     </div>
@@ -930,7 +930,7 @@
       <AffectedFlowsPicker
         impacts={infrastructureFlowImpacts[infrastructureFlowPicker.elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(infrastructureFlowPicker.elementId)] ?? []}
         onSelect={(flowId) => { infrastructureFlowPicker = undefined; onSelectFlow(flowId); }}
-        onOpenSequence={(flowId) => { infrastructureFlowPicker = undefined; onOpenFlowSequence(flowId); }}
+        onOpenSource={(flowId) => { infrastructureFlowPicker = undefined; onOpenFlowSource(flowId); }}
         onClose={() => infrastructureFlowPicker = undefined}
       />
     </div>

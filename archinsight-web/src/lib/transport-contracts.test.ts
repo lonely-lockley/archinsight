@@ -104,6 +104,7 @@ describe('shared transport contracts', () => {
       view: 'c2', query: '', sourceName: 'model.ai', fileName: 'model.ai', source: '',
       flowDiagrams: [{
         id: 'checkout', title: 'Checkout', sourceIdentity: 'checkout.ai',
+        declaration: { sourceName: 'checkout.ai', line: 1, column: 1, endLine: 20, endColumn: 1 },
         participants: [{ id: 'customer', localId: 'customer', label: 'Customer', kind: 'local', type: 'Actor', attributes: {} }],
         steps: [{
           id: 'step-1', ordinal: 1, source: 'customer', target: 'api', label: 'checkout',
@@ -135,6 +136,7 @@ describe('shared transport contracts', () => {
       .toMatchObject({ state: {
         flowDiagrams: [{
           id: 'checkout',
+          declaration: { sourceName: 'checkout.ai', line: 1, column: 1 },
           steps: [{ ordinal: 1, codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout' }],
           body: [{ kind: 'condition', branches: [{ body: [{ kind: 'group', body: [{ kind: 'loop' }] }] }] }]
         }],

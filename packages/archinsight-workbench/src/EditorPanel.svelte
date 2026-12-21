@@ -57,7 +57,7 @@
   export let selectedFlowId: string | undefined = undefined;
   export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
-  export let onOpenFlowSequence: (flowId: string) => void = () => {};
+  export let onOpenFlowSource: (flowId: string) => void = () => {};
   export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
   export let onToggleFlowPlayback: () => void = () => {};
   export let onPreviousFlowStep: () => void = () => {};
@@ -165,7 +165,7 @@
         {selectedFlowId}
         {sequenceFlow}
         {onSelectFlow}
-        {onOpenFlowSequence}
+        {onOpenFlowSource}
         {flowPlaybackState}
         {onToggleFlowPlayback}
         {onPreviousFlowStep}

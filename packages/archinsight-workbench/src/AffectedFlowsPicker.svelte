@@ -5,7 +5,7 @@
 
   export let impacts: readonly FlowInfrastructureImpact[] = [];
   export let onSelect: (flowId: string) => void = () => {};
-  export let onOpenSequence: (flowId: string) => void = () => {};
+  export let onOpenSource: (flowId: string) => void = () => {};
   export let onClose: () => void = () => {};
 
   let host: HTMLDivElement;
@@ -44,7 +44,7 @@
           <small class="archinsight-picker__muted">{impact.environment ?? 'unknown environment'} · {impact.kinds.join(', ')} · steps {impact.ordinals.join(', ')}</small>
           <small class="impact-path">{impact.evidencePaths[0]?.join(' → ') ?? impact.infrastructureId}</small>
         </button>
-        <button aria-label={`Open ${impact.title} sequence diagram`} class="impact-sequence" title="Open sequence diagram" type="button" on:click={() => onOpenSequence(impact.flowId)}><span class="codicon codicon-list-ordered" aria-hidden="true"></span></button>
+        <button aria-label={`Go to ${impact.title} flow source`} class="impact-source" title="Go to flow source" type="button" on:click={() => onOpenSource(impact.flowId)}><span class="archinsight-picker__source-icon" aria-hidden="true">⌘</span></button>
       </div>
     {/each}
     {#if filtered.length === 0}<div class="archinsight-picker__message">No matching affected flows</div>{/if}
@@ -59,6 +59,6 @@
   .impact-row + .impact-row { margin-top: 3px; }
   .impact-choice { margin: 0; background: transparent; }
   .impact-path { max-width: 100%; overflow: hidden; color: var(--archinsight-muted, #aaa); text-overflow: ellipsis; white-space: nowrap; }
-  .impact-sequence { border: 0; border-left: 1px solid var(--archinsight-border, #454545); border-radius: 0 4px 4px 0; background: transparent; color: inherit; }
-  .impact-sequence:hover, .impact-sequence:focus-visible { background: var(--archinsight-control-hover-bg, #343434); }
+  .impact-source { border: 0; border-left: 1px solid var(--archinsight-border, #454545); border-radius: 0 4px 4px 0; background: transparent; color: inherit; }
+  .impact-source:hover, .impact-source:focus-visible { background: var(--archinsight-control-hover-bg, #343434); }
 </style>

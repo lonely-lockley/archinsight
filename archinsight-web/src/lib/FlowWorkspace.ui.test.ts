@@ -11,6 +11,7 @@ const flow: FlowSequenceDiagram = {
   title: 'Checkout',
   description: 'Place an order',
   sourceIdentity: 'checkout.ai',
+  declaration: { sourceName: 'checkout.ai', line: 3, column: 1, endLine: 24, endColumn: 1 },
   participants: [
     { id: 'customer', localId: 'customer', label: 'Customer', kind: 'local', type: 'Actor', attributes: {} },
     { id: 'api', localId: 'api', label: 'API', kind: 'imported', type: 'Component', elementId: 'shop/api', attributes: {} }
@@ -31,8 +32,9 @@ describe('flow workspace UI', () => {
   it('opens the searchable flow picker from a connection without adding a toolbar button', async () => {
     const target = document.createElement('div');
     document.body.append(target);
+    const onOpenDeclaration = vi.fn();
     const edgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('edge', ['wire'])}" class="edge ${flowClassToken(flow.id)} ${flowStepClassToken(flow.id, 1, 'forward')}"><path d="M0 15 L100 15" /></g></svg>`;
-    const component = mount(WorkspaceEditor, { target, props: { ...workspaceProps([flow]), svg: edgeSvg } });
+    const component = mount(WorkspaceEditor, { target, props: { ...workspaceProps([flow]), svg: edgeSvg, onOpenDeclaration } });
     await tick();
 
     expect(target.querySelector('button[aria-label="Flows"]')).toBeNull();
@@ -49,6 +51,14 @@ describe('flow workspace UI', () => {
     target.querySelector<HTMLButtonElement>('button[aria-label="Close flow playback"]')?.click();
     await tick();
     expect(target.querySelector('section[aria-label="Flow playback: Checkout"]')).toBeNull();
+
+    target.querySelector('.archinsight-edge-hit-target')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 18 }));
+    await tick();
+    const source = target.querySelector<HTMLButtonElement>('button[aria-label="Go to Checkout flow source"]');
+    expect(source?.textContent?.trim()).toBe('⌘');
+    source?.click();
+    expect(onOpenDeclaration).toHaveBeenCalledWith(flow.declaration);
+    await waitFor(() => target.querySelector('.svg-host svg')?.textContent?.includes('Customer') === true);
 
     await unmount(component);
   });
@@ -84,10 +94,11 @@ describe('flow workspace UI', () => {
     const target = document.createElement('div');
     document.body.append(target);
     const onSelectFlow = vi.fn();
+    const onOpenFlowSource = vi.fn();
     const infrastructureId = 'eu/redis';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 30"><g id="${renderIdentity('node', [infrastructureId])}" class="node archinsight-flow-impact"><rect width="100" height="30" /></g></svg>`;
     const component = mount(SvgPreviewPanel, { target, props: {
-      svg, flowDiagrams: [flow], onSelectFlow,
+      svg, flowDiagrams: [flow], onSelectFlow, onOpenFlowSource,
       quickActionMetadata: {
         [infrastructureId]: {
           elementId: infrastructureId, canonicalElementId: infrastructureId, title: 'Redis', hasChildren: false,
@@ -108,6 +119,13 @@ describe('flow workspace UI', () => {
     const picker = target.querySelector('[role="dialog"][aria-label="Affected flows"]');
     expect(picker?.textContent).toContain('Structural exposure, not a proven failure outcome');
     expect(picker?.textContent).toContain('eu · route · steps 1');
+    const source = target.querySelector<HTMLButtonElement>('button[aria-label="Go to Checkout flow source"]');
+    expect(source?.textContent?.trim()).toBe('⌘');
+    source?.click();
+    expect(onOpenFlowSource).toHaveBeenCalledWith(flow.id);
+
+    target.querySelector('rect')?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 40, clientY: 15 }));
+    await tick();
     target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
     expect(onSelectFlow).toHaveBeenCalledWith(flow.id);
 

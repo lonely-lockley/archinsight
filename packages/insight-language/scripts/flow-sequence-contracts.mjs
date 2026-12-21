@@ -89,6 +89,13 @@ const checkout = flowSequenceDiagram(result, "checkout");
 assert(checkout);
 assert.equal(checkout.title, "Checkout request");
 assert.equal(checkout.description, "Customer checkout interaction");
+assert.deepEqual(checkout.declaration, {
+  sourceName: "checkout-flow.ai",
+  line: 1,
+  column: 1,
+  endLine: 3,
+  endColumn: 9,
+});
 assert.deepEqual(checkout.participants.map(({ localId, label, kind }) => [localId, label, kind]), [
   ["api", "Public API", "imported"],
   ["worker", "Worker", "imported"],

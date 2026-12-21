@@ -107,3 +107,7 @@ button.archinsight-picker__option:focus-visible,
 .archinsight-picker__button:disabled {
   opacity: .45;
 }
+
+.archinsight-picker__source-icon {
+  font: 600 16px/1 system-ui, sans-serif;
+}

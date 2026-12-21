@@ -231,6 +231,17 @@
     flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
   }
 
+  function openFlowSource(flowId: string): void {
+    const diagram = flowDiagrams.find(({ id }) => id === flowId);
+    if (diagram === undefined) return;
+    onOpenDeclaration(diagram.declaration ?? {
+      sourceName: diagram.sourceIdentity,
+      line: 1,
+      column: 1,
+    });
+    void openFlowSequence(flowId);
+  }
+
   async function openFlowSequence(flowId: string): Promise<void> {
     const diagram = flowDiagrams.find(({ id }) => id === flowId);
     if (diagram === undefined) return;
@@ -396,7 +407,7 @@
       {sequenceFlow}
       flowPlaybackState={flowPlayback}
       onSelectFlow={selectFlow}
-      onOpenFlowSequence={openFlowSequence}
+      onOpenFlowSource={openFlowSource}
       onToggleFlowPlayback={toggleFlowPlayback}
       onPreviousFlowStep={previousFlowStep}
       onNextFlowStep={nextFlowStep}

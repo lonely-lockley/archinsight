@@ -8,7 +8,7 @@
   export let selectedFlowId: string | undefined = undefined;
   export let title = 'Flows';
   export let onSelect: (flowId: string | undefined) => void = () => {};
-  export let onOpenSequence: (flowId: string) => void = () => {};
+  export let onOpenSource: (flowId: string) => void = () => {};
   export let onClose: () => void = () => {};
 
   let host: HTMLDivElement;
@@ -61,8 +61,8 @@
           <span>{flow.title}</span>
           <small class="archinsight-picker__muted">{flow.id}{flow.description === undefined ? '' : ` · ${flow.description}`}</small>
         </button>
-        <button aria-label={`Open ${flow.title} sequence diagram`} class="flow-sequence" title="Open sequence diagram" type="button" on:click={() => onOpenSequence(flow.id)}>
-          <span class="codicon codicon-list-ordered" aria-hidden="true"></span>
+        <button aria-label={`Go to ${flow.title} flow source`} class="flow-source" title="Go to flow source" type="button" on:click={() => onOpenSource(flow.id)}>
+          <span class="archinsight-picker__source-icon" aria-hidden="true">⌘</span>
         </button>
       </div>
     {/each}
@@ -82,6 +82,6 @@
   .flow-option + .flow-option { margin-top: 3px; }
   .flow-option--selected { background: var(--archinsight-control-active-bg, #354436); }
   .flow-option .flow-choice { margin: 0; background: transparent; }
-  .flow-sequence { border: 0; border-left: 1px solid var(--archinsight-border, #454545); border-radius: 0 4px 4px 0; background: transparent; color: inherit; }
-  .flow-sequence:hover, .flow-sequence:focus-visible { background: var(--archinsight-control-hover-bg, #343434); }
+  .flow-source { border: 0; border-left: 1px solid var(--archinsight-border, #454545); border-radius: 0 4px 4px 0; background: transparent; color: inherit; }
+  .flow-source:hover, .flow-source:focus-visible { background: var(--archinsight-control-hover-bg, #343434); }
 </style>

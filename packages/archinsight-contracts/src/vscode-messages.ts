@@ -360,6 +360,7 @@ function flowSequenceDiagrams(value: unknown): readonly FlowSequenceDiagram[] {
       title: string(input.title, `${label}.title`),
       ...(input.description === undefined ? {} : { description: string(input.description, `${label}.description`) }),
       sourceIdentity: string(input.sourceIdentity, `${label}.sourceIdentity`),
+      ...(input.declaration === undefined ? {} : { declaration: sourceLocation(input.declaration, `${label}.declaration`) }),
       participants: array(input.participants, `${label}.participants`).map((participant, participantIndex) => {
         const participantLabel = `${label}.participants[${participantIndex}]`;
         const value = record(participant, participantLabel);

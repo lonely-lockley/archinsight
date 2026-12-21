@@ -106,6 +106,7 @@ export interface FlowSequenceDiagram {
   readonly title: string;
   readonly description?: string;
   readonly sourceIdentity: string;
+  readonly declaration?: SourceLocation;
   readonly participants: readonly FlowSequenceParticipant[];
   readonly steps: readonly FlowSequenceStep[];
   readonly body?: readonly FlowSequenceBodyItem[];
@@ -183,6 +184,7 @@ export function flowSequenceDiagram(
     title: flow.attributes.name?.[0] ?? flow.id,
     ...(flow.attributes.description?.[0] === undefined ? {} : { description: flow.attributes.description[0] }),
     sourceIdentity: flow.sourceIdentity,
+    ...(flow.declaration === undefined ? {} : { declaration: flow.declaration }),
     participants,
     steps,
     body: sequenceBody(flow.body, result, stepIds),

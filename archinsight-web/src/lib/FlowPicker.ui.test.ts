@@ -11,12 +11,12 @@ const flows: readonly FlowSequenceDiagram[] = [
 ];
 
 describe('FlowPicker', () => {
-  it('filters flows, starts playback, and opens the standalone sequence', async () => {
+  it('filters flows, starts playback, and opens the flow source', async () => {
     const target = document.createElement('div');
     document.body.append(target);
     const onSelect = vi.fn();
-    const onOpenSequence = vi.fn();
-    const component = mount(FlowPicker, { target, props: { flows, onSelect, onOpenSequence } });
+    const onOpenSource = vi.fn();
+    const component = mount(FlowPicker, { target, props: { flows, onSelect, onOpenSource } });
     await tick();
 
     const filter = target.querySelector<HTMLInputElement>('input[aria-label="Filter flows"]')!;
@@ -27,8 +27,10 @@ describe('FlowPicker', () => {
 
     target.querySelector<HTMLButtonElement>('[role="option"]')?.click();
     expect(onSelect).toHaveBeenCalledWith('refund');
-    target.querySelector<HTMLButtonElement>('button[aria-label="Open Refund sequence diagram"]')?.click();
-    expect(onOpenSequence).toHaveBeenCalledWith('refund');
+    const source = target.querySelector<HTMLButtonElement>('button[aria-label="Go to Refund flow source"]');
+    expect(source?.textContent?.trim()).toBe('⌘');
+    source?.click();
+    expect(onOpenSource).toHaveBeenCalledWith('refund');
 
     await unmount(component);
     target.remove();
