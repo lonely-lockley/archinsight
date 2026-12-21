@@ -61,6 +61,27 @@ import api from context application
 
 api -> ghost
 `),
+    source("structured-flow.ai", `
+flow structured
+    name = Structured interaction
+
+import api from context application
+import worker from context application
+
+condition
+    if = Work is available
+        group = Process work
+            loop = For each item
+                api -> worker
+                    call = process
+            condition
+                if = Checkout is required
+                    ref checkout
+                else
+                    ref structured
+    else
+        ref drift
+`),
   ],
 });
 
@@ -114,8 +135,26 @@ assert.equal(drift.participants[1].card.light.fill, "#999999");
 assert.equal(drift.steps[0].conformance, "unresolved");
 assert.equal(drift.steps[0].label, "", "an interaction without codeSymbol must not fall back to its operator");
 assert.equal(drift.steps[0].codeSymbol, undefined);
+
+const structured = flowSequenceDiagram(result, "structured");
+assert(structured);
+assert.equal(structured.steps.length, 1);
+const structuredCondition = structured.body[0];
+assert.equal(structuredCondition.kind, "condition");
+const structuredGroup = structuredCondition.branches[0].body[0];
+assert.equal(structuredGroup.kind, "group");
+const structuredLoop = structuredGroup.body[0];
+assert.equal(structuredLoop.kind, "loop");
+assert.deepEqual(structuredLoop.body, [{ kind: "interaction", stepId: structured.steps[0].id }]);
+const nestedCondition = structuredGroup.body[1];
+assert.equal(nestedCondition.kind, "condition");
+assert.deepEqual(nestedCondition.branches.map(({ kind, body }) => [kind, body[0].kind, body[0].title]), [
+  ["if", "reference", "Checkout request"],
+  ["else", "reference", "Structured interaction"],
+]);
+assert.equal(structuredCondition.branches[1].body[0].title, "drift");
 assert.equal(flowSequenceDiagram(result, "absent"), undefined);
-assert.deepEqual(flowSequenceDiagrams(result).map(({ id }) => id), ["checkout", "drift"]);
+assert.deepEqual(flowSequenceDiagrams(result).map(({ id }) => id), ["checkout", "drift", "structured"]);
 
 console.log("flow sequence contracts passed");
 

@@ -278,6 +278,58 @@ export interface LinkedFlowInteraction {
   readonly conformance: "matched" | "missing" | "ambiguous" | "local" | "unresolved";
 }
 
+export type LinkedFlowBodyItem =
+  | LinkedFlowInteractionItem
+  | LinkedFlowGroup
+  | LinkedFlowLoop
+  | LinkedFlowCondition
+  | LinkedFlowReference;
+
+export interface LinkedFlowInteractionItem {
+  readonly kind: "interaction";
+  readonly interactionId: LinkedFlowInteractionId;
+}
+
+export interface LinkedFlowGroup {
+  readonly kind: "group";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly LinkedFlowBodyItem[];
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowLoop {
+  readonly kind: "loop";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly LinkedFlowBodyItem[];
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowConditionBranch {
+  readonly kind: "if" | "else-if" | "else";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly LinkedFlowBodyItem[];
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowCondition {
+  readonly kind: "condition";
+  readonly id: string;
+  readonly branches: readonly LinkedFlowConditionBranch[];
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowReference {
+  readonly kind: "reference";
+  readonly id: string;
+  readonly targetFlowId: string;
+  readonly targetSourceIdentity?: string;
+  readonly resolved: boolean;
+  readonly declaration?: SourceLocation;
+}
+
 export interface LinkedFlow {
   readonly id: string;
   readonly sourceIdentity: string;
@@ -285,6 +337,7 @@ export interface LinkedFlow {
   readonly attributes: Readonly<Record<string, readonly string[]>>;
   readonly participants: readonly LinkedFlowParticipant[];
   readonly interactions: readonly LinkedFlowInteraction[];
+  readonly body: readonly LinkedFlowBodyItem[];
 }
 
 export interface FlowEdgeParticipation {

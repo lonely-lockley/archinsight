@@ -1,5 +1,6 @@
 import { loadTechnologyIconSvg } from '@archinsight/icons';
 import type {
+  FlowSequenceBodyItem,
   FlowSequenceDiagram,
   FlowSequenceParticipant,
   FlowSequenceParticipantCard,
@@ -66,7 +67,8 @@ function renderSequenceSvg(
   const maxCardHeight = Math.max(MIN_CARD_HEIGHT, ...layouts.map(({ height }) => height));
   const topRankCenterY = MARGIN_Y + headingHeight + maxCardHeight / 2;
   const firstStepY = topRankCenterY + maxCardHeight / 2 + FIRST_STEP_GAP;
-  const stepAreaHeight = Math.max(1, diagram.steps.length) * STEP_HEIGHT;
+  const sequence = sequenceLayout(diagram);
+  const stepAreaHeight = Math.max(1, sequence.rowCount) * STEP_HEIGHT;
   const bottomRankCenterY = firstStepY + stepAreaHeight + BOTTOM_CARD_GAP + maxCardHeight / 2;
   const height = bottomRankCenterY + maxCardHeight / 2 + MARGIN_Y;
   const markerPrefix = safeDomId(renderId);
@@ -99,22 +101,156 @@ function renderSequenceSvg(
     const bottomY = bottomRankCenterY - layout.height / 2;
     parts.push(`<line class="flow-sequence-lifeline" x1="${layout.centerX}" y1="${topY + layout.height}" x2="${layout.centerX}" y2="${bottomY}" stroke="${palette.lifeline}" stroke-width="1" stroke-dasharray="5 5" />`);
   }
+  for (const frame of sequence.frames) {
+    parts.push(sequenceFrameSvg(frame, firstStepY, width, palette));
+  }
+  for (const reference of sequence.references) {
+    parts.push(sequenceReferenceSvg(reference, firstStepY, width, palette));
+  }
   for (const layout of positioned) {
     parts.push(participantCardSvg(layout, layout.centerX - layout.width / 2, topRankCenterY - layout.height / 2, 'top'));
     parts.push(participantCardSvg(layout, layout.centerX - layout.width / 2, bottomRankCenterY - layout.height / 2, 'bottom'));
   }
   diagram.steps.forEach((step, index) => {
+    const row = sequence.stepRows.get(step.id) ?? index;
     parts.push(stepSvg(
       step,
       participantX.get(step.source)!,
       participantX.get(step.target)!,
-      firstStepY + index * STEP_HEIGHT,
+      firstStepY + row * STEP_HEIGHT,
       markerPrefix,
       palette,
     ));
   });
   parts.push('</svg>');
   return parts.join('');
+}
+
+interface SequenceFrameLayout {
+  readonly id: string;
+  readonly kind: 'group' | 'loop' | 'condition';
+  readonly label: string;
+  readonly depth: number;
+  readonly startRow: number;
+  readonly endRow: number;
+  readonly branchRows: readonly { readonly row: number; readonly label: string }[];
+}
+
+interface SequenceReferenceLayout {
+  readonly id: string;
+  readonly row: number;
+  readonly depth: number;
+  readonly title: string;
+  readonly resolved: boolean;
+}
+
+function sequenceLayout(diagram: FlowSequenceDiagram): {
+  readonly rowCount: number;
+  readonly stepRows: ReadonlyMap<string, number>;
+  readonly frames: readonly SequenceFrameLayout[];
+  readonly references: readonly SequenceReferenceLayout[];
+} {
+  const stepRows = new Map<string, number>();
+  const frames: SequenceFrameLayout[] = [];
+  const references: SequenceReferenceLayout[] = [];
+  let row = 0;
+  const visit = (items: readonly FlowSequenceBodyItem[], depth: number): void => {
+    for (const item of items) {
+      if (item.kind === 'interaction') {
+        stepRows.set(item.stepId, row++);
+        continue;
+      }
+      if (item.kind === 'reference') {
+        references.push({ id: item.id, row: row++, depth, title: item.title, resolved: item.resolved });
+        continue;
+      }
+      const startRow = row++;
+      if (item.kind === 'group' || item.kind === 'loop') {
+        visit(item.body, depth + 1);
+        frames.push({
+          id: item.id,
+          kind: item.kind,
+          label: item.label,
+          depth,
+          startRow,
+          endRow: Math.max(startRow, row - 1),
+          branchRows: [],
+        });
+        continue;
+      }
+      const branchRows: { row: number; label: string }[] = [];
+      item.branches.forEach((branch) => {
+        const branchRow = row++;
+        branchRows.push({
+          row: branchRow,
+          label: branch.kind === 'else'
+            ? 'else'
+            : `${branch.kind === 'else-if' ? 'else if' : 'if'}: ${branch.label}`,
+        });
+        visit(branch.body, depth + 1);
+      });
+      frames.push({
+        id: item.id,
+        kind: 'condition',
+        label: '',
+        depth,
+        startRow,
+        endRow: Math.max(startRow, row - 1),
+        branchRows,
+      });
+    }
+  };
+  const body = diagram.body ?? diagram.steps.map(({ id }) => ({ kind: 'interaction' as const, stepId: id }));
+  visit(body, 0);
+  for (const step of diagram.steps) {
+    if (!stepRows.has(step.id)) stepRows.set(step.id, row++);
+  }
+  return {
+    rowCount: row,
+    stepRows,
+    frames: [...frames].sort((left, right) => left.depth - right.depth || left.startRow - right.startRow),
+    references,
+  };
+}
+
+function sequenceFrameSvg(
+  frame: SequenceFrameLayout,
+  firstRowY: number,
+  width: number,
+  palette: DiagramPalette,
+): string {
+  const inset = MARGIN_X + frame.depth * 8;
+  const top = firstRowY + frame.startRow * STEP_HEIGHT - 22;
+  const bottom = firstRowY + frame.endRow * STEP_HEIGHT + 22;
+  const frameWidth = width - inset * 2;
+  const parts = [
+    `<g id="flow-frame-${safeDomId(frame.id)}" class="flow-sequence-frame flow-sequence-frame-${frame.kind}">`,
+    `<rect x="${number(inset)}" y="${number(top)}" width="${number(frameWidth)}" height="${number(bottom - top)}" rx="4" fill="none" stroke="${palette.lifeline}" stroke-width="1" />`,
+    `<text x="${number(inset + 8)}" y="${number(top + 15)}" font-family="${FONT_FAMILY}" font-size="10" font-weight="bold" fill="${palette.muted}">${escapeText(frame.label === '' ? frame.kind : `${frame.kind}: ${frame.label}`)}</text>`,
+  ];
+  for (const branch of frame.branchRows) {
+    const y = firstRowY + branch.row * STEP_HEIGHT - 20;
+    parts.push(`<line x1="${number(inset)}" y1="${number(y)}" x2="${number(inset + frameWidth)}" y2="${number(y)}" stroke="${palette.lifeline}" stroke-width="1" stroke-dasharray="4 4" />`);
+    parts.push(`<text x="${number(inset + 8)}" y="${number(y + 15)}" font-family="${FONT_FAMILY}" font-size="10" fill="${palette.muted}">${escapeText(branch.label)}</text>`);
+  }
+  parts.push('</g>');
+  return parts.join('');
+}
+
+function sequenceReferenceSvg(
+  reference: SequenceReferenceLayout,
+  firstRowY: number,
+  width: number,
+  palette: DiagramPalette,
+): string {
+  const inset = MARGIN_X + reference.depth * 8;
+  const y = firstRowY + reference.row * STEP_HEIGHT - 17;
+  return [
+    `<g id="flow-reference-${safeDomId(reference.id)}" class="flow-sequence-reference${reference.resolved ? '' : ' flow-sequence-reference-unresolved'}">`,
+    `<rect x="${number(inset)}" y="${number(y)}" width="${number(width - inset * 2)}" height="34" rx="4" fill="none" stroke="${reference.resolved ? palette.message : palette.warning}" stroke-width="1.5" />`,
+    `<text x="${number(width / 2)}" y="${number(y + 21)}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="11" font-weight="bold" fill="${reference.resolved ? palette.message : palette.warning}">${escapeText(`ref: ${reference.title}`)}</text>`,
+    '</g>',
+  ].join('');
 }
 
 function participantCardSvg(

@@ -14,6 +14,8 @@ const cases = [
   highlightsContextDeclarationWhileTyping,
   highlightsEnvironmentDeclarationAndImports,
   highlightsFlowDeclarationAndInteractions,
+  highlightsNestedFlowControls,
+  highlightsControlNamedAttributesAsPropertiesOutsideFlows,
   highlightsAbstractTypeModifier,
   highlightsAttributeNamesWhenValueIsInvalid,
   highlightsAnnotationNameWithoutAnnotationValue,
@@ -148,6 +150,38 @@ customer <- storefront
   assertToken(tokens, "checkout", "variable", ["declaration"]);
   assertToken(tokens, "->", "operator");
   assertToken(tokens, "<-", "operator");
+}
+
+function highlightsNestedFlowControls() {
+  const tokens = tokensByText(`flow checkout
+
+condition
+    if = Session exists
+        group = Load project
+            loop = For each source
+                ref authenticate
+    elseIf = Session expired
+        ref refresh_session
+    else
+        ref authenticate
+`);
+
+  for (const keyword of ["condition", "if = ", "group = ", "loop = ", "ref", "elseIf = ", "else"]) {
+    assertToken(tokens, keyword, "keyword");
+  }
+  for (const label of ["Session exists", "Load project", "For each source", "Session expired"]) {
+    assertToken(tokens, label, "string");
+  }
+}
+
+function highlightsControlNamedAttributesAsPropertiesOutsideFlows() {
+  const tokens = tokensByText(`context demo
+
+system app
+    group = Platform
+`);
+
+  assertToken(tokens, "group", "property");
 }
 
 function highlightsAbstractTypeModifier() {

@@ -22,6 +22,7 @@ const cases = [
   flowCompletionFiltersTargetsUsingCustomWireTypes,
   flowCompletionSuggestsOnlyTheSelectedWireAttributes,
   flowCompletionSuggestsUnassignedRootMetadata,
+  flowCompletionSuggestsRecursiveControlItems,
   contextBodySuggestsExternalPrefixOperatorAtLineStart,
   contextBodySuggestsObjectExtensionAtLineStart,
   annotationCompletionWorksAfterAtPrefix,
@@ -255,6 +256,29 @@ function flowCompletionSuggestsForwardAndReverseWireOperators() {
 
   const targets = itemLabels(completeAtMarker("flow checkout\n\nstorefront <- __CURSOR__", { indexedIdentifiers }));
   assert.deepEqual([...targets].sort(), ["payments", "storefront"]);
+}
+
+function flowCompletionSuggestsRecursiveControlItems() {
+  const nested = itemLabels(completeAtMarker(`flow checkout
+
+condition
+    if = Session exists
+        group = Load project
+            loop = For each source
+                __CURSOR__`));
+  for (const expected of ["group =", "loop =", "condition", "ref"]) {
+    assert(nested.has(expected), `${expected} missing from ${[...nested].join(", ")}`);
+  }
+
+  const branches = itemLabels(completeAtMarker(`flow checkout
+
+condition
+    if = Session exists
+        ref login
+    __CURSOR__`));
+  for (const expected of ["if =", "elseIf =", "else"]) {
+    assert(branches.has(expected), `${expected} missing from ${[...branches].join(", ")}`);
+  }
 }
 
 function flowCompletionFiltersTargetsUsingCustomWireTypes() {

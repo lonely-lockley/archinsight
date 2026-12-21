@@ -24,9 +24,48 @@ flowFile
 flowTopLevelItem
     : namedImportDeclaration
     | annotatedObjectDeclaration
-    | relationInvocation
-    | invalidRelationInvocation
+    | flowBodyItem
     | trivia
+    ;
+
+flowBodyItem
+    : relationInvocation
+    | invalidRelationInvocation
+    | flowGroup
+    | flowLoop
+    | flowCondition
+    | flowReference
+    | trivia
+    ;
+
+flowBody
+    : INDENT flowBodyItem* DEDENT
+    ;
+
+flowGroup
+    : GROUP_VALUE_START textValue EOL flowBody?
+    ;
+
+flowLoop
+    : LOOP_VALUE_START textValue EOL flowBody?
+    ;
+
+flowCondition
+    : CONDITION EOL flowConditionBody?
+    ;
+
+flowConditionBody
+    : INDENT (flowConditionBranch | trivia)* DEDENT
+    ;
+
+flowConditionBranch
+    : IF_VALUE_START textValue EOL flowBody?
+    | ELSEIF_VALUE_START textValue EOL flowBody?
+    | ELSE EOL flowBody?
+    ;
+
+flowReference
+    : REF flowDeclarationName EOL
     ;
 
 environmentFile
@@ -356,6 +395,12 @@ identifier
     : IDENTIFIER
     | PROJECT
     | PROJECTION
+    | GROUP
+    | LOOP
+    | CONDITION
+    | IF
+    | ELSE
+    | REF
     ;
 
 contextDeclarationName

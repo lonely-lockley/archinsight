@@ -164,6 +164,49 @@ describe('flow sequence renderer', () => {
     expect(response).toContain('marker-end="url(#reply-reply-arrow)"');
     expect(response).not.toContain('flow-sequence-step-source');
   });
+
+  it('renders arbitrarily nested groups, loops, conditions, and leaf flow references', async () => {
+    const renderer = await createFlowSequenceRenderer({ theme: 'light' });
+    const { svg } = await renderer.render({
+      diagram: {
+        ...diagram,
+        body: [{
+          kind: 'condition', id: 'outer-condition', branches: [{
+            kind: 'if', id: 'has-session', label: 'Session exists', body: [{
+              kind: 'group', id: 'load-project', label: 'Load project', body: [{
+                kind: 'loop', id: 'each-source', label: 'For each source', body: [
+                  { kind: 'interaction', stepId: 'one' },
+                  {
+                    kind: 'condition', id: 'nested-condition', branches: [
+                      { kind: 'if', id: 'needs-worker', label: 'Worker is required', body: [{ kind: 'interaction', stepId: 'two' }] },
+                      { kind: 'else-if', id: 'needs-login', label: 'Login is required', body: [{ kind: 'reference', id: 'login-reference', targetFlowId: 'login', title: 'OIDC login', resolved: true }] },
+                      { kind: 'else', id: 'fallback', label: '', body: [{ kind: 'reference', id: 'missing-reference', targetFlowId: 'missing', title: 'missing', resolved: false }] }
+                    ]
+                  }
+                ]
+              }]
+            }]
+          }, {
+            kind: 'else', id: 'no-session', label: '', body: [{ kind: 'reference', id: 'session-reference', targetFlowId: 'login', title: 'OIDC login', resolved: true }]
+          }]
+        }]
+      },
+      renderId: 'nested'
+    });
+
+    expect(svg).toContain('id="flow-frame-outer-condition"');
+    expect(svg).toContain('class="flow-sequence-frame flow-sequence-frame-group"');
+    expect(svg).toContain('group: Load project');
+    expect(svg).toContain('class="flow-sequence-frame flow-sequence-frame-loop"');
+    expect(svg).toContain('loop: For each source');
+    expect(svg).toContain('if: Session exists');
+    expect(svg).toContain('else if: Login is required');
+    expect(svg).toContain('id="flow-reference-login-reference"');
+    expect(svg).toContain('ref: OIDC login');
+    expect(svg).toContain('flow-sequence-reference-unresolved');
+    expect(svg).not.toContain('condition: condition');
+    expect(svg.indexOf('1. submitCheckout')).toBeLessThan(svg.indexOf('2. processOrder'));
+  });
 });
 
 function participant(

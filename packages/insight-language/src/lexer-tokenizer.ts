@@ -5,6 +5,7 @@ import { LexerState } from "./runtime/layout-lexer-helper.js";
 export interface InsightLineLexerState {
   readonly textOpen: boolean;
   readonly indentation: number;
+  readonly rootRole?: "flow" | "other";
 }
 
 export interface InsightLineToken {
@@ -32,7 +33,7 @@ export function tokenizeInsightLine(
   const lexer = new InsightLexer(CharStream.fromString(prefixedLine));
   lexer.removeErrorListeners();
   lexer.enableSingleLineMode();
-  lexer.restoreState(new LexerState(state.textOpen, state.indentation));
+  lexer.restoreState(new LexerState(state.textOpen, state.indentation, state.rootRole));
 
   const tokens: InsightLineToken[] = [];
   while (true) {
@@ -61,6 +62,7 @@ export function tokenizeInsightLine(
     endState: {
       textOpen: snapshot.textOpen,
       indentation: nextIndentation(state, snapshot.textOpen, indentationLevel(line)),
+      ...(snapshot.rootRole === undefined ? {} : { rootRole: snapshot.rootRole }),
     },
   };
 }

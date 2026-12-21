@@ -9,6 +9,8 @@ const cases = [
   emitsTextBoundariesAndBalancesIndentationAtEof,
   emitsSiblingEnumValuesWithoutNestedBlocks,
   preservesOpenTextBetweenIncrementalLines,
+  closesFlowControlLabelsAtTheEndOfAnIncrementalLine,
+  keepsControlLikeAssignmentsOutsideFlowFiles,
   keepsSyntheticTextBoundaryTokensOnValueLine,
 ];
 
@@ -120,6 +122,43 @@ function preservesOpenTextBetweenIncrementalLines() {
   ]);
   assert.equal(nextEntry.state.textOpen, false);
   assert.equal(nextEntry.state.indentation, 1);
+}
+
+function closesFlowControlLabelsAtTheEndOfAnIncrementalLine() {
+  const groupLine = tokenizeLine("    group = Load project", new LexerState(false, 1, "flow"));
+
+  assert.deepEqual(groupLine.tokens, [
+    "EOL:\n",
+    "GROUP_VALUE_START:group = ",
+    "WRAP:<WRAP>",
+    "TEXT:Load project",
+    "UNWRAP:<UNWRAP>",
+  ]);
+  assert.equal(groupLine.state.textOpen, false);
+  assert.equal(groupLine.state.indentation, 1);
+}
+
+function keepsControlLikeAssignmentsOutsideFlowFiles() {
+  assert.deepEqual(tokenize(`context demo
+
+system app
+    group = Platform
+`.trimStart()), [
+    "CONTEXT:context",
+    "IDENTIFIER:demo",
+    "EOL:\n",
+    "IDENTIFIER:system",
+    "IDENTIFIER:app",
+    "EOL:\n",
+    "INDENT:<INDENT>",
+    "GROUP:group",
+    "EQ:= ",
+    "WRAP:<WRAP>",
+    "TEXT:Platform",
+    "UNWRAP:<UNWRAP>",
+    "EOL:\n",
+    "DEDENT:<DEDENT>",
+  ]);
 }
 
 function keepsSyntheticTextBoundaryTokensOnValueLine() {

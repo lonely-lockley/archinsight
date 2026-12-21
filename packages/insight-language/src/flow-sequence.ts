@@ -1,6 +1,7 @@
 import type {
   LinkedElement,
   LinkedFlowInteraction,
+  LinkedFlowBodyItem,
   LinkedFlowParticipant,
   LinkProjectResult,
   ResolvedPresentation,
@@ -58,6 +59,48 @@ export interface FlowSequenceStep {
   readonly attributes: Readonly<Record<string, readonly string[]>>;
 }
 
+export type FlowSequenceBodyItem =
+  | { readonly kind: "interaction"; readonly stepId: string }
+  | FlowSequenceGroup
+  | FlowSequenceLoop
+  | FlowSequenceCondition
+  | FlowSequenceReference;
+
+export interface FlowSequenceGroup {
+  readonly kind: "group";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly FlowSequenceBodyItem[];
+}
+
+export interface FlowSequenceLoop {
+  readonly kind: "loop";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly FlowSequenceBodyItem[];
+}
+
+export interface FlowSequenceConditionBranch {
+  readonly kind: "if" | "else-if" | "else";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly FlowSequenceBodyItem[];
+}
+
+export interface FlowSequenceCondition {
+  readonly kind: "condition";
+  readonly id: string;
+  readonly branches: readonly FlowSequenceConditionBranch[];
+}
+
+export interface FlowSequenceReference {
+  readonly kind: "reference";
+  readonly id: string;
+  readonly targetFlowId: string;
+  readonly title: string;
+  readonly resolved: boolean;
+}
+
 export interface FlowSequenceDiagram {
   readonly id: string;
   readonly title: string;
@@ -65,6 +108,7 @@ export interface FlowSequenceDiagram {
   readonly sourceIdentity: string;
   readonly participants: readonly FlowSequenceParticipant[];
   readonly steps: readonly FlowSequenceStep[];
+  readonly body?: readonly FlowSequenceBodyItem[];
 }
 
 export function flowSequenceDiagrams(result: LinkProjectResult): readonly FlowSequenceDiagram[] {
@@ -133,6 +177,7 @@ export function flowSequenceDiagram(
     ...(interaction.declaration === undefined ? {} : { declaration: interaction.declaration }),
     attributes: interaction.attributes,
   }));
+  const stepIds = new Set(steps.map(({ id }) => id));
   return {
     id: flow.id,
     title: flow.attributes.name?.[0] ?? flow.id,
@@ -140,7 +185,43 @@ export function flowSequenceDiagram(
     sourceIdentity: flow.sourceIdentity,
     participants,
     steps,
+    body: sequenceBody(flow.body, result, stepIds),
   };
+}
+
+function sequenceBody(
+  body: readonly LinkedFlowBodyItem[],
+  result: LinkProjectResult,
+  stepIds: ReadonlySet<string>,
+): readonly FlowSequenceBodyItem[] {
+  return body.flatMap((item): readonly FlowSequenceBodyItem[] => {
+    if (item.kind === "interaction") {
+      return stepIds.has(item.interactionId) ? [{ kind: "interaction", stepId: item.interactionId }] : [];
+    }
+    if (item.kind === "group" || item.kind === "loop") {
+      return [{ kind: item.kind, id: item.id, label: item.label, body: sequenceBody(item.body, result, stepIds) }];
+    }
+    if (item.kind === "condition") {
+      return [{
+        kind: "condition",
+        id: item.id,
+        branches: item.branches.map((branch) => ({
+          kind: branch.kind,
+          id: branch.id,
+          label: branch.label,
+          body: sequenceBody(branch.body, result, stepIds),
+        })),
+      }];
+    }
+    const target = result.flows.find(({ id }) => id === item.targetFlowId);
+    return [{
+      kind: "reference",
+      id: item.id,
+      targetFlowId: item.targetFlowId,
+      title: target?.attributes.name?.[0] ?? item.targetFlowId,
+      resolved: item.resolved,
+    }];
+  });
 }
 
 function participantCard(

@@ -124,9 +124,12 @@ test('technology icon annotation is highlighted and has a supported picker comma
     command === 'archinsight.selectTechnologyIcon' && title.endsWith('Select Technology Icon')));
 });
 
-test('flow roots and reverse flow operators are highlighted', () => {
+test('flow roots, structural controls, and reverse flow operators are highlighted', () => {
   const grammar = json('syntaxes/insight.tmLanguage.json');
-  assert(grammar.repository.keywords.patterns.some(({ match }) => match.includes('flow')));
+  const keywords = grammar.repository.keywords.patterns.map(({ match }) => match).join('\n');
+  for (const keyword of ['flow', 'group', 'loop', 'condition', 'if', 'elseIf', 'else', 'ref']) {
+    assert(keywords.includes(keyword), `${keyword} must be highlighted`);
+  }
   assert(grammar.repository.operators.patterns.some(({ match }) => match.includes('<~')));
 });
 

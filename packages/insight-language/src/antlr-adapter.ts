@@ -17,6 +17,7 @@ import {
 } from "./document-aggregate.js";
 import {
   childrenOf,
+  descendantsByRule,
   directChildrenByRule,
   firstChildByRule,
   firstDescendantByRule,
@@ -359,7 +360,8 @@ function processFlowItem(
     processElementDeclaration(object, "Element", "Element", cursorOffset, cursor, typeSystem, state, ruleNames);
     return;
   }
-  const relation = firstChildByRule(item, "relationInvocation", ruleNames);
+  const relation = descendantsByRule(item, "relationInvocation", ruleNames)
+    .find((candidate) => contains(candidate, cursorOffset, cursor));
   if (relation === undefined || !contains(relation, cursorOffset, cursor)) return;
   const terms = directChildrenByRule(relation, "relationTerm", ruleNames);
   const leftReference = terms[0] === undefined ? undefined : firstChildByRule(terms[0], "relationReference", ruleNames);

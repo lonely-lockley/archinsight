@@ -172,6 +172,79 @@ system shop
 assert.equal(changedWire.result.flows[0].interactions[0].conformance, "missing");
 assert(changedWire.relinkedSources.has("checkout-flow.ai"));
 
+const structured = linkProject({
+  snapshot: coreLanguageSnapshot,
+  sources: [
+    ...resultSourceSubset(),
+    source("structured-flow.ai", `
+flow structured
+    name = Structured flow
+
+import checkout_controller from context commerce as storefront
+import payment_adapter from context billing as payments
+
+condition
+    if = Session exists
+        group = Load project
+            loop = For each source
+                storefront -> payments
+                    call = authorize
+            condition
+                if = Project is active
+                    ref checkout
+                elseIf = Project needs refresh
+                    storefront <- payments
+                        call = authorize
+                else
+                    ref structured
+    else
+        ref checkout
+`),
+  ],
+});
+const structuredFlow = structured.flows.find(({ id }) => id === "structured");
+assert(structuredFlow);
+assert.deepEqual(structuredFlow.interactions.map(({ ordinal, authoredOperator }) => [ordinal, authoredOperator]), [
+  [1, "->"],
+  [2, "<-"],
+]);
+const outerCondition = structuredFlow.body[0];
+assert.equal(outerCondition.kind, "condition");
+assert.equal(outerCondition.branches.length, 2);
+assert.equal(outerCondition.branches[0].kind, "if");
+const group = outerCondition.branches[0].body[0];
+assert.equal(group.kind, "group");
+const loop = group.body[0];
+assert.equal(loop.kind, "loop");
+assert.equal(loop.body[0].kind, "interaction");
+const nestedCondition = group.body[1];
+assert.equal(nestedCondition.kind, "condition");
+assert.deepEqual(nestedCondition.branches.map(({ kind, label }) => [kind, label]), [
+  ["if", "Project is active"],
+  ["else-if", "Project needs refresh"],
+  ["else", ""],
+]);
+assert.equal(nestedCondition.branches[0].body[0].kind, "reference");
+assert.equal(nestedCondition.branches[0].body[0].resolved, true);
+assert.equal(nestedCondition.branches[2].body[0].targetFlowId, "structured", "self references remain finite leaf nodes");
+
+const invalidStructure = linkProject({
+  snapshot: coreLanguageSnapshot,
+  sources: [source("invalid-structure.ai", `
+flow invalid_structure
+
+condition
+    else
+        ref missing_flow
+    if = Too late
+`)],
+});
+assert.deepEqual(invalidStructure.diagnostics.filter(({ code }) => code.startsWith("FLOW_CONDITION_") || code === "FLOW_REFERENCE_NOT_FOUND").map(({ code }) => code), [
+  "FLOW_CONDITION_IF_REQUIRED",
+  "FLOW_CONDITION_ELSE_MUST_BE_LAST",
+  "FLOW_REFERENCE_NOT_FOUND",
+]);
+
 const invalid = linkProject({
   snapshot: coreLanguageSnapshot,
   sources: [

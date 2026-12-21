@@ -7,6 +7,7 @@ import type {
   LinkedAnnotation,
   LinkedImport,
   LinkedFlow,
+  LinkedFlowBodyItem,
   LinkedFlowInteraction,
   LinkedFlowParticipant,
   FlowEdgeParticipation,
@@ -103,6 +104,7 @@ interface ParsedFlow {
   readonly assignedScalarAttributes: Set<string>;
   readonly participants: ParsedFlowParticipant[];
   readonly interactions: ParsedFlowInteraction[];
+  readonly body: ParsedFlowBodyItem[];
   readonly line: number;
   readonly column: number;
   readonly endLine?: number;
@@ -137,6 +139,53 @@ interface ParsedFlowInteraction {
   readonly assignedScalarAttributes: Set<string>;
   readonly leftPosition: SourcePosition;
   readonly rightPosition: SourcePosition;
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+}
+
+type ParsedFlowBodyItem =
+  | { readonly kind: "interaction"; readonly interaction: ParsedFlowInteraction }
+  | ParsedFlowGroup
+  | ParsedFlowLoop
+  | ParsedFlowCondition
+  | ParsedFlowReference;
+
+interface ParsedFlowBlock {
+  readonly label: string;
+  readonly body: readonly ParsedFlowBodyItem[];
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+}
+
+interface ParsedFlowGroup extends ParsedFlowBlock {
+  readonly kind: "group";
+}
+
+interface ParsedFlowLoop extends ParsedFlowBlock {
+  readonly kind: "loop";
+}
+
+interface ParsedFlowConditionBranch extends ParsedFlowBlock {
+  readonly kind: "if" | "else-if" | "else";
+}
+
+interface ParsedFlowCondition {
+  readonly kind: "condition";
+  readonly branches: readonly ParsedFlowConditionBranch[];
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+}
+
+interface ParsedFlowReference {
+  readonly kind: "reference";
+  readonly targetFlowId: string;
+  readonly targetPosition: SourcePosition;
   readonly line: number;
   readonly column: number;
   readonly endLine?: number;
@@ -1135,8 +1184,6 @@ function linkFlows(
   for (const document of documents) {
     const parsed = document.flow;
     if (parsed === undefined) continue;
-    const flowType = typeSystem.findConstructor("flow", NOTHING)?.ownerType ?? "Flow";
-    validateFlowScalarAttributes(parsed, flowType, parsed.scalarAttributes, typeSystem, diagnostics);
     const previous = flowIds.get(parsed.id);
     if (previous !== undefined) {
       diagnostics.push({
@@ -1148,6 +1195,12 @@ function linkFlows(
     } else {
       flowIds.set(parsed.id, parsed);
     }
+  }
+  for (const document of documents) {
+    const parsed = document.flow;
+    if (parsed === undefined) continue;
+    const flowType = typeSystem.findConstructor("flow", NOTHING)?.ownerType ?? "Flow";
+    validateFlowScalarAttributes(parsed, flowType, parsed.scalarAttributes, typeSystem, diagnostics);
     const participantMap = new Map<string, ResolvedFlowEndpoint>();
     const participants: LinkedFlowParticipant[] = [];
     for (const item of importsBySource.get(parsed.sourceName) ?? []) {
@@ -1220,6 +1273,7 @@ function linkFlows(
       });
     }
     const interactions: LinkedFlowInteraction[] = [];
+    const linkedInteractionByParsed = new Map<ParsedFlowInteraction, LinkedFlowInteraction>();
     for (const [index, interaction] of parsed.interactions.entries()) {
       const left = resolveFlowEndpoint(interaction.leftId, interaction.leftPosition, participantMap, parsed, diagnostics);
       const right = resolveFlowEndpoint(interaction.rightId, interaction.rightPosition, participantMap, parsed, diagnostics);
@@ -1318,6 +1372,7 @@ function linkFlows(
         conformance,
       };
       interactions.push(linked);
+      linkedInteractionByParsed.set(interaction, linked);
       if (conformance === "matched") {
         const edgeId = candidateEdges[0]!.id;
         const values = participations.get(edgeId) ?? [];
@@ -1337,12 +1392,101 @@ function linkFlows(
       attributes: scalarAttributeSnapshot(parsed.scalarAttributes),
       participants,
       interactions,
+      body: linkFlowBody(parsed.body, parsed, linkedInteractionByParsed, flowIds, diagnostics),
     });
   }
   return {
     flows,
     participationsByEdge: Object.fromEntries([...participations].map(([edgeId, values]) => [edgeId, values])),
   };
+}
+
+function linkFlowBody(
+  body: readonly ParsedFlowBodyItem[],
+  owner: ParsedFlow,
+  interactions: ReadonlyMap<ParsedFlowInteraction, LinkedFlowInteraction>,
+  flowsById: ReadonlyMap<string, ParsedFlow>,
+  diagnostics: LanguageDiagnostic[],
+): readonly LinkedFlowBodyItem[] {
+  return body.flatMap((item): readonly LinkedFlowBodyItem[] => {
+    if (item.kind === "interaction") {
+      const linked = interactions.get(item.interaction);
+      return linked === undefined ? [] : [{ kind: "interaction", interactionId: linked.id }];
+    }
+    if (item.kind === "group" || item.kind === "loop") {
+      return [{
+        kind: item.kind,
+        id: linkedOpaqueId(`flow-${item.kind}`, [owner.sourceName, item.line, item.column, item.label]),
+        label: item.label,
+        body: linkFlowBody(item.body, owner, interactions, flowsById, diagnostics),
+        declaration: sourceLocation(owner.sourceName, item),
+      }];
+    }
+    if (item.kind === "condition") {
+      validateFlowCondition(item, owner, diagnostics);
+      return [{
+        kind: "condition",
+        id: linkedOpaqueId("flow-condition", [owner.sourceName, item.line, item.column]),
+        branches: item.branches.map((branch) => ({
+          kind: branch.kind,
+          id: linkedOpaqueId("flow-condition-branch", [owner.sourceName, branch.line, branch.column, branch.kind, branch.label]),
+          label: branch.label,
+          body: linkFlowBody(branch.body, owner, interactions, flowsById, diagnostics),
+          declaration: sourceLocation(owner.sourceName, branch),
+        })),
+        declaration: sourceLocation(owner.sourceName, item),
+      }];
+    }
+    const target = flowsById.get(item.targetFlowId);
+    if (target === undefined) {
+      diagnostics.push({
+        code: "FLOW_REFERENCE_NOT_FOUND",
+        message: `Referenced flow '${item.targetFlowId}' is not declared`,
+        sourceName: owner.sourceName,
+        ...item.targetPosition,
+      });
+    }
+    return [{
+      kind: "reference",
+      id: linkedOpaqueId("flow-reference", [owner.sourceName, item.line, item.column, item.targetFlowId]),
+      targetFlowId: item.targetFlowId,
+      ...(target === undefined ? {} : { targetSourceIdentity: target.sourceName }),
+      resolved: target !== undefined,
+      declaration: sourceLocation(owner.sourceName, item),
+    }];
+  });
+}
+
+function validateFlowCondition(
+  condition: ParsedFlowCondition,
+  owner: ParsedFlow,
+  diagnostics: LanguageDiagnostic[],
+): void {
+  if (condition.branches[0]?.kind !== "if") {
+    diagnostics.push({
+      code: "FLOW_CONDITION_IF_REQUIRED",
+      message: "A condition must start with an if branch",
+      sourceName: owner.sourceName,
+      ...diagnosticPosition(condition),
+    });
+  }
+  const elseIndex = condition.branches.findIndex(({ kind }) => kind === "else");
+  if (elseIndex >= 0 && elseIndex !== condition.branches.length - 1) {
+    diagnostics.push({
+      code: "FLOW_CONDITION_ELSE_MUST_BE_LAST",
+      message: "The else branch must be the last branch of a condition",
+      sourceName: owner.sourceName,
+      ...diagnosticPosition(condition.branches[elseIndex]!),
+    });
+  }
+  if (condition.branches.filter(({ kind }) => kind === "else").length > 1) {
+    diagnostics.push({
+      code: "FLOW_CONDITION_ELSE_REPEATED",
+      message: "A condition may contain at most one else branch",
+      sourceName: owner.sourceName,
+      ...diagnosticPosition(condition),
+    });
+  }
 }
 
 function resolveFlowEndpoint(
@@ -1698,6 +1842,7 @@ function collectFlowFile(
     assignedScalarAttributes: new Set(),
     participants: [],
     interactions: [],
+    body: [],
     ...position(declaration, document.sourceName),
   };
   document.flow = flow;
@@ -1721,11 +1866,94 @@ function collectFlowFile(
       collectFlowParticipant(object, flow, document, typeSystem);
       continue;
     }
-    const relation = firstChild(item, "relationInvocation");
-    if (relation !== undefined) {
-      collectFlowInteraction(relation, flow, document, typeSystem);
+    const bodyItem = firstChild(item, "flowBodyItem");
+    if (bodyItem !== undefined) {
+      const parsedItem = collectFlowBodyItem(bodyItem, flow, document, typeSystem);
+      if (parsedItem !== undefined) flow.body.push(parsedItem);
     }
   }
+}
+
+function collectFlowBodyItem(
+  item: RuleNode,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): ParsedFlowBodyItem | undefined {
+  const relation = firstChild(item, "relationInvocation");
+  if (relation !== undefined) {
+    const interaction = collectFlowInteraction(relation, flow, document, typeSystem);
+    return interaction === undefined ? undefined : { kind: "interaction", interaction };
+  }
+  const group = firstChild(item, "flowGroup");
+  if (group !== undefined) {
+    return {
+      kind: "group",
+      label: textValue(firstChild(group, "textValue")),
+      body: collectFlowBody(firstChild(group, "flowBody"), flow, document, typeSystem),
+      ...position(group, document.sourceName),
+    };
+  }
+  const loop = firstChild(item, "flowLoop");
+  if (loop !== undefined) {
+    return {
+      kind: "loop",
+      label: textValue(firstChild(loop, "textValue")),
+      body: collectFlowBody(firstChild(loop, "flowBody"), flow, document, typeSystem),
+      ...position(loop, document.sourceName),
+    };
+  }
+  const condition = firstChild(item, "flowCondition");
+  if (condition !== undefined) {
+    const conditionBody = firstChild(condition, "flowConditionBody");
+    return {
+      kind: "condition",
+      branches: conditionBody === undefined
+        ? []
+        : children(conditionBody, "flowConditionBranch").map((branch) => collectFlowConditionBranch(branch, flow, document, typeSystem)),
+      ...position(condition, document.sourceName),
+    };
+  }
+  const reference = firstChild(item, "flowReference");
+  if (reference !== undefined) {
+    const target = firstChild(reference, "flowDeclarationName");
+    return {
+      kind: "reference",
+      targetFlowId: target?.getText() ?? "",
+      targetPosition: position(target, document.sourceName),
+      ...position(reference, document.sourceName),
+    };
+  }
+  return undefined;
+}
+
+function collectFlowBody(
+  body: RuleNode | undefined,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): readonly ParsedFlowBodyItem[] {
+  if (body === undefined) return [];
+  return children(body, "flowBodyItem").flatMap((item) => {
+    const parsed = collectFlowBodyItem(item, flow, document, typeSystem);
+    return parsed === undefined ? [] : [parsed];
+  });
+}
+
+function collectFlowConditionBranch(
+  branch: RuleNode,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): ParsedFlowConditionBranch {
+  const hasElseIf = directTerminalTokens(branch).some((token) => tokenTypeOf(token) === InsightParser.ELSEIF_VALUE_START);
+  const hasIf = directTerminalTokens(branch).some((token) => tokenTypeOf(token) === InsightParser.IF_VALUE_START);
+  return {
+    kind: hasElseIf ? "else-if" : hasIf ? "if" : "else",
+    label: textValue(firstChild(branch, "textValue")),
+    body: collectFlowBody(firstChild(branch, "flowBody"), flow, document, typeSystem),
+    ...position(branch, document.sourceName),
+  };
 }
 
 function collectFlowParticipant(
@@ -1810,7 +2038,7 @@ function collectFlowInteraction(
   flow: ParsedFlow,
   document: MutableParsedDocument,
   typeSystem: TypeSystem,
-): void {
+): ParsedFlowInteraction | undefined {
   const terms = children(relation, "relationTerm");
   const left = terms[0] === undefined ? undefined : firstChild(terms[0], "relationReference");
   const right = terms[1] === undefined ? undefined : firstChild(terms[1], "relationReference");
@@ -1818,7 +2046,7 @@ function collectFlowInteraction(
   const authoredOperator = operatorNode?.getText() ?? "";
   const reverse = authoredOperator === "<-" || authoredOperator === "<~";
   const operator = authoredOperator === "<-" ? "->" : authoredOperator === "<~" ? "~>" : authoredOperator;
-  if (left === undefined || right === undefined || operator.length === 0) return;
+  if (left === undefined || right === undefined || operator.length === 0) return undefined;
   if (!typeSystem.hasOperatorConstructor(operator)) {
     document.diagnostics.push({
       code: "FLOW_OPERATOR_NOT_DECLARED",
@@ -1844,6 +2072,7 @@ function collectFlowInteraction(
     assignScalarAttribute(interaction, assignment, document.sourceName, document.diagnostics);
   }
   flow.interactions.push(interaction);
+  return interaction;
 }
 
 function anonymousLocalId(

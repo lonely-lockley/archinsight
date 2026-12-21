@@ -223,6 +223,12 @@ function flowItems(
   typeSystem: TypeSystem,
   context: CompletionScope,
 ): CompletionItem[] {
+  if (line.hasOnlyIndentBeforeCursor && isFlowConditionBranchPosition(line, syntax)) {
+    return [keyword("if = "), keyword("elseIf = "), keyword("else\n")];
+  }
+  if (line.hasOnlyIndentBeforeCursor && rule(syntax, "flowBody")) {
+    return flowBodyItems(context);
+  }
   if (line.indentLevel > 0) {
     const owner = nearestFrame(context, line.indentLevel)?.frame;
     if (owner !== undefined) {
@@ -238,6 +244,7 @@ function flowItems(
   if (words.length === 0) {
     return uniqueByInsertText([
       keyword("import "),
+      ...flowBodyItems(context),
       ...typeSystem.constructorsForExpectedType("Element")
         .filter((constructor) => typeSystem.typeHasCapability(constructor.ownerType, TYPE_CAPABILITIES.flowParticipant))
         .map((constructor) => constructorItem(`${constructor.spelling} `, constructor.ownerType)),
@@ -257,6 +264,26 @@ function flowItems(
     return flowOperatorTargets(typeSystem, context, source.type, normalizedOperator);
   }
   return [];
+}
+
+function isFlowConditionBranchPosition(line: LineContext, syntax: SyntaxContext): boolean {
+  const bodyIndex = syntax.ruleStack.indexOf("flowConditionBody");
+  if (bodyIndex < 0) return false;
+  const conditionIndex = syntax.ruleStack.indexOf("flowCondition", bodyIndex + 1);
+  if (conditionIndex < 0) return false;
+  const ancestorBodyCount = syntax.ruleStack.slice(conditionIndex + 1)
+    .filter((name) => name === "flowBody").length;
+  return line.indentLevel === ancestorBodyCount + 1;
+}
+
+function flowBodyItems(context: CompletionScope): CompletionItem[] {
+  return uniqueByInsertText([
+    keyword("group = "),
+    keyword("loop = "),
+    keyword("condition\n"),
+    keyword("ref "),
+    ...[...context.visibleIdentifiers.values()].map(identifierItem),
+  ]);
 }
 
 function flowOperatorItems(typeSystem: TypeSystem, sourceType: string): CompletionItem[] {

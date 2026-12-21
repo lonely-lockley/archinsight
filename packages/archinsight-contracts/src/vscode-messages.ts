@@ -5,6 +5,7 @@ import {
   type CompletionKind,
   type DiagramQuickActionMetadata,
   type FlowSequenceDiagram,
+  type FlowSequenceBodyItem,
   type FlowInfrastructureImpactMetadata,
   type LanguageSnapshot,
   type QueryParameterValue,
@@ -409,7 +410,57 @@ function flowSequenceDiagrams(value: unknown): readonly FlowSequenceDiagram[] {
           attributes: stringArrayRecord(value.attributes, `${stepLabel}.attributes`),
         };
       }),
+      ...(input.body === undefined ? {} : { body: flowSequenceBody(input.body, `${label}.body`) }),
     };
+  });
+}
+
+function flowSequenceBody(value: unknown, label: string): readonly FlowSequenceBodyItem[] {
+  return array(value, label).map((item, index): FlowSequenceBodyItem => {
+    const itemLabel = `${label}[${index}]`;
+    const input = record(item, itemLabel);
+    const kind = string(input.kind, `${itemLabel}.kind`);
+    if (kind === 'interaction') {
+      return { kind, stepId: string(input.stepId, `${itemLabel}.stepId`) };
+    }
+    if (kind === 'group' || kind === 'loop') {
+      return {
+        kind,
+        id: string(input.id, `${itemLabel}.id`),
+        label: string(input.label, `${itemLabel}.label`),
+        body: flowSequenceBody(input.body, `${itemLabel}.body`),
+      };
+    }
+    if (kind === 'condition') {
+      return {
+        kind,
+        id: string(input.id, `${itemLabel}.id`),
+        branches: array(input.branches, `${itemLabel}.branches`).map((branch, branchIndex) => {
+          const branchLabel = `${itemLabel}.branches[${branchIndex}]`;
+          const parsed = record(branch, branchLabel);
+          const branchKind = string(parsed.kind, `${branchLabel}.kind`);
+          if (branchKind !== 'if' && branchKind !== 'else-if' && branchKind !== 'else') {
+            throw new ContractValidationError(`${branchLabel}.kind is invalid`);
+          }
+          return {
+            kind: branchKind,
+            id: string(parsed.id, `${branchLabel}.id`),
+            label: string(parsed.label, `${branchLabel}.label`),
+            body: flowSequenceBody(parsed.body, `${branchLabel}.body`),
+          };
+        }),
+      };
+    }
+    if (kind === 'reference') {
+      return {
+        kind,
+        id: string(input.id, `${itemLabel}.id`),
+        targetFlowId: string(input.targetFlowId, `${itemLabel}.targetFlowId`),
+        title: string(input.title, `${itemLabel}.title`),
+        resolved: boolean(input.resolved, `${itemLabel}.resolved`),
+      };
+    }
+    throw new ContractValidationError(`${itemLabel}.kind is invalid`);
   });
 }
 

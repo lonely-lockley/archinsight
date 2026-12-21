@@ -37,9 +37,9 @@ tokens {
     ANNOTATION_VALUE
 }
 
-DEFINE      : 'define';
+DEFINE      : 'define' { this.helper.selectRoot("other"); };
 ABSTRACT    : 'abstract';
-EXTEND      : 'extend';
+EXTEND      : 'extend' { this.helper.selectRoot("other"); };
 PRESENTATION: 'presentation';
 TYPE        : 'type';
 OPERATOR    : 'operator';
@@ -52,9 +52,23 @@ REQUIRED    : 'required';
 IMPORT      : 'import';
 FROM        : 'from';
 AS          : 'as';
-CONTEXT     : 'context';
-ENVIRONMENT : 'environment';
-FLOW        : 'flow';
+CONTEXT     : 'context' { this.helper.selectRoot("other"); };
+ENVIRONMENT : 'environment' { this.helper.selectRoot("other"); };
+FLOW        : 'flow' { this.helper.selectRoot("flow"); };
+GROUP_VALUE_START
+            : { this.helper.isFlowFile() }? 'group' [ \t]* '=' [ \t]* -> pushMode(SINGLE_LINE_VALUE_MODE);
+LOOP_VALUE_START
+            : { this.helper.isFlowFile() }? 'loop' [ \t]* '=' [ \t]* -> pushMode(SINGLE_LINE_VALUE_MODE);
+IF_VALUE_START
+            : { this.helper.isFlowFile() }? 'if' [ \t]* '=' [ \t]* -> pushMode(SINGLE_LINE_VALUE_MODE);
+ELSEIF_VALUE_START
+            : { this.helper.isFlowFile() }? 'elseIf' [ \t]* '=' [ \t]* -> pushMode(SINGLE_LINE_VALUE_MODE);
+GROUP       : 'group';
+LOOP        : 'loop';
+CONDITION   : 'condition';
+IF          : 'if';
+ELSE        : 'else';
+REF         : 'ref';
 PROJECT     : 'project';
 PROJECTION  : 'projection';
 FIXED       : 'fixed';
@@ -151,6 +165,16 @@ VALUE_TEXT
 
 VALUE_EOL
     : ('\r'? '\n')+ [ \t]* { this.helper.unwrapValue(); } -> skip
+    ;
+
+mode SINGLE_LINE_VALUE_MODE;
+
+SINGLE_LINE_VALUE_TEXT
+    : ~[\r\n]+ { this.helper.wrapSingleLineValue(); } -> type(TEXT)
+    ;
+
+SINGLE_LINE_VALUE_EOL
+    : ('\r'? '\n')+ [ \t]* { this.helper.unwrapSingleLineValue(); } -> skip
     ;
 
 mode ANNOTATION_PARAMETERS;

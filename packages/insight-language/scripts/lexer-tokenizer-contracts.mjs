@@ -7,6 +7,7 @@ import {
 const cases = [
   startsWithAClosedRootState,
   reportsVisibleTokensAndSourcePositions,
+  carriesFlowRootStateIntoControlHeaders,
   carriesMultilineTextStateAcrossIndentedLines,
   closesMultilineTextAtItsIndentationBoundary,
   treatsTabsAsFourColumnIndentation,
@@ -37,9 +38,21 @@ function reportsVisibleTokensAndSourcePositions() {
     { name: "IDENTIFIER", text: "demo", startIndex: 8, stopIndex: 11 },
     { name: "COMMENT", text: "# note", startIndex: 13, stopIndex: 18 },
   ]);
-  assert.deepEqual(result.endState, { textOpen: false, indentation: 0 });
+  assert.deepEqual(result.endState, { textOpen: false, indentation: 0, rootRole: "other" });
   assert.equal(result.tokens.some((token) => token.name === "WHITESPACE"), false);
   assert.equal(result.tokens.some((token) => token.name === "EOL"), false);
+}
+
+function carriesFlowRootStateIntoControlHeaders() {
+  const root = tokenizeInsightLine("flow checkout");
+  assert.deepEqual(root.endState, { textOpen: false, indentation: 0, rootRole: "flow" });
+
+  const group = tokenizeInsightLine("    group = Load project", root.endState);
+  assert.deepEqual(group.endState, { textOpen: false, indentation: 1, rootRole: "flow" });
+  assert.deepEqual(group.tokens.map(({ name, text }) => [name, text]), [
+    ["GROUP_VALUE_START", "group = "],
+    ["TEXT", "Load project"],
+  ]);
 }
 
 function carriesMultilineTextStateAcrossIndentedLines() {

@@ -110,6 +110,18 @@ describe('shared transport contracts', () => {
           codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout', type: 'wire',
           operator: '->', authoredOperator: '->', traversalDirection: 'forward', asynchronous: false,
           conformance: 'local', matchedEdgeIds: [], attributes: {}
+        }],
+        body: [{
+          kind: 'condition', id: 'condition-1', branches: [{
+            kind: 'if', id: 'branch-1', label: 'Session exists', body: [{
+              kind: 'group', id: 'group-1', label: 'Load project', body: [{
+                kind: 'loop', id: 'loop-1', label: 'For each source', body: [
+                  { kind: 'interaction', stepId: 'step-1' },
+                  { kind: 'reference', id: 'reference-1', targetFlowId: 'login', title: 'OIDC login', resolved: true }
+                ]
+              }]
+            }]
+          }]
         }]
       }],
       infrastructureFlowImpacts: {
@@ -121,11 +133,18 @@ describe('shared transport contracts', () => {
     };
     expect(parseWorkbenchHostToWebviewMessage({ command: 'preview', state }))
       .toMatchObject({ state: {
-        flowDiagrams: [{ id: 'checkout', steps: [{ ordinal: 1, codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout' }] }],
+        flowDiagrams: [{
+          id: 'checkout',
+          steps: [{ ordinal: 1, codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout' }],
+          body: [{ kind: 'condition', branches: [{ body: [{ kind: 'group', body: [{ kind: 'loop' }] }] }] }]
+        }],
         infrastructureFlowImpacts: { 'eu/redis': [{ flowId: 'checkout', kinds: ['route'] }] }
       } });
     expect(() => parseWorkbenchHostToWebviewMessage({
       command: 'preview', state: { ...state, flowDiagrams: [{ ...state.flowDiagrams[0], steps: [{ ...state.flowDiagrams[0]!.steps[0], traversalDirection: 'sideways' }] }] }
+    })).toThrow(ContractValidationError);
+    expect(() => parseWorkbenchHostToWebviewMessage({
+      command: 'preview', state: { ...state, flowDiagrams: [{ ...state.flowDiagrams[0], body: [{ kind: 'parallel', id: 'unsupported' }] }] }
     })).toThrow(ContractValidationError);
     expect(() => parseWorkbenchHostToWebviewMessage({
       command: 'preview', state: { ...state, infrastructureFlowImpacts: { 'eu/redis': [{ ...state.infrastructureFlowImpacts['eu/redis'][0], kinds: ['failure'] }] } }
