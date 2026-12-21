@@ -61,11 +61,17 @@ const elapsedMs = performance.now() - started;
 const errors = analysis.diagnostics.filter(
   (diagnostic) => diagnostic.level === undefined || diagnostic.level === "ERROR",
 );
+const expectedFlowCount = serviceCount * manifest.flowsPerService;
 if (errors.length > 0) {
   for (const diagnostic of errors.slice(0, 20)) {
     console.error(`${diagnostic.sourceName}:${diagnostic.line}:${diagnostic.column} ${diagnostic.code}: ${diagnostic.message}`);
   }
   throw new Error(`Linking ${serviceCount} services produced ${errors.length} error diagnostics`);
+}
+if (analysis.result.flows.length !== expectedFlowCount) {
+  throw new Error(
+    `Linking ${serviceCount} services produced ${analysis.result.flows.length} flows; expected ${expectedFlowCount}`,
+  );
 }
 
 console.log(JSON.stringify({
@@ -76,6 +82,7 @@ console.log(JSON.stringify({
   elapsedMs,
   elements: analysis.result.elements.length,
   edges: analysis.result.edges.length,
+  flows: analysis.result.flows.length,
   diagnostics: analysis.diagnostics.length,
   phases: Object.fromEntries([...phases.entries()].sort(([left], [right]) => left.localeCompare(right))),
 }));

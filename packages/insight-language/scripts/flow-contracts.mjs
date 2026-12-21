@@ -157,6 +157,7 @@ assert.equal(changedFlow.result.flows[0].interactions[0].conformance, "missing")
 assert(changedFlow.relinkedSources.has("checkout-flow.ai"));
 
 const incrementalWire = new ProjectLinkerState({ snapshot: coreLanguageSnapshot, sources: resultSourceSubset() });
+const stableFlow = incrementalWire.result().flows[0];
 const changedWire = incrementalWire.replaceSource(source("commerce.ai", `
 context commerce
 system shop
@@ -169,8 +170,23 @@ system shop
         component checkout_controller
             name = Checkout controller
 `));
-assert.equal(changedWire.result.flows[0].interactions[0].conformance, "missing");
-assert(changedWire.relinkedSources.has("checkout-flow.ai"));
+assert.strictEqual(changedWire.result.flows[0], stableFlow,
+  "C-level wire edits must not relink authored flows in real time");
+assert.equal(changedWire.result.flows[0].interactions[0].conformance, "matched",
+  "flow drift after a C-level wire edit is reported separately");
+assert.equal(changedWire.relinkedSources.has("checkout-flow.ai"), false);
+
+const removedParticipantState = new ProjectLinkerState({ snapshot: coreLanguageSnapshot, sources: resultSourceSubset() });
+const removedParticipant = removedParticipantState.replaceSource(source("billing.ai", `
+context billing
+system billing
+    name = Billing
+    service payments
+        name = Payments
+`));
+assert(removedParticipant.relinkedSources.has("checkout-flow.ai"),
+  "losing a participant identity must relink only the flows that reference it");
+assert.equal(removedParticipant.result.flows[0].interactions[0].conformance, "unresolved");
 
 const structured = linkProject({
   snapshot: coreLanguageSnapshot,

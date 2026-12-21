@@ -68,7 +68,11 @@ async function ensureRuntimeBuild() {
 async function ensureRepository() {
   try {
     const manifest = JSON.parse(await readFile(path.join(repository, "manifest.json"), "utf8"));
-    if (manifest.schemaVersion !== 4 || manifest.serviceCount !== 250 || manifest.environmentCount !== 15) throw new Error("stale manifest");
+    if (manifest.schemaVersion !== 5
+      || manifest.serviceCount !== 250
+      || manifest.environmentCount !== 15
+      || manifest.flowsPerService !== 10
+      || manifest.flowCount !== 2_500) throw new Error("stale manifest");
   } catch {
     await runCommand(process.execPath, [path.join(benchmarkRoot, "generate-repository.mjs")], benchmarkRoot);
   }
@@ -104,6 +108,7 @@ function summarize(experimentRuns, phaseNames) {
     sourceLines: first.sourceLines,
     elements: first.elements,
     edges: first.edges,
+    flows: first.flows ?? 0,
     elapsedMs: median(experimentRuns.map((run) => run.elapsedMs).sort(numberAscending)),
     phases: phaseMedians,
   };
@@ -124,11 +129,12 @@ function summaryCsv(summaries) {
     "link.projections",
     "link.complete",
   ];
-  const headers = ["serviceCount", "trials", "sourceCount", "elements", "edges", "elapsedMs", ...selectedPhases];
+  const headers = ["serviceCount", "trials", "sourceCount", "flows", "elements", "edges", "elapsedMs", ...selectedPhases];
   const rows = summaries.map((row) => [
     row.serviceCount,
     row.trials,
     row.sourceCount,
+    row.flows,
     row.elements,
     row.edges,
     row.elapsedMs,
@@ -151,7 +157,7 @@ Cold link time grows ${(full.elapsedMs / ten.elapsedMs).toFixed(1)}× while serv
     : graphRebuildFinding(summaries, full, ten, graphPhase, logicalShare, topLevelPhases);
   const table = summaries.map((row) => {
     const graph = row.phases["link.logical.build-implementation-graph"]?.elapsedMs ?? 0;
-    return `| ${row.serviceCount} | ${row.trials} | ${row.elapsedMs.toFixed(1)} | ${phase(row, "session.parse-sources-parallel").toFixed(1)} | ${phase(row, "session.classify-sources").toFixed(1)} | ${phase(row, "link.workspace").toFixed(1)} | ${phase(row, "link.deployment").toFixed(1)} | ${phase(row, "link.logical-relationships").toFixed(1)} | ${graph.toFixed(1)} | ${phase(row, "link.projections").toFixed(1)} | ${phase(row, "link.complete").toFixed(1)} |`;
+    return `| ${row.serviceCount} | ${row.flows} | ${row.trials} | ${row.elapsedMs.toFixed(1)} | ${phase(row, "session.parse-sources-parallel").toFixed(1)} | ${phase(row, "session.classify-sources").toFixed(1)} | ${phase(row, "link.workspace").toFixed(1)} | ${phase(row, "link.deployment").toFixed(1)} | ${phase(row, "link.logical-relationships").toFixed(1)} | ${graph.toFixed(1)} | ${phase(row, "link.projections").toFixed(1)} | ${phase(row, "link.complete").toFixed(1)} |`;
   }).join("\n");
   return `# Linker phase timing report
 
@@ -173,8 +179,8 @@ Inside logical relationship materialization, the remaining measured work is: ${l
 
 ## Measurements
 
-| Services | Trials | Total ms | Parse ms | Classify ms | Workspace ms | Deployment ms | Logical ms | Rebuild graph ms | Projection ms | Complete ms |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Services | Flows | Trials | Total ms | Parse ms | Classify ms | Workspace ms | Deployment ms | Logical ms | Rebuild graph ms | Projection ms | Complete ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 ${table}
 
 Raw profiler events and call counts are in [raw.json](raw.json); selected phase medians are in [summary.csv](summary.csv).

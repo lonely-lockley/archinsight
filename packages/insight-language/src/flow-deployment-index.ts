@@ -55,24 +55,27 @@ export function buildFlowDeploymentIndexes(
 
   const participationsByDeploymentEdge = new Map<string, FlowDeploymentParticipation[]>();
   const exposuresByInfrastructure = new Map<string, FlowInfrastructureExposure[]>();
+  const participationIdentities = new Map<string, Set<string>>();
+  const exposureIdentities = new Map<string, Set<string>>();
   for (const edge of edges) {
     if (edge.projected !== true) continue;
     const logicalEdgeIds = projectedLogicalEdgeIds(edge, logicalEdgesByEndpoints);
+    const environments = edgeEnvironments(edge, elementsById, environmentContexts);
+    const effectiveEnvironments = environments.length === 0 ? [undefined] : environments;
+    const infrastructureElements = edgeInfrastructure(edge, elementsById);
     for (const logicalEdgeId of logicalEdgeIds) {
       for (const { flow, interaction } of interactionsByLogicalEdge.get(logicalEdgeId) ?? []) {
-        const environments = edgeEnvironments(edge, elementsById, environmentContexts);
-        const effectiveEnvironments = environments.length === 0 ? [undefined] : environments;
         for (const environment of effectiveEnvironments) {
-          appendUnique(participationsByDeploymentEdge, edge.id, {
+          appendUnique(participationsByDeploymentEdge, participationIdentities, edge.id, {
             ...participation(flow, interaction),
             logicalEdgeId,
             deploymentEdgeId: edge.id,
             ...(environment === undefined ? {} : { environment }),
           }, deploymentParticipationKey);
         }
-        for (const infrastructure of edgeInfrastructure(edge, elementsById)) {
+        for (const infrastructure of infrastructureElements) {
           const environment = elementEnvironment(infrastructure, environmentContexts);
-          appendUnique(exposuresByInfrastructure, infrastructure.id, {
+          appendUnique(exposuresByInfrastructure, exposureIdentities, infrastructure.id, {
             ...participation(flow, interaction),
             infrastructureId: infrastructure.id,
             kind: "route",
@@ -87,14 +90,20 @@ export function buildFlowDeploymentIndexes(
     }
   }
 
+  const endpointInfrastructureById = new Map<string, ReturnType<typeof endpointInfrastructure>>();
   for (const flow of flows) {
     for (const interaction of flow.interactions) {
       if (interaction.conformance === "local" || interaction.conformance === "unresolved") continue;
       for (const logicalEdgeId of interaction.matchedEdgeIds.length === 0 ? [undefined] : interaction.matchedEdgeIds) {
         for (const endpoint of [interaction.logicalSource, interaction.logicalTarget]) {
-          for (const { owner, infrastructure, kind } of endpointInfrastructure(endpoint, elementsById)) {
+          let endpointInfrastructureItems = endpointInfrastructureById.get(endpoint);
+          if (endpointInfrastructureItems === undefined) {
+            endpointInfrastructureItems = endpointInfrastructure(endpoint, elementsById);
+            endpointInfrastructureById.set(endpoint, endpointInfrastructureItems);
+          }
+          for (const { owner, infrastructure, kind } of endpointInfrastructureItems) {
             const environment = elementEnvironment(infrastructure, environmentContexts);
-            appendUnique(exposuresByInfrastructure, infrastructure.id, {
+            appendUnique(exposuresByInfrastructure, exposureIdentities, infrastructure.id, {
               ...participation(flow, interaction),
               infrastructureId: infrastructure.id,
               kind,
@@ -114,6 +123,7 @@ export function buildFlowDeploymentIndexes(
   const deploymentByInteraction = groupByInteraction(deploymentParticipations);
   const exposuresByInteraction = groupByInteraction(infrastructureExposures);
   const realizationsByFlow = new Map<string, FlowInteractionRealization[]>();
+  const realizationIdentities = new Map<string, Set<string>>();
   for (const flow of flows) {
     for (const interaction of flow.interactions) {
       if (interaction.conformance === "local" || interaction.conformance === "unresolved") continue;
@@ -140,7 +150,7 @@ export function buildFlowDeploymentIndexes(
           deploymentEdgeIds: unique(environmentPhysical.map((item) => item.deploymentEdgeId)).sort(),
           infrastructureIds: unique(environmentExposures.map((item) => item.infrastructureId)).sort(),
         };
-        appendUnique(realizationsByFlow, flow.id, realization, realizationKey);
+        appendUnique(realizationsByFlow, realizationIdentities, flow.id, realization, realizationKey);
       }
     }
   }
@@ -263,14 +273,20 @@ function endpointKey(source: string, target: string): string {
 
 function appendUnique<T>(
   target: Map<string, T[]>,
+  identities: Map<string, Set<string>>,
   key: string,
   value: T,
   identity: (item: T) => string,
 ): void {
   const values = target.get(key) ?? [];
+  const knownIdentities = identities.get(key) ?? new Set<string>();
   const valueKey = identity(value);
-  if (!values.some((item) => identity(item) === valueKey)) values.push(value);
+  if (!knownIdentities.has(valueKey)) {
+    values.push(value);
+    knownIdentities.add(valueKey);
+  }
   target.set(key, values);
+  identities.set(key, knownIdentities);
 }
 
 function recordOfSorted<T>(

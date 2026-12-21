@@ -25,6 +25,7 @@ for (let trial = 1; trial <= trials; trial += 1) {
     sourceCount: result.sourceCount,
     baselineElements: result.baselineElements,
     baselineEdges: result.baselineEdges,
+    baselineFlows: result.baselineFlows,
     baselineProjectedEdges: result.baselineProjectedEdges,
   };
   for (const scenario of result.scenarios) {
@@ -58,7 +59,11 @@ async function ensureRuntimeBuild() {
 async function ensureRepository() {
   try {
     const manifest = JSON.parse(await readFile(path.join(repository, "manifest.json"), "utf8"));
-    if (manifest.schemaVersion !== 4 || manifest.serviceCount !== 250 || manifest.environmentCount !== 15) throw new Error("stale manifest");
+    if (manifest.schemaVersion !== 5
+      || manifest.serviceCount !== 250
+      || manifest.environmentCount !== 15
+      || manifest.flowsPerService !== 10
+      || manifest.flowCount !== 2_500) throw new Error("stale manifest");
   } catch {
     await runCommand(process.execPath, [path.join(benchmarkRoot, "generate-repository.mjs")], benchmarkRoot);
   }
@@ -95,6 +100,7 @@ function summarize(scenarioRuns) {
     supportSources: first.supportSources,
     elements: first.elements,
     edges: first.edges,
+    flows: first.flows,
     projectedEdges: first.projectedEdges,
     addedEdges: first.graphDelta.edges.added,
     removedEdges: first.graphDelta.edges.removed,
@@ -120,7 +126,7 @@ function reportMarkdown(summaries, metadata) {
 
 Generated: ${metadata.generatedAt}
 
-Each scenario edits one source in the full 250-service repository after a cold session has been created. Values are medians of ${metadata.trials} independent processes. The baseline has ${metadata.sourceCount} sources, ${metadata.baselineElements} elements, ${metadata.baselineEdges} edges, and ${metadata.baselineProjectedEdges} projected edges.
+Each scenario edits one source in the full 250-service repository after a cold session has been created. Values are medians of ${metadata.trials} independent processes. The baseline has ${metadata.sourceCount} sources, ${metadata.baselineFlows} flows, ${metadata.baselineElements} elements, ${metadata.baselineEdges} edges, and ${metadata.baselineProjectedEdges} projected edges.
 
 ![Incremental scenario times](scenario-times.svg)
 

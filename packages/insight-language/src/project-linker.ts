@@ -1173,6 +1173,8 @@ function linkFlows(
   diagnostics: LanguageDiagnostic[],
 ): { readonly flows: readonly LinkedFlow[]; readonly participationsByEdge: Readonly<Record<string, readonly FlowEdgeParticipation[]>> } {
   const elementsById = new Map(elements.map((element) => [element.id, element]));
+  const comparableElementIds = buildComparableElementIds(elementsById);
+  const flowEdgesByOperatorAndSource = buildFlowEdgeIndex(edges, typeSystem);
   const importsBySource = new Map<string, LinkedImport[]>();
   for (const item of imports) {
     const sourceImports = importsBySource.get(item.sourceIdentity) ?? [];
@@ -1324,7 +1326,14 @@ function linkFlows(
       }
       const candidateEdges = local || unresolved
         ? []
-        : compatibleFlowEdges(left.id, right.id, interaction, edges, elementsById, typeSystem);
+        : compatibleFlowEdges(
+          left.id,
+          right.id,
+          interaction,
+          flowEdgesByOperatorAndSource,
+          comparableElementIds,
+          elementsById,
+        );
       const conformance = unresolved
         ? "unresolved" as const
         : local
@@ -1516,13 +1525,15 @@ function compatibleFlowEdges(
   leftId: string,
   rightId: string,
   interaction: ParsedFlowInteraction,
-  edges: readonly LinkedEdge[],
+  edgesByOperatorAndSource: ReadonlyMap<string, ReadonlyMap<string, readonly LinkedEdge[]>>,
+  comparableElementIds: ReadonlyMap<string, ReadonlySet<string>>,
   elementsById: ReadonlyMap<string, LinkedElement>,
-  typeSystem: TypeSystem,
 ): readonly LinkedEdge[] {
-  const candidates = edges.filter((edge) => edge.projected !== true
-    && edge.operator === interaction.operator
-    && typeSystem.isAssignable(edge.type, "Wire"))
+  const edgesBySource = edgesByOperatorAndSource.get(interaction.operator);
+  const comparableSources = comparableElementIds.get(leftId) ?? new Set([leftId]);
+  const comparableTargets = comparableElementIds.get(rightId) ?? new Set([rightId]);
+  const candidates = [...comparableSources].flatMap((source) => edgesBySource?.get(source) ?? [])
+    .filter((edge) => comparableTargets.has(edge.target))
     .map((edge) => ({
       edge,
       distance: endpointProjectionDistance(leftId, edge.source, elementsById)
@@ -1532,6 +1543,44 @@ function compatibleFlowEdges(
     .filter(({ edge }) => flowDiscriminatorsMatch(interaction.scalarAttributes, edge.attributes));
   const minimum = Math.min(...candidates.map((candidate) => candidate.distance));
   return candidates.filter((candidate) => candidate.distance === minimum).map((candidate) => candidate.edge);
+}
+
+function buildFlowEdgeIndex(
+  edges: readonly LinkedEdge[],
+  typeSystem: TypeSystem,
+): ReadonlyMap<string, ReadonlyMap<string, readonly LinkedEdge[]>> {
+  const result = new Map<string, Map<string, LinkedEdge[]>>();
+  for (const edge of edges) {
+    if (edge.projected === true || !typeSystem.isAssignable(edge.type, "Wire")) continue;
+    let edgesBySource = result.get(edge.operator);
+    if (edgesBySource === undefined) {
+      edgesBySource = new Map();
+      result.set(edge.operator, edgesBySource);
+    }
+    const sourceEdges = edgesBySource.get(edge.source) ?? [];
+    sourceEdges.push(edge);
+    edgesBySource.set(edge.source, sourceEdges);
+  }
+  return result;
+}
+
+function buildComparableElementIds(
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const result = new Map<string, Set<string>>();
+  const values = [...elementsById.values()];
+  for (const element of values) result.set(element.id, new Set([element.id]));
+  for (const element of values) {
+    const visited = new Set<string>();
+    let ancestor = element.parent === undefined ? undefined : elementsById.get(element.parent);
+    while (ancestor !== undefined && !visited.has(ancestor.id)) {
+      visited.add(ancestor.id);
+      result.get(element.id)!.add(ancestor.id);
+      result.get(ancestor.id)!.add(element.id);
+      ancestor = ancestor.parent === undefined ? undefined : elementsById.get(ancestor.parent);
+    }
+  }
+  return result;
 }
 
 function endpointProjectionDistance(

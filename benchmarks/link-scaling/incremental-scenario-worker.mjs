@@ -35,7 +35,18 @@ const profiler = {
 
 const session = ProjectAnalysisSession.create(sources, undefined, profiler);
 const baseline = session.analysis();
+if (baseline.result.flows.length !== manifest.flowCount) {
+  throw new Error(
+    `Full repository produced ${baseline.result.flows.length} flows; expected ${manifest.flowCount}`,
+  );
+}
 const scenarios = [
+  scenario(
+    "component-attribute",
+    "contexts/context_039/service-250/components/worker.ai",
+    /name = Worker component 01 for 250/,
+    "name = Worker component 01 for 250 edited",
+  ),
   scenario(
     "relationship-topology",
     "contexts/context_039/service-250/model.ai",
@@ -88,6 +99,7 @@ for (const item of scenarios) {
     supportSources: analysis.supportSourceCount,
     elements: analysis.result.elements.length,
     edges: analysis.result.edges.length,
+    flows: analysis.result.flows.length,
     projectedEdges: projectedEdgeCount(analysis.result),
     graphDelta: graphDelta(baseline.result, analysis.result),
     phases: Object.fromEntries([...phases.entries()].sort(([left], [right]) => left.localeCompare(right))),
@@ -98,6 +110,7 @@ console.log(JSON.stringify({
   sourceCount: sources.length,
   baselineElements: baseline.result.elements.length,
   baselineEdges: baseline.result.edges.length,
+  baselineFlows: baseline.result.flows.length,
   baselineProjectedEdges: projectedEdgeCount(baseline.result),
   scenarios: measurements,
 }));

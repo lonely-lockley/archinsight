@@ -60,6 +60,7 @@ const errors = analysis.diagnostics.filter(
 const incrementalErrors = incrementalAnalysis.diagnostics.filter(
   (diagnostic) => diagnostic.level === undefined || diagnostic.level === "ERROR",
 );
+const expectedFlowCount = serviceCount * manifest.flowsPerService;
 
 if (errors.length > 0) {
   for (const diagnostic of errors.slice(0, 20)) {
@@ -68,13 +69,35 @@ if (errors.length > 0) {
   throw new Error(`Linking ${serviceCount} services produced ${errors.length} error diagnostics`);
 }
 if (incrementalAnalysis.mode !== "incremental" || incrementalErrors.length > 0) {
+  for (const diagnostic of incrementalErrors.slice(0, 20)) {
+    console.error(`${diagnostic.sourceName}:${diagnostic.line}:${diagnostic.column} ${diagnostic.code}: ${diagnostic.message}`);
+  }
   throw new Error(
     `Incremental linking ${serviceCount} services returned mode ${incrementalAnalysis.mode} and ${incrementalErrors.length} error diagnostics`,
   );
 }
+if (analysis.result.flows.length !== expectedFlowCount) {
+  throw new Error(
+    `Linking ${serviceCount} services produced ${analysis.result.flows.length} flows; expected ${expectedFlowCount}`,
+  );
+}
 if (incrementalAnalysis.result.elements.length !== analysis.result.elements.length
-  || incrementalAnalysis.result.edges.length !== analysis.result.edges.length) {
+  || incrementalAnalysis.result.edges.length !== analysis.result.edges.length
+  || incrementalAnalysis.result.flows.length !== analysis.result.flows.length) {
   throw new Error(`Incremental linking ${serviceCount} services changed project cardinality`);
+}
+if (incrementalAnalysis.reparsedSourceCount !== 1
+  || incrementalAnalysis.relinkedSourceCount !== 1
+  || incrementalAnalysis.supportSourceCount > 3) {
+  throw new Error(
+    `A one-file cosmetic edit reparsed ${incrementalAnalysis.reparsedSourceCount}, relinked ${incrementalAnalysis.relinkedSourceCount}, and loaded ${incrementalAnalysis.supportSourceCount} support sources`,
+  );
+}
+if (incrementalAnalysis.result.flows.some((flow, index) => flow !== analysis.result.flows[index])
+  || incrementalAnalysis.result.flowParticipationsByEdge !== analysis.result.flowParticipationsByEdge
+  || incrementalAnalysis.result.flowParticipationsByDeploymentEdge
+    !== analysis.result.flowParticipationsByDeploymentEdge) {
+  throw new Error(`A C3 cosmetic edit rebuilt flow data for ${serviceCount} services`);
 }
 
 console.log(JSON.stringify({
@@ -88,6 +111,7 @@ console.log(JSON.stringify({
   incrementalChangedSources: incrementalAnalysis.changedSources.size,
   incrementalReparsedSources: incrementalAnalysis.reparsedSourceCount,
   incrementalRelinkedSources: incrementalAnalysis.relinkedSourceCount,
+  incrementalRelinkedSourceNames: [...incrementalAnalysis.relinkedSources].sort(),
   incrementalSupportSources: incrementalAnalysis.supportSources.size,
   rssBeforeBytes,
   rssAfterBytes: memoryAfter.rss,
@@ -96,8 +120,10 @@ console.log(JSON.stringify({
   heapUsedAfterBytes: memoryAfter.heapUsed,
   elements: analysis.result.elements.length,
   edges: analysis.result.edges.length,
+  flows: analysis.result.flows.length,
   incrementalElements: incrementalAnalysis.result.elements.length,
   incrementalEdges: incrementalAnalysis.result.edges.length,
+  incrementalFlows: incrementalAnalysis.result.flows.length,
   contexts: manifest.contexts.filter((context) => context.services.some(
     (service) => Number(service.slice("service_".length)) <= serviceCount,
   )).length,
