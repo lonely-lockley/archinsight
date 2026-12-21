@@ -96,6 +96,42 @@ describe('flow UI model', () => {
     expect(cancelFrame).toHaveBeenCalledWith(42);
   });
 
+  it('plays deployment realizations of one logical step one after another', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward')}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward')}"><path /></g>
+    </svg>`;
+    const paths = Array.from(host.querySelectorAll<SVGPathElement>('path'));
+    paths.forEach((path, index) => {
+      const startX = index * 140;
+      path.getTotalLength = () => 100;
+      path.getPointAtLength = (length) => ({ x: startX + length, y: 10 } as DOMPoint);
+    });
+    let callback: FrameRequestCallback | undefined;
+    let time = 0;
+    const dispose = startFlowPlayback(host, 'checkout', {
+      stepDurationMs: 100,
+      now: () => time,
+      requestFrame: (next) => { callback = next; return 1; },
+      cancelFrame: vi.fn(),
+    });
+    const tokens = () => Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'));
+    const visibleTokens = () => tokens().filter((token) => token.getAttribute('visibility') === 'visible');
+
+    time = 50;
+    callback?.(time);
+    expect(visibleTokens()).toHaveLength(1);
+    expect(visibleTokens()[0]?.getAttribute('transform')).toBe('translate(50 10)');
+
+    time = 140;
+    callback?.(time);
+    expect(visibleTokens()).toHaveLength(1);
+    expect(visibleTokens()[0]?.getAttribute('transform')).toBe('translate(140 10)');
+    expect(host.querySelectorAll('.archinsight-flow-step-active')).toHaveLength(1);
+    dispose();
+  });
+
   it('keeps the token hidden for the straight-line travel time through components', () => {
     const host = document.createElement('div');
     host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
