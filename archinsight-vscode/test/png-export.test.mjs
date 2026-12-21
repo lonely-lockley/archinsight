@@ -81,8 +81,8 @@ test('web and VS Code PNG exports paint node and edge labels', { timeout: 30_000
           }
           return { node, edge, width: image.width, height: image.height };
         }, svg);
-        assert.equal(ink.width, 180);
-        assert.equal(ink.height, 75);
+        assert.equal(ink.width, 375);
+        assert.equal(ink.height, 157);
         assert(ink.node > 20, 'missing Cyrillic node label');
         assert(ink.edge > 20, 'missing edge label');
 

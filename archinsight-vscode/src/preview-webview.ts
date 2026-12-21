@@ -121,6 +121,8 @@ export function previewHtml(): string {
       }
 
       async function exportPng(svg) {
+        const dpi = 200;
+        const cssPixelsPerInch = 96;
         const image = new Image();
         const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
         let dataUrl = "";
@@ -130,11 +132,13 @@ export function previewHtml(): string {
             image.onerror = reject;
             image.src = url;
           });
+          const width = Math.max(1, Math.ceil((image.naturalWidth || 1) * dpi / cssPixelsPerInch));
+          const height = Math.max(1, Math.ceil((image.naturalHeight || 1) * dpi / cssPixelsPerInch));
           const canvas = document.createElement("canvas");
-          canvas.width = image.naturalWidth || 1;
-          canvas.height = image.naturalHeight || 1;
+          canvas.width = width;
+          canvas.height = height;
           const context = canvas.getContext("2d");
-          context.drawImage(image, 0, 0);
+          context.drawImage(image, 0, 0, width, height);
           dataUrl = canvas.toDataURL("image/png");
         } catch {
           // The host rejects the pending save on an empty PNG response.

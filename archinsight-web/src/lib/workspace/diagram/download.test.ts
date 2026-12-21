@@ -6,6 +6,8 @@ import {
   svgToPngBlob
 } from './download';
 import {
+  pngExportDpi,
+  rasterDimensionsAtDpi,
   svgDimensions,
   svgLengthToPixels,
   validateRasterDimensions
@@ -31,6 +33,11 @@ describe('diagram downloads', () => {
       width: 640, height: 480
     });
     expect(svgDimensions('<svg viewBox="0 0 1200 800"/>')).toEqual({ width: 1200, height: 800 });
+  });
+
+  it('rasterizes exported diagrams at the historical 200 DPI', () => {
+    expect(pngExportDpi).toBe(200);
+    expect(rasterDimensionsAtDpi(180, 75)).toEqual({ width: 375, height: 157 });
   });
 
   it('rejects invalid or excessively large raster targets', () => {
@@ -67,6 +74,7 @@ describe('diagram downloads', () => {
     await expect(svgToPngBlob(svg)).resolves.toBe(png);
     expect(await sourceBlob?.text()).toContain('class="technology-icon"');
     expect(drawImage).toHaveBeenCalledOnce();
+    expect(drawImage).toHaveBeenCalledWith(expect.any(LoadedImage), 0, 0, 250, 167);
     expect(createObjectUrl).toHaveBeenCalledOnce();
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:technology-icon');
 
