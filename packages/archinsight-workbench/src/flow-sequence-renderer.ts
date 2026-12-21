@@ -104,6 +104,9 @@ function renderSequenceSvg(
   for (const frame of sequence.frames) {
     parts.push(sequenceFrameSvg(frame, firstStepY, width, palette));
   }
+  for (const condition of sequence.conditions) {
+    parts.push(sequenceConditionSvg(condition, firstStepY, width, palette));
+  }
   for (const branch of sequence.conditionBranches) {
     parts.push(sequenceConditionBranchSvg(branch, firstStepY, width, palette));
   }
@@ -144,6 +147,14 @@ interface SequenceConditionBranchLayout {
   readonly row: number;
   readonly depth: number;
   readonly label: string;
+  readonly first: boolean;
+}
+
+interface SequenceConditionLayout {
+  readonly id: string;
+  readonly depth: number;
+  readonly startRow: number;
+  readonly endRow: number;
 }
 
 interface SequenceReferenceLayout {
@@ -158,11 +169,13 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
   readonly rowCount: number;
   readonly stepRows: ReadonlyMap<string, number>;
   readonly frames: readonly SequenceFrameLayout[];
+  readonly conditions: readonly SequenceConditionLayout[];
   readonly conditionBranches: readonly SequenceConditionBranchLayout[];
   readonly references: readonly SequenceReferenceLayout[];
 } {
   const stepRows = new Map<string, number>();
   const frames: SequenceFrameLayout[] = [];
+  const conditions: SequenceConditionLayout[] = [];
   const conditionBranches: SequenceConditionBranchLayout[] = [];
   const references: SequenceReferenceLayout[] = [];
   let row = 0;
@@ -189,19 +202,24 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
         });
         continue;
       }
-      item.branches.forEach((branch) => {
+      const startRow = row;
+      item.branches.forEach((branch, branchIndex) => {
         const branchRow = row++;
         conditionBranches.push({
           id: branch.id,
           kind: branch.kind,
           row: branchRow,
           depth,
+          first: branchIndex === 0,
           label: branch.kind === 'else'
             ? 'else'
             : `${branch.kind === 'else-if' ? 'else if' : 'if'}: ${branch.label}`,
         });
         visit(branch.body, depth + 1);
       });
+      if (item.branches.length > 0) {
+        conditions.push({ id: item.id, depth, startRow, endRow: Math.max(startRow, row - 1) });
+      }
     }
   };
   const body = diagram.body ?? diagram.steps.map(({ id }) => ({ kind: 'interaction' as const, stepId: id }));
@@ -213,6 +231,7 @@ function sequenceLayout(diagram: FlowSequenceDiagram): {
     rowCount: row,
     stepRows,
     frames: [...frames].sort((left, right) => left.depth - right.depth || left.startRow - right.startRow),
+    conditions: [...conditions].sort((left, right) => left.depth - right.depth || left.startRow - right.startRow),
     conditionBranches,
     references,
   };
@@ -236,6 +255,22 @@ function sequenceFrameSvg(
   ].join('');
 }
 
+function sequenceConditionSvg(
+  condition: SequenceConditionLayout,
+  firstRowY: number,
+  width: number,
+  palette: DiagramPalette,
+): string {
+  const inset = MARGIN_X + condition.depth * 8;
+  const top = firstRowY + condition.startRow * STEP_HEIGHT - 22;
+  const bottom = firstRowY + condition.endRow * STEP_HEIGHT + 22;
+  return [
+    `<g id="flow-condition-${safeDomId(condition.id)}" class="flow-sequence-condition">`,
+    `<rect x="${number(inset)}" y="${number(top)}" width="${number(width - inset * 2)}" height="${number(bottom - top)}" rx="4" fill="none" stroke="${palette.lifeline}" stroke-width="1" />`,
+    '</g>',
+  ].join('');
+}
+
 function sequenceConditionBranchSvg(
   branch: SequenceConditionBranchLayout,
   firstRowY: number,
@@ -243,13 +278,18 @@ function sequenceConditionBranchSvg(
   palette: DiagramPalette,
 ): string {
   const inset = MARGIN_X + branch.depth * 8;
-  const y = firstRowY + branch.row * STEP_HEIGHT - 20;
-  return [
+  const y = firstRowY + branch.row * STEP_HEIGHT - 22;
+  const parts = [
     `<g id="flow-condition-branch-${safeDomId(branch.id)}" class="flow-sequence-condition-branch flow-sequence-condition-branch-${branch.kind}">`,
-    `<line x1="${number(inset)}" y1="${number(y)}" x2="${number(width - inset)}" y2="${number(y)}" stroke="${palette.lifeline}" stroke-width="1" stroke-dasharray="4 4" />`,
+  ];
+  if (!branch.first) {
+    parts.push(`<line x1="${number(inset)}" y1="${number(y)}" x2="${number(width - inset)}" y2="${number(y)}" stroke="${palette.lifeline}" stroke-width="1" stroke-dasharray="4 4" />`);
+  }
+  parts.push(
     `<text x="${number(inset + 8)}" y="${number(y + 15)}" font-family="${FONT_FAMILY}" font-size="10" font-weight="bold" fill="${palette.muted}">${escapeText(branch.label)}</text>`,
     '</g>',
-  ].join('');
+  );
+  return parts.join('');
 }
 
 function sequenceReferenceSvg(

@@ -199,6 +199,8 @@ describe('flow sequence renderer', () => {
 
     expect(svg).not.toContain('id="flow-frame-outer-condition"');
     expect(svg).not.toContain('flow-sequence-frame-condition');
+    expect(svg).toMatch(/id="flow-condition-outer-condition" class="flow-sequence-condition"><rect /);
+    expect(svg).toMatch(/id="flow-condition-nested-condition" class="flow-sequence-condition"><rect /);
     expect(svg).toContain('id="flow-condition-branch-has-session"');
     expect(svg).toContain('id="flow-condition-branch-no-session"');
     expect(svg).toContain('class="flow-sequence-frame flow-sequence-frame-group"');
@@ -211,6 +213,10 @@ describe('flow sequence renderer', () => {
     expect(svg).toContain('ref: OIDC login');
     expect(svg).toContain('flow-sequence-reference-unresolved');
     expect(svg).not.toContain('>condition<');
+    const firstBranch = /<g id="flow-condition-branch-has-session"[\s\S]*?<\/g>/u.exec(svg)?.[0];
+    const elseIfBranch = /<g id="flow-condition-branch-needs-login"[\s\S]*?<\/g>/u.exec(svg)?.[0];
+    expect(firstBranch).not.toContain('<line');
+    expect(elseIfBranch).toContain('<line');
     expect(svg.indexOf('1. submitCheckout')).toBeLessThan(svg.indexOf('2. processOrder'));
   });
 });
