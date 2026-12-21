@@ -84,6 +84,8 @@ describe('flow UI model', () => {
     expect(flowLabel?.textContent).toContain('submitOrder');
     expect(flowLabel?.textContent).toContain('[ src/CheckoutController.ts ]');
     expect(flowLabel?.textContent).toContain('Submits checkout');
+    expect(flowLabel?.querySelector('.archinsight-flow-step-label-background')?.localName).toBe('foreignObject');
+    expect(flowLabel?.querySelector('.archinsight-flow-step-label-glass')).not.toBeNull();
     expect(host.querySelector('g.edge > text')?.getAttribute('visibility')).toBe('hidden');
 
     dispose();
@@ -315,7 +317,7 @@ function flowStep(
 
 function playbackLabelRect(label: SVGGElement): { x: number; y: number; width: number; height: number } {
   const transform = label.getAttribute('transform')?.match(/^translate\(([-\d.]+) ([-\d.]+)\)$/);
-  const background = label.querySelector<SVGRectElement>('rect')!;
+  const background = label.querySelector<SVGForeignObjectElement>('.archinsight-flow-step-label-background')!;
   const centerX = Number(transform?.[1]);
   return {
     x: centerX + Number(background.getAttribute('x')),

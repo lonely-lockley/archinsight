@@ -300,13 +300,15 @@ function createPlaybackLabel(spec: PlaybackLabelSpec, x: number, top: number): S
   label.classList.add('archinsight-flow-step-label');
   label.setAttribute('aria-hidden', 'true');
   label.setAttribute('transform', `translate(${x} ${top})`);
-  const background = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  const background = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
   background.classList.add('archinsight-flow-step-label-background');
   background.setAttribute('x', String(-spec.width / 2));
   background.setAttribute('y', '0');
   background.setAttribute('width', String(spec.width));
   background.setAttribute('height', String(spec.height));
-  background.setAttribute('rx', '4');
+  const glass = document.createElement('div');
+  glass.classList.add('archinsight-flow-step-label-glass');
+  background.append(glass);
   label.append(background);
   spec.rows.forEach((row, index) => {
     const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');

@@ -1031,9 +1031,18 @@
     pointer-events: none;
   }
   .svg-host :global(.archinsight-flow-step-label-background) {
-    fill: color-mix(in srgb, var(--archinsight-preview-bg, #2e2e2e) 92%, var(--archinsight-flow-accent, #f2cc60));
-    stroke: var(--archinsight-flow-accent, #f2cc60);
-    stroke-width: 1px;
+    overflow: visible;
+  }
+  .svg-host :global(.archinsight-flow-step-label-glass) {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--archinsight-flow-accent, #f2cc60) 72%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--archinsight-preview-bg, #2e2e2e) 68%, transparent);
+    box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+    -webkit-backdrop-filter: blur(5px) saturate(.78);
+    backdrop-filter: blur(5px) saturate(.78);
   }
   .svg-host :global(.archinsight-flow-step-label-text) {
     fill: var(--archinsight-foreground, #eeeeee);
