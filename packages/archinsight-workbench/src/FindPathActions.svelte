@@ -48,7 +48,7 @@
     <span class="source-dot" aria-hidden="true"></span>
     <span class="mode-status" role="status" aria-live="polite">
       {#if flowActive}
-        Flow: {flow.title} · {flowPlaybackState.focusedOrdinal === undefined ? flowPlaybackState.status : `step ${flowPlaybackState.focusedOrdinal}`}
+        Flow: {flow.title}
       {:else if deploymentMode.status === 'showing-deployment'}
         Deployment: {deploymentMode.elementTitle} · {deploymentMode.environment}
       {:else if isolateMode.status === 'showing-isolate'}

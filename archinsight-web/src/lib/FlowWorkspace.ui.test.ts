@@ -57,11 +57,11 @@ describe('flow workspace UI', () => {
     expect(target.querySelector('button[aria-label="Play flow"]')).not.toBeNull();
     target.querySelector<HTMLButtonElement>('button[aria-label="Next flow step"]')?.click();
     await tick();
-    expect(target.textContent).toContain('step 1');
+    expect(target.querySelector('[aria-label="Flow playback mode"]')?.textContent).toContain('Flow: Checkout');
+    expect(target.querySelector('[aria-label="Flow playback mode"]')?.textContent).not.toContain('step 1');
     target.querySelector<HTMLButtonElement>('button[aria-label="Next flow step"]')?.click();
     await tick();
-    expect(target.textContent).toContain('step 1');
-    expect(target.textContent).not.toContain('step 2');
+    expect(target.querySelector('[aria-label="Flow playback mode"]')?.textContent).not.toContain('step 2');
     target.querySelector<HTMLButtonElement>('button[aria-label="Back to diagram"]')?.click();
     await tick();
     expect(target.querySelector('[aria-label="Flow playback mode"]')).toBeNull();

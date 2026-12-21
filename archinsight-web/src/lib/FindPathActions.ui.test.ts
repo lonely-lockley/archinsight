@@ -37,7 +37,8 @@ describe('FindPathActions', () => {
     await tick();
 
     expect(target.querySelector('[aria-label="Flow playback mode"]')).not.toBeNull();
-    expect(target.textContent).toContain('Flow: Checkout · step 3');
+    expect(target.textContent).toContain('Flow: Checkout');
+    expect(target.textContent).not.toContain('step 3');
     expect(target.textContent).not.toContain('Isolated: API');
     target.querySelector<HTMLButtonElement>('button[aria-label="Previous flow step"]')?.click();
     target.querySelector<HTMLButtonElement>('button[aria-label="Play flow"]')?.click();
