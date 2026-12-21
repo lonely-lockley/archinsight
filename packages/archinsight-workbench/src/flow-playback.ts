@@ -47,7 +47,8 @@ export function startFlowPlayback(
   if (ordinals.length === 0) return () => {};
   const participatingGroups = new Set(occurrences.map(({ group }) => group));
   participatingGroups.forEach((group) => group.classList.add('archinsight-flow-participant'));
-  const labels = createPlaybackLabels(host, occurrences, options.steps ?? []);
+  const restoreEdgeLabels = hideParticipatingEdgeLabels(participatingGroups);
+  const labelLayer = createPlaybackLabels(host, occurrences, options.steps ?? []);
   const dots = occurrences.map((occurrence) => ({ ...occurrence, token: createPlaybackToken(occurrence.group, occurrence.ordinal) }));
   const startedAt = now();
   let handle = 0;
@@ -89,7 +90,8 @@ export function startFlowPlayback(
     for (const occurrence of dots) {
       occurrence.token.remove();
     }
-    labels.forEach((label) => label.remove());
+    labelLayer?.remove();
+    restoreEdgeLabels();
     participatingGroups.forEach((group) => group.classList.remove('archinsight-flow-participant', 'archinsight-flow-step-active'));
   };
 }
@@ -145,7 +147,7 @@ function createPlaybackLabels(
   host: Element,
   occurrences: readonly FlowOccurrence[],
   steps: readonly FlowSequenceStep[],
-): readonly SVGGElement[] {
+): SVGGElement | undefined {
   const stepByOrdinal = new Map(steps.map((step) => [step.ordinal, step]));
   const occurrencesByGroup = new Map<SVGGElement, FlowOccurrence[]>();
   for (const occurrence of occurrences) {
@@ -153,31 +155,45 @@ function createPlaybackLabels(
     groupOccurrences.push(occurrence);
     occurrencesByGroup.set(occurrence.group, groupOccurrences);
   }
-  const labels: SVGGElement[] = [];
   const occupied = playbackLabelObstacles(host);
+  const viewport = playbackLabelViewport(occurrences);
+  let layer: SVGGElement | undefined;
   for (const [group, groupOccurrences] of occurrencesByGroup) {
-    const specs = groupOccurrences
+    const rows = groupOccurrences
       .sort((left, right) => left.ordinal - right.ordinal)
-      .flatMap((occurrence): readonly PlaybackLabelSpec[] => {
+      .flatMap((occurrence): readonly PlaybackLabelRow[] => {
         const step = stepByOrdinal.get(occurrence.ordinal);
         if (step === undefined) return [];
-        const rows = playbackLabelRows(step);
-        return rows.length === 0 ? [] : [playbackLabelSpec(rows)];
+        return playbackLabelRows(step);
       });
-    if (specs.length === 0) continue;
-    const stackWidth = Math.max(...specs.map(({ width }) => width));
-    const stackHeight = specs.reduce((sum, { height }) => sum + height, 0) + (specs.length - 1) * 6;
-    const placement = playbackLabelPlacement(groupOccurrences[0]!.path, stackWidth, stackHeight, occupied);
-    let top = placement.y;
-    for (const spec of specs) {
-      const label = createPlaybackLabel(spec, placement.x + stackWidth / 2, top);
-      group.append(label);
-      labels.push(label);
-      top += spec.height + 6;
-    }
+    if (rows.length === 0) continue;
+    const spec = playbackLabelSpec(rows);
+    const placement = playbackLabelPlacement(groupOccurrences[0]!.path, spec.width, spec.height, occupied, viewport);
+    layer ??= createPlaybackLabelLayer(group);
+    layer.append(createPlaybackLabel(spec, placement.x + spec.width / 2, placement.y));
     occupied.push(placement);
   }
-  return labels;
+  return layer;
+}
+
+function createPlaybackLabelLayer(group: SVGGElement): SVGGElement {
+  const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  layer.classList.add('archinsight-flow-playback-overlay');
+  layer.setAttribute('aria-hidden', 'true');
+  const graph = group.closest<SVGGElement>('g.graph');
+  (graph ?? group.ownerSVGElement ?? group.parentElement ?? group).append(layer);
+  return layer;
+}
+
+function hideParticipatingEdgeLabels(groups: ReadonlySet<SVGGElement>): () => void {
+  const hidden = Array.from(groups)
+    .flatMap((group) => Array.from(group.querySelectorAll<SVGTextElement>('text')))
+    .map((element) => ({ element, visibility: element.getAttribute('visibility') }));
+  hidden.forEach(({ element }) => element.setAttribute('visibility', 'hidden'));
+  return () => hidden.forEach(({ element, visibility }) => {
+    if (visibility === null) element.removeAttribute('visibility');
+    else element.setAttribute('visibility', visibility);
+  });
 }
 
 function playbackLabelRows(step: FlowSequenceStep): readonly PlaybackLabelRow[] {
@@ -233,6 +249,7 @@ function createPlaybackLabel(spec: PlaybackLabelSpec, x: number, top: number): S
 function playbackLabelObstacles(host: Element): PlaybackRect[] {
   return Array.from(host.querySelectorAll<SVGGraphicsElement>('g.node, g.edge text, g.cluster text'))
     .flatMap((element): readonly PlaybackRect[] => {
+      if (element.closest('g.edge')?.classList.contains('archinsight-flow-participant') === true) return [];
       try {
         if (typeof element.getBBox !== 'function') return [];
         const box = element.getBBox();
@@ -244,11 +261,24 @@ function playbackLabelObstacles(host: Element): PlaybackRect[] {
     });
 }
 
+function playbackLabelViewport(occurrences: readonly FlowOccurrence[]): PlaybackRect | undefined {
+  const graph = occurrences[0]?.group.closest<SVGGElement>('g.graph');
+  if (graph === null || graph === undefined || typeof graph.getBBox !== 'function') return undefined;
+  try {
+    const box = graph.getBBox();
+    if (![box.x, box.y, box.width, box.height].every(Number.isFinite) || box.width <= 0 || box.height <= 0) return undefined;
+    return insetPlaybackRect(box, Math.min(6, box.width / 4, box.height / 4));
+  } catch {
+    return undefined;
+  }
+}
+
 function playbackLabelPlacement(
   path: SVGPathElement,
   width: number,
   height: number,
   occupied: readonly PlaybackRect[],
+  viewport: PlaybackRect | undefined,
 ): PlaybackRect {
   const totalLength = path.getTotalLength();
   const candidates: PlaybackRect[] = [];
@@ -265,13 +295,24 @@ function playbackLabelPlacement(
       for (const side of [-1, 1]) {
         const centerX = point.x + normal.x * side * (height / 2 + clearance);
         const centerY = point.y + normal.y * side * (height / 2 + clearance);
-        candidates.push({ x: centerX - width / 2, y: centerY - height / 2, width, height });
+        const candidate = { x: centerX - width / 2, y: centerY - height / 2, width, height };
+        candidates.push(viewport === undefined ? candidate : clampPlaybackRect(candidate, viewport));
       }
     }
   }
   return candidates.reduce((best, candidate) =>
     playbackPlacementScore(candidate, occupied) < playbackPlacementScore(best, occupied) ? candidate : best
   );
+}
+
+function clampPlaybackRect(rect: PlaybackRect, bounds: PlaybackRect): PlaybackRect {
+  const x = rect.width >= bounds.width
+    ? bounds.x
+    : Math.min(Math.max(rect.x, bounds.x), bounds.x + bounds.width - rect.width);
+  const y = rect.height >= bounds.height
+    ? bounds.y
+    : Math.min(Math.max(rect.y, bounds.y), bounds.y + bounds.height - rect.height);
+  return { ...rect, x, y };
 }
 
 function playbackPlacementScore(candidate: PlaybackRect, occupied: readonly PlaybackRect[]): number {
@@ -290,6 +331,15 @@ function inflatePlaybackRect(rect: PlaybackRect, padding: number): PlaybackRect 
     y: rect.y - padding,
     width: rect.width + padding * 2,
     height: rect.height + padding * 2,
+  };
+}
+
+function insetPlaybackRect(rect: PlaybackRect, padding: number): PlaybackRect {
+  return {
+    x: rect.x + padding,
+    y: rect.y + padding,
+    width: Math.max(0, rect.width - padding * 2),
+    height: Math.max(0, rect.height - padding * 2),
   };
 }
 

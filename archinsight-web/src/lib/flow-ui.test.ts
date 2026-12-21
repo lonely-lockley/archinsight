@@ -54,7 +54,7 @@ describe('flow UI model', () => {
 
   it('animates the matching SVG edge and cleans up its dot', () => {
     const host = document.createElement('div');
-    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg"><g class="edge ${flowClassToken('checkout')} ${flowStepClassToken('checkout', 1, 'forward')}"><path d="M0 0 L100 0" /></g></svg>`;
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg"><g class="edge ${flowClassToken('checkout')} ${flowStepClassToken('checkout', 1, 'forward')}"><path d="M0 0 L100 0" /><text>Static edge label</text></g></svg>`;
     const path = host.querySelector('path') as SVGPathElement;
     path.getTotalLength = () => 100;
     path.getPointAtLength = (length) => ({ x: length, y: 7 } as DOMPoint);
@@ -81,10 +81,12 @@ describe('flow UI model', () => {
     expect(flowLabel?.textContent).toContain('submitOrder');
     expect(flowLabel?.textContent).toContain('[ src/CheckoutController.ts ]');
     expect(flowLabel?.textContent).toContain('Submits checkout');
+    expect(host.querySelector('g.edge > text')?.getAttribute('visibility')).toBe('hidden');
 
     dispose();
     expect(host.querySelector('circle')).toBeNull();
     expect(host.querySelector('.archinsight-flow-step-label')).toBeNull();
+    expect(host.querySelector('g.edge > text')?.hasAttribute('visibility')).toBe(false);
     expect(host.querySelector('g.edge')?.classList.contains('archinsight-flow-participant')).toBe(false);
     expect(cancelFrame).toHaveBeenCalledWith(42);
   });
@@ -106,8 +108,9 @@ describe('flow UI model', () => {
     });
 
     expect(host.querySelectorAll('.archinsight-flow-token')).toHaveLength(2);
-    expect(host.querySelectorAll('.archinsight-flow-step-label')).toHaveLength(2);
-    expect(host.querySelectorAll('.archinsight-flow-step-label')[1]?.textContent).toContain('Returns response');
+    expect(host.querySelectorAll('.archinsight-flow-step-label')).toHaveLength(1);
+    expect(host.querySelector('.archinsight-flow-step-label')?.textContent).toContain('request');
+    expect(host.querySelector('.archinsight-flow-step-label')?.textContent).toContain('Returns response');
     expect(Array.from(host.querySelectorAll('.archinsight-flow-token'))
       .find((token) => token.textContent === '3')?.getAttribute('visibility')).toBe('visible');
     dispose();
@@ -141,6 +144,38 @@ describe('flow UI model', () => {
     expect(overlapArea(labels[0]!, labels[1]!)).toBe(0);
     expect(labels.every((label) => overlapArea(label, { x: 29, y: 9, width: 42, height: 82 }) === 0)).toBe(true);
     dispose();
+  });
+
+  it('keeps flow labels inside the graph viewport on a top overlay layer', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="graph">
+        <g class="edge ${flowStepClassToken('checkout', 1, 'forward')}"><path /></g>
+      </g>
+    </svg>`;
+    const graph = host.querySelector<SVGGElement>('g.graph')!;
+    graph.getBBox = () => ({ x: 0, y: 0, width: 140, height: 100 } as DOMRect);
+    const path = host.querySelector<SVGPathElement>('path')!;
+    path.getTotalLength = () => 20;
+    path.getPointAtLength = (length) => ({ x: length, y: 50 } as DOMPoint);
+
+    const dispose = startFlowPlayback(host, 'checkout', {
+      playing: false,
+      steps: [flowStep(1, 'runLink', undefined, undefined)],
+    });
+
+    const layer = graph.querySelector<SVGGElement>(':scope > .archinsight-flow-playback-overlay');
+    const label = layer?.querySelector<SVGGElement>('.archinsight-flow-step-label');
+    expect(layer).not.toBeNull();
+    expect(host.querySelector('g.edge > .archinsight-flow-step-label')).toBeNull();
+    expect(playbackLabelRect(label!)).toMatchObject({ x: 6 });
+    const rect = playbackLabelRect(label!);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(134);
+    expect(rect.y).toBeGreaterThanOrEqual(6);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(94);
+
+    dispose();
+    expect(graph.querySelector('.archinsight-flow-playback-overlay')).toBeNull();
   });
 
   it('uses static numbered tokens instead of continuous motion when reduced motion is requested', () => {
