@@ -81,8 +81,10 @@ describe('flow workspace UI', () => {
     const source = target.querySelector<HTMLButtonElement>('button[aria-label="Go to Checkout flow source"]');
     expect(source?.textContent?.trim()).toBe('⌘');
     source?.click();
-    expect(onOpenDeclaration).toHaveBeenCalledWith(flow.declaration);
-    await waitFor(() => target.querySelector('.svg-host svg')?.textContent?.includes('Customer') === true);
+    expect(onOpenDeclaration).toHaveBeenCalledWith({ source: 'checkout.ai', line: 3, column: 1 });
+    await tick();
+    expect(target.querySelector('.svg-host svg')?.getAttribute('viewBox')).toBe('0 0 100 30');
+    expect(target.querySelector('button[aria-label="Back to architecture"]')).toBeNull();
 
     await unmount(component);
   });

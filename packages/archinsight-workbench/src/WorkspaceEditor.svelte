@@ -242,12 +242,11 @@
   function openFlowSource(flowId: string): void {
     const diagram = flowDiagrams.find(({ id }) => id === flowId);
     if (diagram === undefined) return;
-    onOpenDeclaration(diagram.declaration ?? {
-      sourceName: diagram.sourceIdentity,
-      line: 1,
-      column: 1,
+    onOpenDeclaration({
+      source: diagram.declaration?.sourceName ?? diagram.sourceIdentity,
+      line: diagram.declaration?.line ?? 1,
+      column: diagram.declaration?.column ?? 1,
     });
-    void openFlowSequence(flowId);
   }
 
   async function openFlowSequence(flowId: string): Promise<void> {
