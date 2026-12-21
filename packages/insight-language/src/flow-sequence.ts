@@ -1,8 +1,29 @@
 import type {
+  LinkedElement,
   LinkedFlowInteraction,
+  LinkedFlowParticipant,
   LinkProjectResult,
+  ResolvedPresentation,
   SourceLocation,
 } from "./contracts.js";
+import { resolveExplicitIcon, resolveTechnologyIcon } from "@archinsight/icons";
+import { presentationText } from "./presentation-resolver.js";
+
+export interface FlowSequenceParticipantTheme {
+  readonly fill: string;
+  readonly stroke: string;
+  readonly text: string;
+}
+
+export interface FlowSequenceParticipantCard {
+  readonly title: string;
+  readonly name: string;
+  readonly subtitle?: string;
+  readonly description?: string;
+  readonly iconId?: string;
+  readonly light: FlowSequenceParticipantTheme;
+  readonly dark: FlowSequenceParticipantTheme;
+}
 
 export interface FlowSequenceParticipant {
   readonly id: string;
@@ -13,6 +34,7 @@ export interface FlowSequenceParticipant {
   readonly elementId?: string;
   readonly declaration?: SourceLocation;
   readonly attributes: Readonly<Record<string, readonly string[]>>;
+  readonly card?: FlowSequenceParticipantCard;
 }
 
 export interface FlowSequenceStep {
@@ -20,7 +42,11 @@ export interface FlowSequenceStep {
   readonly ordinal: number;
   readonly source: string;
   readonly target: string;
+  /** @deprecated Use codeSymbol for the rendered interaction title. */
   readonly label: string;
+  readonly codeSymbol?: string;
+  readonly codeSource?: string;
+  readonly description?: string;
   readonly type: string;
   readonly operator: string;
   readonly authoredOperator: string;
@@ -54,16 +80,21 @@ export function flowSequenceDiagram(
 ): FlowSequenceDiagram | undefined {
   const flow = result.flows.find(({ id }) => id === flowId);
   if (flow === undefined) return undefined;
-  const participants: FlowSequenceParticipant[] = flow.participants.map((participant) => ({
-    id: participant.id,
-    localId: participant.localId,
-    label: participant.attributes.name?.[0] ?? participant.localId,
-    kind: participant.kind,
-    type: participant.type,
-    ...(participant.elementId === undefined ? {} : { elementId: participant.elementId }),
-    ...(participant.declaration === undefined ? {} : { declaration: participant.declaration }),
-    attributes: participant.attributes,
-  }));
+  const elementsById = new Map(result.elements.map((element) => [element.id, element]));
+  const participants: FlowSequenceParticipant[] = flow.participants.map((participant) => {
+    const card = participantCard(result, participant, elementsById.get(participant.elementId ?? ""));
+    return {
+      id: participant.id,
+      localId: participant.localId,
+      label: card.name,
+      kind: participant.kind,
+      type: participant.type,
+      ...(participant.elementId === undefined ? {} : { elementId: participant.elementId }),
+      ...(participant.declaration === undefined ? {} : { declaration: participant.declaration }),
+      attributes: participant.attributes,
+      card,
+    };
+  });
   const participantIds = new Set(participants.map(({ id }) => id));
   for (const interaction of flow.interactions) {
     for (const [id, label] of [
@@ -79,6 +110,7 @@ export function flowSequenceDiagram(
         kind: "unresolved",
         type: "Element",
         attributes: {},
+        card: unresolvedParticipantCard(label),
       });
     }
   }
@@ -88,6 +120,9 @@ export function flowSequenceDiagram(
     source: interaction.traversalSource,
     target: interaction.traversalTarget,
     label: interactionLabel(interaction),
+    ...optionalStepText("codeSymbol", interaction.attributes.codeSymbol?.[0]),
+    ...optionalStepText("codeSource", interaction.attributes.codeSource?.[0]),
+    ...optionalStepText("description", interaction.attributes.description?.[0]),
     type: interaction.type,
     operator: interaction.operator,
     authoredOperator: interaction.authoredOperator,
@@ -108,9 +143,99 @@ export function flowSequenceDiagram(
   };
 }
 
+function participantCard(
+  result: LinkProjectResult,
+  participant: LinkedFlowParticipant,
+  element: LinkedElement | undefined,
+): FlowSequenceParticipantCard {
+  const presentation = result.presentations[participant.type]
+    ?? result.presentations.Element
+    ?? emptyPresentation;
+  const attributes = participant.attributes;
+  return {
+    title: participant.constructor,
+    name: presentationText(presentation, "header", attributes)
+      ?? attributes.name?.[0]
+      ?? participant.localId,
+    ...optionalCardText("subtitle", presentationText(presentation, "subtitle", attributes)),
+    ...optionalCardText("description", presentationText(presentation, "body", attributes)),
+    ...optionalIcon(iconId(element, attributes)),
+    light: participantTheme(presentation, "light", element),
+    dark: participantTheme(presentation, "dark", element),
+  };
+}
+
+function unresolvedParticipantCard(name: string): FlowSequenceParticipantCard {
+  return {
+    title: "unresolved",
+    name,
+    light: { fill: "#999999", stroke: "#f4f4f4", text: "#f4f4f4" },
+    dark: { fill: "#737C67", stroke: "#2e2e2e", text: "#f4f4f4" },
+  };
+}
+
+function participantTheme(
+  presentation: ResolvedPresentation,
+  theme: "light" | "dark",
+  element: LinkedElement | undefined,
+): FlowSequenceParticipantTheme {
+  const values = presentation.sections[theme] ?? {};
+  const annotationFill = element?.annotations?.some(({ name }) => name === "planned") === true
+    ? "#0e8006"
+    : element?.annotations?.some(({ name }) => name === "deprecated") === true
+      ? "#a80808"
+      : undefined;
+  const fallback = theme === "dark"
+    ? { fill: "#5A189A", stroke: "#2e2e2e", text: "#f4f4f4" }
+    : { fill: "#438dd5", stroke: "#f4f4f4", text: "#f4f4f4" };
+  return {
+    fill: annotationFill ?? unquoted(values.fill ?? fallback.fill),
+    stroke: unquoted(values.stroke ?? fallback.stroke),
+    text: unquoted(values.text ?? fallback.text),
+  };
+}
+
+function iconId(
+  element: LinkedElement | undefined,
+  attributes: Readonly<Record<string, readonly string[]>>,
+): string | undefined {
+  const explicit = element?.annotations?.find(({ name }) => name === "icon");
+  if (explicit !== undefined) {
+    const resolution = resolveExplicitIcon(explicit.value ?? "");
+    return resolution.status === "resolved" ? resolution.id : undefined;
+  }
+  return resolveTechnologyIcon(attributes.technology ?? [])?.id;
+}
+
+function optionalCardText(
+  field: "subtitle" | "description",
+  value: string | undefined,
+): Partial<Pick<FlowSequenceParticipantCard, "subtitle" | "description">> {
+  return value === undefined ? {} : { [field]: value };
+}
+
+function optionalIcon(icon: string | undefined): Pick<FlowSequenceParticipantCard, "iconId"> | object {
+  return icon === undefined ? {} : { iconId: icon };
+}
+
+function unquoted(value: string): string {
+  const trimmed = value.trim();
+  return trimmed.startsWith("\"") && trimmed.endsWith("\"") ? trimmed.slice(1, -1) : trimmed;
+}
+
+const emptyPresentation: ResolvedPresentation = {
+  name: "Element",
+  assignments: {},
+  sections: {},
+};
+
 function interactionLabel(interaction: LinkedFlowInteraction): string {
-  return interaction.attributes.call?.[0]
-    ?? interaction.attributes.via?.[0]
-    ?? interaction.attributes.description?.[0]
-    ?? interaction.authoredOperator;
+  return interaction.attributes.codeSymbol?.[0] ?? "";
+}
+
+function optionalStepText(
+  field: "codeSymbol" | "codeSource" | "description",
+  value: string | undefined,
+): Partial<Pick<FlowSequenceStep, "codeSymbol" | "codeSource" | "description">> {
+  return value === undefined ? {} : { [field]: value };
 }

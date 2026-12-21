@@ -1,0 +1,44 @@
+flow render_fallback
+    name = Fall back to server-side rendering
+    description = Sends DOT to the hardened renderer service when browser Graphviz rendering fails
+
+import diagram_preview from context archinsight
+import api_resources from context archinsight
+import render_fallback_client from context archinsight
+import renderer_api from context archinsight
+import graphviz_worker from context archinsight
+
+component browser_graphviz_worker
+    name = Browser Graphviz worker
+    technology = Web Worker, viz-js
+
+diagram_preview -> browser_graphviz_worker
+    codeSource = archinsight-web/src/lib/graphviz-renderer.ts
+    codeSymbol = render
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+diagram_preview <- browser_graphviz_worker
+    description = Reports a browser rendering failure
+diagram_preview -> api_resources
+    codeSource = archinsight-web/src/lib/workspace/analysis/analysis-runner.ts
+    codeSymbol = renderWithFallback
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+api_resources -> render_fallback_client
+    codeSource = archinsight-web/src/routes/api/projects/[projectId]/render/svg/+server.ts
+    codeSymbol = POST
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+render_fallback_client -> renderer_api
+    codeSource = archinsight-web/src/lib/server/render/svg-renderer.ts
+    codeSymbol = renderSvg
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+renderer_api -> graphviz_worker
+    codeSource = archinsight-renderer/src/server.mjs
+    codeSymbol = renderInWorker
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+renderer_api <- graphviz_worker
+    description = Returns bounded SVG or PNG output
+render_fallback_client <- renderer_api
+    description = Validates the renderer response
+api_resources <- render_fallback_client
+    description = Returns the sanitized fallback artifact
+diagram_preview <- api_resources
+    description = Displays the fallback SVG

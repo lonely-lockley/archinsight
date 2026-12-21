@@ -17,6 +17,8 @@ system platform
 
     service api
         name = Public API
+        technology = PostgreSQL
+        description = Receives checkout requests
         links:
             -> worker
                 call = process
@@ -36,12 +38,21 @@ import worker from context application
 
 actor customer
     name = Customer
+    description = Places an order
 
 customer -> api
+    codeSymbol = submitCheckout
+    codeSource = src/CheckoutController.ts
+    description = Submits the checkout request
 api -> worker
     call = process
+    codeSymbol = processOrder
+    codeSource = src/OrderService.ts
 api <~ worker
     via = completed
+    codeSymbol = publishCompleted
+    codeSource = src/OrderWorker.ts
+    description = Publishes the completion event
 `),
     source("drift-flow.ai", `
 flow drift
@@ -62,16 +73,31 @@ assert.deepEqual(checkout.participants.map(({ localId, label, kind }) => [localI
   ["worker", "Worker", "imported"],
   ["customer", "Customer", "local"],
 ]);
-assert.deepEqual(checkout.steps.map(({ ordinal, label, asynchronous, traversalDirection, conformance }) => [
+assert.deepEqual(checkout.participants[0].card, {
+  title: "service",
+  name: "Public API",
+  subtitle: "PostgreSQL",
+  description: "Receives checkout requests",
+  iconId: "postgresql",
+  light: { fill: "#438dd5", stroke: "#f4f4f4", text: "#f4f4f4" },
+  dark: { fill: "#5A189A", stroke: "#2e2e2e", text: "#f4f4f4" },
+});
+assert.equal(checkout.participants[2].card.title, "actor");
+assert.equal(checkout.participants[2].card.description, "Places an order");
+assert.equal(checkout.participants[2].card.light.fill, "#08427B");
+assert.deepEqual(checkout.steps.map(({ ordinal, label, codeSymbol, codeSource, description, asynchronous, traversalDirection, conformance }) => [
   ordinal,
   label,
+  codeSymbol,
+  codeSource,
+  description,
   asynchronous,
   traversalDirection,
   conformance,
 ]), [
-  [1, "->", false, "forward", "local"],
-  [2, "process", false, "forward", "matched"],
-  [3, "completed", true, "reverse", "matched"],
+  [1, "submitCheckout", "submitCheckout", "src/CheckoutController.ts", "Submits the checkout request", false, "forward", "local"],
+  [2, "processOrder", "processOrder", "src/OrderService.ts", undefined, false, "forward", "matched"],
+  [3, "publishCompleted", "publishCompleted", "src/OrderWorker.ts", "Publishes the completion event", true, "reverse", "matched"],
 ]);
 assert.equal(checkout.steps[2].source, checkout.participants[1].id,
   "a reverse authored arrow must traverse from the right participant");
@@ -83,7 +109,11 @@ assert.deepEqual(drift.participants.map(({ localId, kind }) => [localId, kind]),
   ["api", "imported"],
   ["ghost", "unresolved"],
 ]);
+assert.equal(drift.participants[1].card.title, "unresolved");
+assert.equal(drift.participants[1].card.light.fill, "#999999");
 assert.equal(drift.steps[0].conformance, "unresolved");
+assert.equal(drift.steps[0].label, "", "an interaction without codeSymbol must not fall back to its operator");
+assert.equal(drift.steps[0].codeSymbol, undefined);
 assert.equal(flowSequenceDiagram(result, "absent"), undefined);
 assert.deepEqual(flowSequenceDiagrams(result).map(({ id }) => id), ["checkout", "drift"]);
 

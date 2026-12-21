@@ -16,9 +16,12 @@ const flow: FlowSequenceDiagram = {
     { id: 'api', localId: 'api', label: 'API', kind: 'imported', type: 'Component', elementId: 'shop/api', attributes: {} }
   ],
   steps: [{
-    id: 'step-1', ordinal: 1, source: 'customer', target: 'api', label: 'checkout', type: 'wire',
+    id: 'step-1', ordinal: 1, source: 'customer', target: 'api', label: 'checkout',
+    codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout', type: 'wire',
     operator: '->', authoredOperator: '->', traversalDirection: 'forward', asynchronous: false,
-    conformance: 'local', matchedEdgeIds: [], attributes: {}
+    conformance: 'local', matchedEdgeIds: [], attributes: {
+      codeSymbol: ['checkout'], codeSource: ['src/CheckoutController.ts'], description: ['Submits checkout']
+    }
   }]
 };
 
@@ -109,13 +112,14 @@ describe('flow workspace UI', () => {
       props: { ...workspaceProps([flow]), activeSourceIdentity: 'checkout.ai' }
     });
 
-    await waitFor(() => target.querySelector('button.flow-sequence-back') !== null);
+    await waitFor(() => target.querySelector('button[aria-label="Back to architecture"]') !== null);
     await waitFor(() => target.querySelector('.svg-host svg')?.textContent?.includes('Customer') === true);
     expect(target.querySelector('.svg-host svg')?.textContent).toContain('checkout');
+    expect(target.querySelector('.flow-sequence-back')).toBeNull();
 
-    target.querySelector<HTMLButtonElement>('button.flow-sequence-back')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Back to architecture"]')?.click();
     await waitFor(() => target.querySelector('.svg-host svg')?.getAttribute('viewBox') === '0 0 10 10');
-    expect(target.querySelector('button.flow-sequence-back')).toBeNull();
+    expect(target.querySelector('button[aria-label="Back to architecture"]')).toBeNull();
     expect(target.querySelector('.svg-host svg')?.getAttribute('viewBox')).toBe('0 0 10 10');
 
     await unmount(component);

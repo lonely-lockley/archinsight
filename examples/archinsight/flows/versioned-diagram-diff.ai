@@ -1,0 +1,83 @@
+flow versioned_diagram_diff
+    name = Compare a diagram across Git revisions
+    description = Builds the same diagram scope at two revisions, computes a semantic diff, attributes changes, and renders the result
+
+import model_parser from context archinsight
+import project_linker from context archinsight
+import graph_query_engine from context archinsight
+import dot_renderer from context archinsight
+
+actor developer
+    name = CLI user
+
+component cli_runtime
+    name = ArchInsight CLI
+    technology = Node.js, TypeScript
+
+component git_repository
+    name = Git repository adapter
+    technology = Git
+
+component diagram_diff_engine
+    name = Versioned diagram diff engine
+    technology = TypeScript
+
+component graphviz_runtime
+    name = CLI Graphviz runtime
+    technology = viz-js, resvg
+
+developer -> cli_runtime
+    description = Selects before and after revisions and one diagram scope
+    codeSource = archinsight-cli/src/commands.ts
+    codeSymbol = runDiff
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+cli_runtime -> git_repository
+    codeSource = archinsight-cli/src/commands.ts
+    codeSymbol = runDiff
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+cli_runtime <- git_repository
+    description = Returns the requested revision snapshots
+cli_runtime -> model_parser
+    codeSource = archinsight-cli/src/commands.ts
+    codeSymbol = buildRevision
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+cli_runtime <- model_parser
+    description = Returns parsed revision sources
+cli_runtime -> project_linker
+    codeSource = archinsight-cli/src/project-runtime.ts
+    codeSymbol = analyzeProjectSourcesAsync
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+cli_runtime <- project_linker
+    description = Returns linked revision analysis
+cli_runtime -> graph_query_engine
+    codeSource = archinsight-cli/src/commands.ts
+    codeSymbol = runDiff
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+cli_runtime <- graph_query_engine
+    description = Returns comparable diagram graphs
+cli_runtime -> diagram_diff_engine
+    codeSource = packages/archinsight-workbench/src/versioned-diagram-diff-service.ts
+    codeSymbol = buildVersionedDiagramDiff
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+diagram_diff_engine -> git_repository
+    codeSource = packages/archinsight-workbench/src/versioned-diagram-diff-service.ts
+    codeSymbol = attributeVersionedDiagramDiff
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+diagram_diff_engine <- git_repository
+    description = Returns blame attribution for changed declarations
+diagram_diff_engine -> dot_renderer
+    codeSource = archinsight-cli/src/commands.ts
+    codeSymbol = runDiff
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+diagram_diff_engine <- dot_renderer
+    description = Returns DOT for the attributed diff
+diagram_diff_engine -> graphviz_runtime
+    codeSource = archinsight-cli/src/commands.ts
+    codeSymbol = runDiff
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+diagram_diff_engine <- graphviz_runtime
+    description = Returns the rendered diff artifact
+cli_runtime <- diagram_diff_engine
+    description = Returns the attributed semantic diff
+developer <- cli_runtime
+    description = Writes the attributed semantic diff

@@ -1,0 +1,49 @@
+flow explore_flow
+    name = Explore an authored Flow
+    description = Selects a linked Flow, animates its steps on the current diagram, and optionally opens its sequence projection
+
+import user from context archinsight
+import project_linker from context archinsight
+import diagram_preview from context archinsight
+
+component flow_picker
+    name = Flow picker
+    technology = Svelte
+
+component flow_playback_controller
+    name = Flow playback controller
+    technology = TypeScript, SVG
+
+component sequence_renderer
+    name = Flow sequence renderer
+    technology = TypeScript, SVG
+
+diagram_preview <- project_linker
+    description = Receives flow diagrams, edge participations, and deployment impact indexes with linked analysis
+user -> diagram_preview
+    description = Opens the Flow quick action on a diagram, edge, or infrastructure element
+    codeSource = packages/archinsight-workbench/src/SvgPreviewPanel.svelte
+    codeSymbol = openEdgeFlowPicker
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+diagram_preview -> flow_picker
+    codeSource = packages/archinsight-workbench/src/FlowPicker.svelte
+    codeSymbol = filterFlowDiagrams
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+flow_picker -> flow_playback_controller
+    codeSource = packages/archinsight-workbench/src/WorkspaceEditor.svelte
+    codeSymbol = selectFlow
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+flow_playback_controller -> diagram_preview
+    codeSource = packages/archinsight-workbench/src/flow-playback.ts
+    codeSymbol = startFlowPlayback
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+flow_picker -> sequence_renderer
+    codeSource = packages/archinsight-workbench/src/WorkspaceEditor.svelte
+    codeSymbol = openFlowSequence
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+sequence_renderer -> diagram_preview
+    codeSource = packages/archinsight-workbench/src/flow-sequence-renderer.ts
+    codeSymbol = render
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+user <- diagram_preview
+    description = Shows the selected flow as animated steps or a sequence projection

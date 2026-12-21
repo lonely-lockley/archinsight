@@ -73,7 +73,6 @@
   export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
   export let onOpenFlowSequence: (flowId: string) => void = () => {};
-  export let onCloseFlowSequence: () => void = () => {};
   export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
   export let onToggleFlowPlayback: () => void = () => {};
   export let onPreviousFlowStep: () => void = () => {};
@@ -889,13 +888,6 @@
       />
     </div>
   {/if}
-  {#if sequenceFlow !== undefined}
-    <button class="flow-sequence-back" type="button" on:click={onCloseFlowSequence}>
-      <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-      <span>{sequenceFlow.title}</span>
-      <small>Back to architecture</small>
-    </button>
-  {/if}
   {#if sequenceFlow === undefined && flowPlaybackState.flowId !== undefined}
     {@const playbackFlow = flowDiagrams.find(({ id }) => id === flowPlaybackState.flowId)}
     {#if playbackFlow !== undefined}
@@ -983,27 +975,6 @@
     z-index: 100;
     transform: translate(-16px, 10px);
   }
-
-  .flow-sequence-back {
-    position: sticky;
-    top: 10px;
-    left: 10px;
-    z-index: 90;
-    align-self: start;
-    justify-self: start;
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 0 6px;
-    align-items: center;
-    margin: 10px;
-    padding: 6px 9px;
-    border: 1px solid var(--archinsight-border, #454545);
-    border-radius: 5px;
-    background: var(--archinsight-toolbar-bg, #242424);
-    color: var(--archinsight-foreground, #eeeeee);
-    box-shadow: var(--archinsight-shadow, 0 4px 14px rgb(0 0 0 / 30%));
-  }
-  .flow-sequence-back small { grid-column: 2; color: var(--archinsight-muted, #a8a8a8); }
 
   .svg-host :global(.archinsight-drillable-card) {
     filter:

@@ -170,6 +170,8 @@ export {
   flowSequenceDiagram,
   flowSequenceDiagrams,
   type FlowSequenceDiagram,
+  type FlowSequenceParticipantCard,
+  type FlowSequenceParticipantTheme,
   type FlowSequenceParticipant,
   type FlowSequenceStep,
 } from "./flow-sequence.js";

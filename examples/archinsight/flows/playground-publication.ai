@@ -1,0 +1,83 @@
+flow playground_publication
+    name = Publish and open the Playground project
+    description = Selects an owned project for the public Playground and serves an isolated read-only analysis to anonymous visitors
+
+import api_resources from context archinsight
+import auth_filter from context archinsight
+import repository_service from context archinsight
+import language_pipeline from context archinsight
+import model_parser from context archinsight
+import project_linker from context archinsight
+import workspace_page from context archinsight
+
+actor playground_admin
+    name = Playground administrator
+
+actor visitor
+    name = Playground visitor
+
+component publication_registry
+    name = Playground publication registry
+    technology = PostgreSQL
+
+playground_admin -> api_resources
+    codeSource = archinsight-web/src/routes/api/admin/playground/publication/+server.ts
+    codeSymbol = PUT
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+api_resources -> auth_filter
+    codeSource = archinsight-web/src/lib/server/publication/playground-publication-service.ts
+    codeSymbol = publishProject
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+api_resources <- auth_filter
+    description = Returns the authorized Playground administrator
+api_resources -> repository_service
+    codeSource = archinsight-web/src/lib/server/publication/playground-publication-service.ts
+    codeSymbol = publishProject
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+api_resources <- repository_service
+    description = Returns the selected project metadata
+api_resources -> publication_registry
+    codeSource = archinsight-web/src/lib/server/publication/playground-publication-service.ts
+    codeSymbol = publishProject
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+api_resources <- publication_registry
+    description = Confirms the active Playground publication
+playground_admin <- api_resources
+    description = Confirms that the project is published
+visitor -> workspace_page
+    description = Opens the public Playground
+    codeSource = archinsight-web/src/routes/playground/+page.svelte
+    codeSymbol = WorkspacePage
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+workspace_page -> api_resources
+    codeSource = archinsight-web/src/lib/api.ts
+    codeSymbol = linkProject
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+api_resources -> publication_registry
+    codeSource = archinsight-web/src/lib/server/publication/playground-project-service.ts
+    codeSymbol = publishedProject
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+api_resources <- publication_registry
+    description = Returns the active public project
+api_resources -> language_pipeline
+    codeSource = archinsight-web/src/lib/server/publication/playground-project-service.ts
+    codeSymbol = playgroundLink
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+language_pipeline -> model_parser
+    codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
+    codeSymbol = linkForStoredSources
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+language_pipeline <- model_parser
+    description = Returns parsed public project sources
+language_pipeline -> project_linker
+    codeSource = archinsight-web/src/lib/server/language/language-pipeline.ts
+    codeSymbol = linkForStoredSources
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+language_pipeline <- project_linker
+    description = Returns linked public project analysis
+api_resources <- language_pipeline
+    description = Returns the isolated Playground analysis
+workspace_page <- api_resources
+    description = Displays the linked public project
+visitor <- workspace_page
+    description = Shows the read-only Playground workspace

@@ -301,6 +301,17 @@
     >
       <svelte:fragment slot="leading-actions">
         <slot name="leading-actions"></slot>
+        {#if sequenceFlow !== undefined}
+          <button
+            aria-label="Back to architecture"
+            class="sequence-back-action"
+            title="Back to architecture"
+            type="button"
+            on:click={closeFlowSequence}
+          >
+            <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+          </button>
+        {/if}
         {#if onCancelResult !== undefined}
           {#if resultLoading}
             <button
@@ -400,7 +411,6 @@
       flowPlaybackState={flowPlayback}
       onSelectFlow={selectFlow}
       onOpenFlowSequence={openFlowSequence}
-      onCloseFlowSequence={closeFlowSequence}
       onToggleFlowPlayback={toggleFlowPlayback}
       onPreviousFlowStep={previousFlowStep}
       onNextFlowStep={nextFlowStep}
@@ -438,11 +448,28 @@
     min-height: 0;
   }
 
+  .sequence-back-action,
   .result-rendering,
   .result-rendering-placeholder {
     width: 26px;
     height: 26px;
     flex: 0 0 26px;
+  }
+
+  .sequence-back-action {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: var(--archinsight-control-bg, #2a2a2a);
+    color: var(--archinsight-foreground, #eeeeee);
+    font-size: 16px;
+  }
+
+  .sequence-back-action:hover,
+  .sequence-back-action:focus-visible {
+    background: var(--archinsight-control-hover-bg, #343434);
   }
 
   .result-rendering {

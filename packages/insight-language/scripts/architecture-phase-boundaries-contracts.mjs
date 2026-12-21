@@ -15,7 +15,6 @@ assertLayer('packages/insight-language/src', {
 assertLayer('packages/archinsight-workbench/src', {
   allowedPackages: new Set([
     '@insight/language', '@archinsight/contracts', '@archinsight/editor-support', '@archinsight/icons', 'monaco-editor', 'svelte',
-    '@mermaid-js/diagram-sequence', '@mermaid-js/mermaid-base',
     'wheel-gestures',
   ]),
   forbidden: ['vscode', '@sveltejs/', 'node:child_process', 'node:fs', 'pg'],

@@ -1,0 +1,48 @@
+flow oidc_login
+    name = Sign in with OIDC
+    description = Redirects a user to the identity provider, validates the callback, persists the profile, and establishes the session
+
+import user from context archinsight
+import auth_menu from context archinsight
+import api_resources from context archinsight
+import oidc_login_service from context archinsight
+import google from context external_systems
+import userdata_mapper from context archinsight
+
+user -> auth_menu
+    description = Starts sign-in
+    codeSource = archinsight-web/src/lib/AuthMenu.svelte
+    codeSymbol = onLogin
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+auth_menu -> api_resources
+    codeSource = archinsight-web/src/lib/AuthMenu.svelte
+    codeSymbol = onLogin
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+api_resources -> oidc_login_service
+    codeSource = archinsight-web/src/routes/api/auth/oidc/login/[provider]/+server.ts
+    codeSymbol = GET
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+oidc_login_service -> google
+    codeSource = archinsight-web/src/lib/server/auth/oidc-service.ts
+    codeSymbol = authorizationUrl
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+oidc_login_service <- google
+    description = Redirects the browser to the OIDC callback with an authorization code
+oidc_login_service -> google
+    codeSource = archinsight-web/src/lib/server/auth/oidc-service.ts
+    codeSymbol = userProfile
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+oidc_login_service <- google
+    description = Returns the verified OIDC profile
+oidc_login_service -> userdata_mapper
+    codeSource = archinsight-web/src/lib/server/auth/oidc-service.ts
+    codeSymbol = completeOidcLogin
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+oidc_login_service <- userdata_mapper
+    description = Returns the persisted Archinsight user mapping
+api_resources <- oidc_login_service
+    description = Establishes the session and redirects back to the editor
+auth_menu <- api_resources
+    description = Returns the authenticated editor session
+user <- auth_menu
+    description = Displays the authenticated workspace

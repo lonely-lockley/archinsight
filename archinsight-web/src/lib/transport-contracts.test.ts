@@ -106,7 +106,8 @@ describe('shared transport contracts', () => {
         id: 'checkout', title: 'Checkout', sourceIdentity: 'checkout.ai',
         participants: [{ id: 'customer', localId: 'customer', label: 'Customer', kind: 'local', type: 'Actor', attributes: {} }],
         steps: [{
-          id: 'step-1', ordinal: 1, source: 'customer', target: 'api', label: 'call', type: 'wire',
+          id: 'step-1', ordinal: 1, source: 'customer', target: 'api', label: 'checkout',
+          codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout', type: 'wire',
           operator: '->', authoredOperator: '->', traversalDirection: 'forward', asynchronous: false,
           conformance: 'local', matchedEdgeIds: [], attributes: {}
         }]
@@ -120,7 +121,7 @@ describe('shared transport contracts', () => {
     };
     expect(parseWorkbenchHostToWebviewMessage({ command: 'preview', state }))
       .toMatchObject({ state: {
-        flowDiagrams: [{ id: 'checkout', steps: [{ ordinal: 1 }] }],
+        flowDiagrams: [{ id: 'checkout', steps: [{ ordinal: 1, codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout' }] }],
         infrastructureFlowImpacts: { 'eu/redis': [{ flowId: 'checkout', kinds: ['route'] }] }
       } });
     expect(() => parseWorkbenchHostToWebviewMessage({

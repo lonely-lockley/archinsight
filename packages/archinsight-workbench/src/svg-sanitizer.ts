@@ -23,12 +23,14 @@ const allowedSvgElements = new Set([
 const allowedSvgAttributes = new Set([
   'aria-label',
   'class',
+  'clip-rule',
   'clip-path',
   'cx',
   'cy',
   'd',
   'dominant-baseline',
   'fill',
+  'fill-rule',
   'fill-opacity',
   'font-family',
   'font-size',
@@ -38,12 +40,19 @@ const allowedSvgAttributes = new Set([
   'href',
   'id',
   'marker-end',
+  'markerheight',
   'marker-mid',
   'marker-start',
+  'markerunits',
+  'markerwidth',
   'offset',
   'opacity',
+  'orient',
   'points',
+  'preserveaspectratio',
   'r',
+  'refx',
+  'refy',
   'role',
   'rx',
   'ry',
@@ -66,6 +75,7 @@ const allowedSvgAttributes = new Set([
   'xlink:href',
   'xmlns',
   'xmlns:xlink',
+  'xml:space',
   'y',
   'y1',
   'y2'
@@ -74,7 +84,7 @@ const allowedSvgAttributes = new Set([
 const urlAttributeNames = new Set(['href', 'xlink:href']);
 
 export interface SanitizeSvgOptions {
-  /** Enables CSS emitted by an in-process renderer such as Mermaid. */
+  /** Enables CSS emitted by a trusted in-process renderer. */
   readonly generatedStyles?: boolean;
 }
 
