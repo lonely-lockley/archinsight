@@ -47,7 +47,7 @@ export function startFlowPlayback(
   if (ordinals.length === 0) return () => {};
   const participatingGroups = new Set(occurrences.map(({ group }) => group));
   participatingGroups.forEach((group) => group.classList.add('archinsight-flow-participant'));
-  const labels = createPlaybackLabels(occurrences, options.steps ?? []);
+  const labels = createPlaybackLabels(host, occurrences, options.steps ?? []);
   const dots = occurrences.map((occurrence) => ({ ...occurrence, token: createPlaybackToken(occurrence.group, occurrence.ordinal) }));
   const startedAt = now();
   let handle = 0;
@@ -128,7 +128,21 @@ interface PlaybackLabelRow {
   readonly value: string;
 }
 
+interface PlaybackRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface PlaybackLabelSpec {
+  readonly rows: readonly PlaybackLabelRow[];
+  readonly width: number;
+  readonly height: number;
+}
+
 function createPlaybackLabels(
+  host: Element,
   occurrences: readonly FlowOccurrence[],
   steps: readonly FlowSequenceStep[],
 ): readonly SVGGElement[] {
@@ -140,19 +154,28 @@ function createPlaybackLabels(
     occurrencesByGroup.set(occurrence.group, groupOccurrences);
   }
   const labels: SVGGElement[] = [];
+  const occupied = playbackLabelObstacles(host);
   for (const [group, groupOccurrences] of occurrencesByGroup) {
-    const anchor = playbackLabelAnchor(group, groupOccurrences[0]!.path);
-    let bottom = anchor.y + 4;
-    for (const occurrence of groupOccurrences.sort((left, right) => left.ordinal - right.ordinal)) {
-      const step = stepByOrdinal.get(occurrence.ordinal);
-      if (step === undefined) continue;
-      const rows = playbackLabelRows(step);
-      if (rows.length === 0) continue;
-      const label = createPlaybackLabel(rows, anchor.x, bottom);
+    const specs = groupOccurrences
+      .sort((left, right) => left.ordinal - right.ordinal)
+      .flatMap((occurrence): readonly PlaybackLabelSpec[] => {
+        const step = stepByOrdinal.get(occurrence.ordinal);
+        if (step === undefined) return [];
+        const rows = playbackLabelRows(step);
+        return rows.length === 0 ? [] : [playbackLabelSpec(rows)];
+      });
+    if (specs.length === 0) continue;
+    const stackWidth = Math.max(...specs.map(({ width }) => width));
+    const stackHeight = specs.reduce((sum, { height }) => sum + height, 0) + (specs.length - 1) * 6;
+    const placement = playbackLabelPlacement(groupOccurrences[0]!.path, stackWidth, stackHeight, occupied);
+    let top = placement.y;
+    for (const spec of specs) {
+      const label = createPlaybackLabel(spec, placement.x + stackWidth / 2, top);
       group.append(label);
       labels.push(label);
-      bottom -= playbackLabelHeight(rows) + 6;
+      top += spec.height + 6;
     }
+    occupied.push(placement);
   }
   return labels;
 }
@@ -168,34 +191,31 @@ function playbackLabelRows(step: FlowSequenceStep): readonly PlaybackLabelRow[] 
   ];
 }
 
-function playbackLabelAnchor(group: SVGGElement, path: SVGPathElement): { readonly x: number; readonly y: number } {
-  const originalLabel = group.querySelector<SVGTextElement>('text:not(.archinsight-flow-token-label)');
-  const x = Number(originalLabel?.getAttribute('x'));
-  const y = Number(originalLabel?.getAttribute('y'));
-  if (originalLabel !== null && Number.isFinite(x) && Number.isFinite(y)) return { x, y };
-  const point = path.getPointAtLength(path.getTotalLength() * .5);
-  return { x: point.x, y: point.y };
+function playbackLabelSpec(rows: readonly PlaybackLabelRow[]): PlaybackLabelSpec {
+  const displayedRows = rows.map((row) => ({ ...row, value: ellipsize(row.value, row.kind === 'description' ? 64 : 52) }));
+  return {
+    rows: displayedRows,
+    width: Math.max(88, Math.min(360, Math.max(...displayedRows.map(({ value, kind }) =>
+      [...value].length * (kind === 'title' ? 6.4 : 5.2)
+    )) + 14)),
+    height: playbackLabelHeight(displayedRows),
+  };
 }
 
-function createPlaybackLabel(rows: readonly PlaybackLabelRow[], x: number, bottom: number): SVGGElement {
+function createPlaybackLabel(spec: PlaybackLabelSpec, x: number, top: number): SVGGElement {
   const label = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   label.classList.add('archinsight-flow-step-label');
   label.setAttribute('aria-hidden', 'true');
-  const displayedRows = rows.map((row) => ({ ...row, value: ellipsize(row.value, row.kind === 'description' ? 64 : 52) }));
-  const width = Math.max(88, Math.min(360, Math.max(...displayedRows.map(({ value, kind }) =>
-    [...value].length * (kind === 'title' ? 6.4 : 5.2)
-  )) + 14));
-  const height = playbackLabelHeight(displayedRows);
-  label.setAttribute('transform', `translate(${x} ${bottom - height})`);
+  label.setAttribute('transform', `translate(${x} ${top})`);
   const background = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
   background.classList.add('archinsight-flow-step-label-background');
-  background.setAttribute('x', String(-width / 2));
+  background.setAttribute('x', String(-spec.width / 2));
   background.setAttribute('y', '0');
-  background.setAttribute('width', String(width));
-  background.setAttribute('height', String(height));
+  background.setAttribute('width', String(spec.width));
+  background.setAttribute('height', String(spec.height));
   background.setAttribute('rx', '4');
   label.append(background);
-  displayedRows.forEach((row, index) => {
+  spec.rows.forEach((row, index) => {
     const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     text.classList.add('archinsight-flow-step-label-text', `archinsight-flow-step-label-${row.kind}`);
     text.setAttribute('x', '0');
@@ -205,9 +225,72 @@ function createPlaybackLabel(rows: readonly PlaybackLabelRow[], x: number, botto
     label.append(text);
   });
   const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-  title.textContent = rows.map(({ value }) => value).join('\n');
+  title.textContent = spec.rows.map(({ value }) => value).join('\n');
   label.append(title);
   return label;
+}
+
+function playbackLabelObstacles(host: Element): PlaybackRect[] {
+  return Array.from(host.querySelectorAll<SVGGraphicsElement>('g.node, g.edge text, g.cluster text'))
+    .flatMap((element): readonly PlaybackRect[] => {
+      try {
+        if (typeof element.getBBox !== 'function') return [];
+        const box = element.getBBox();
+        if (![box.x, box.y, box.width, box.height].every(Number.isFinite)) return [];
+        return [inflatePlaybackRect(box, 6)];
+      } catch {
+        return [];
+      }
+    });
+}
+
+function playbackLabelPlacement(
+  path: SVGPathElement,
+  width: number,
+  height: number,
+  occupied: readonly PlaybackRect[],
+): PlaybackRect {
+  const totalLength = path.getTotalLength();
+  const candidates: PlaybackRect[] = [];
+  for (const fraction of [.5, .35, .65, .2, .8]) {
+    const distance = totalLength * fraction;
+    const point = path.getPointAtLength(distance);
+    const before = path.getPointAtLength(Math.max(0, distance - Math.max(1, totalLength * .015)));
+    const after = path.getPointAtLength(Math.min(totalLength, distance + Math.max(1, totalLength * .015)));
+    const dx = after.x - before.x;
+    const dy = after.y - before.y;
+    const magnitude = Math.hypot(dx, dy) || 1;
+    const normal = { x: -dy / magnitude, y: dx / magnitude };
+    for (const clearance of [12, 28, 48]) {
+      for (const side of [-1, 1]) {
+        const centerX = point.x + normal.x * side * (height / 2 + clearance);
+        const centerY = point.y + normal.y * side * (height / 2 + clearance);
+        candidates.push({ x: centerX - width / 2, y: centerY - height / 2, width, height });
+      }
+    }
+  }
+  return candidates.reduce((best, candidate) =>
+    playbackPlacementScore(candidate, occupied) < playbackPlacementScore(best, occupied) ? candidate : best
+  );
+}
+
+function playbackPlacementScore(candidate: PlaybackRect, occupied: readonly PlaybackRect[]): number {
+  return occupied.reduce((score, obstacle) => score + playbackRectOverlap(candidate, obstacle), 0);
+}
+
+function playbackRectOverlap(left: PlaybackRect, right: PlaybackRect): number {
+  const width = Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x));
+  const height = Math.max(0, Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y));
+  return width * height;
+}
+
+function inflatePlaybackRect(rect: PlaybackRect, padding: number): PlaybackRect {
+  return {
+    x: rect.x - padding,
+    y: rect.y - padding,
+    width: rect.width + padding * 2,
+    height: rect.height + padding * 2,
+  };
 }
 
 function playbackLabelHeight(rows: readonly PlaybackLabelRow[]): number {

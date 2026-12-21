@@ -106,9 +106,9 @@ test('light webviews use the softened diagram quick-action palette', () => {
   assert.match(workbenchCss, /body\.vscode-high-contrast-light[\s\S]*--archinsight-quick-action-border: #a3a3a3;/);
 });
 
-test('flow playback uses a dedicated violet accent in both webview palettes', () => {
-  assert.match(workbenchCss, /:root \{[\s\S]*--archinsight-flow-accent: #a78bfa;/);
-  assert.match(workbenchCss, /body\.vscode-high-contrast-light[\s\S]*--archinsight-flow-accent: #6d4fd3;/);
+test('flow playback uses a dedicated gold accent in both webview palettes', () => {
+  assert.match(workbenchCss, /:root \{[\s\S]*--archinsight-flow-accent: #f2cc60;/);
+  assert.match(workbenchCss, /body\.vscode-high-contrast-light[\s\S]*--archinsight-flow-accent: #9a6700;/);
 });
 
 test('language configuration uses balanced editor pairs', () => {

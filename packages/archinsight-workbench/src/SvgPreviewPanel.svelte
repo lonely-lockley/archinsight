@@ -1000,10 +1000,10 @@
   .svg-host :global(g.edge[class*="archinsight-flow-"]) { cursor: pointer; }
   .svg-host :global(g.archinsight-flow-impact) { cursor: help; }
   .svg-host :global(.archinsight-flow-dot) {
-    fill: var(--archinsight-flow-accent, #a78bfa);
+    fill: var(--archinsight-flow-accent, #f2cc60);
     stroke: var(--archinsight-preview-bg, #2e2e2e);
     stroke-width: 2px;
-    filter: drop-shadow(0 0 5px var(--archinsight-flow-accent, #a78bfa));
+    filter: drop-shadow(0 0 5px var(--archinsight-flow-accent, #f2cc60));
     pointer-events: none;
   }
   .svg-host :global(.archinsight-flow-token-label) {
@@ -1016,21 +1016,21 @@
   .svg-host :global(g.archinsight-flow-participant > path:not(.archinsight-edge-hit-target)),
   .svg-host :global(g.archinsight-flow-participant > polygon) {
     filter:
-      drop-shadow(0 0 2px var(--archinsight-flow-accent, #a78bfa))
-      drop-shadow(0 0 6px color-mix(in srgb, var(--archinsight-flow-accent, #a78bfa) 62%, transparent));
+      drop-shadow(0 0 2px var(--archinsight-flow-accent, #f2cc60))
+      drop-shadow(0 0 6px color-mix(in srgb, var(--archinsight-flow-accent, #f2cc60) 62%, transparent));
   }
   .svg-host :global(g.archinsight-flow-step-active > path:not(.archinsight-edge-hit-target)),
   .svg-host :global(g.archinsight-flow-step-active > polygon) {
     filter:
-      drop-shadow(0 0 3px var(--archinsight-flow-accent, #a78bfa))
-      drop-shadow(0 0 9px color-mix(in srgb, var(--archinsight-flow-accent, #a78bfa) 78%, transparent));
+      drop-shadow(0 0 3px var(--archinsight-flow-accent, #f2cc60))
+      drop-shadow(0 0 9px color-mix(in srgb, var(--archinsight-flow-accent, #f2cc60) 78%, transparent));
   }
   .svg-host :global(.archinsight-flow-step-label) {
     pointer-events: none;
   }
   .svg-host :global(.archinsight-flow-step-label-background) {
-    fill: color-mix(in srgb, var(--archinsight-preview-bg, #2e2e2e) 92%, var(--archinsight-flow-accent, #a78bfa));
-    stroke: var(--archinsight-flow-accent, #a78bfa);
+    fill: color-mix(in srgb, var(--archinsight-preview-bg, #2e2e2e) 92%, var(--archinsight-flow-accent, #f2cc60));
+    stroke: var(--archinsight-flow-accent, #f2cc60);
     stroke-width: 1px;
   }
   .svg-host :global(.archinsight-flow-step-label-text) {
@@ -1039,7 +1039,7 @@
     font-size: 9px;
   }
   .svg-host :global(.archinsight-flow-step-label-title) {
-    fill: var(--archinsight-flow-accent, #a78bfa);
+    fill: var(--archinsight-flow-accent, #f2cc60);
     font-size: 10px;
     font-weight: 700;
   }

@@ -113,6 +113,36 @@ describe('flow UI model', () => {
     dispose();
   });
 
+  it('places flow labels away from nodes and previously placed labels', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="node"><rect /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward')}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 2, 'forward')}"><path /></g>
+    </svg>`;
+    const blocker = host.querySelector<SVGGraphicsElement>('g.node')!;
+    blocker.getBBox = () => ({ x: 35, y: 15, width: 30, height: 70 } as DOMRect);
+    for (const path of host.querySelectorAll<SVGPathElement>('path')) {
+      path.getTotalLength = () => 100;
+      path.getPointAtLength = (length) => ({ x: length, y: 50 } as DOMPoint);
+    }
+
+    const dispose = startFlowPlayback(host, 'checkout', {
+      playing: false,
+      steps: [
+        flowStep(1, 'request', undefined, undefined),
+        flowStep(2, 'response', undefined, undefined),
+      ],
+    });
+
+    const labels = Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-step-label'))
+      .map(playbackLabelRect);
+    expect(labels).toHaveLength(2);
+    expect(overlapArea(labels[0]!, labels[1]!)).toBe(0);
+    expect(labels.every((label) => overlapArea(label, { x: 29, y: 9, width: 42, height: 82 }) === 0)).toBe(true);
+    dispose();
+  });
+
   it('uses static numbered tokens instead of continuous motion when reduced motion is requested', () => {
     const host = document.createElement('div');
     host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg"><g class="edge ${flowStepClassToken('checkout', 2, 'forward')}"><path /></g></svg>`;
@@ -156,4 +186,25 @@ function flowStep(
     matchedEdgeIds: [],
     attributes: {},
   };
+}
+
+function playbackLabelRect(label: SVGGElement): { x: number; y: number; width: number; height: number } {
+  const transform = label.getAttribute('transform')?.match(/^translate\(([-\d.]+) ([-\d.]+)\)$/);
+  const background = label.querySelector<SVGRectElement>('rect')!;
+  const centerX = Number(transform?.[1]);
+  return {
+    x: centerX + Number(background.getAttribute('x')),
+    y: Number(transform?.[2]),
+    width: Number(background.getAttribute('width')),
+    height: Number(background.getAttribute('height')),
+  };
+}
+
+function overlapArea(
+  left: { x: number; y: number; width: number; height: number },
+  right: { x: number; y: number; width: number; height: number },
+): number {
+  const width = Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x));
+  const height = Math.max(0, Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y));
+  return width * height;
 }
