@@ -82,7 +82,7 @@ describe('flow UI model', () => {
     let time = 0;
     const cancelFrame = vi.fn();
     const dispose = startFlowPlayback(host, 'checkout', {
-      stepDurationMs: 100,
+      speedUnitsPerSecond: 1_000,
       now: () => time,
       requestFrame: (next) => { callback = next; return 42; },
       cancelFrame,
@@ -128,7 +128,7 @@ describe('flow UI model', () => {
     let callback: FrameRequestCallback | undefined;
     let time = 0;
     const dispose = startFlowPlayback(host, 'checkout', {
-      stepDurationMs: 100,
+      speedUnitsPerSecond: 1_000,
       now: () => time,
       requestFrame: (next) => { callback = next; return 1; },
       cancelFrame: vi.fn(),
@@ -163,7 +163,7 @@ describe('flow UI model', () => {
     let callback: FrameRequestCallback | undefined;
     let time = 0;
     const dispose = startFlowPlayback(host, 'checkout', {
-      stepDurationMs: 100,
+      speedUnitsPerSecond: 1_000,
       now: () => time,
       requestFrame: (next) => { callback = next; return 1; },
       cancelFrame: vi.fn(),
@@ -193,7 +193,7 @@ describe('flow UI model', () => {
     let callback: FrameRequestCallback | undefined;
     let time = 0;
     const dispose = startFlowPlayback(host, 'checkout', {
-      stepDurationMs: 100,
+      speedUnitsPerSecond: 1_000,
       now: () => time,
       requestFrame: (next) => { callback = next; return 1; },
       cancelFrame: vi.fn(),
@@ -237,7 +237,7 @@ describe('flow UI model', () => {
     let callback: FrameRequestCallback | undefined;
     let time = 0;
     const dispose = startFlowPlayback(host, 'checkout', {
-      stepDurationMs: 100,
+      speedUnitsPerSecond: 1_000,
       now: () => time,
       requestFrame: (next) => { callback = next; return 1; },
       cancelFrame: vi.fn(),
@@ -300,7 +300,7 @@ describe('flow UI model', () => {
     let callback: FrameRequestCallback | undefined;
     let time = 0;
     const dispose = startFlowPlayback(host, 'checkout', {
-      stepDurationMs: 100,
+      speedUnitsPerSecond: 1_000,
       now: () => time,
       requestFrame: (next) => { callback = next; return 1; },
       cancelFrame: vi.fn(),
@@ -348,7 +348,7 @@ describe('flow UI model', () => {
     let callback: FrameRequestCallback | undefined;
     let time = 0;
     const dispose = startFlowPlayback(host, 'checkout', {
-      stepDurationMs: 100,
+      speedUnitsPerSecond: 1_000,
       now: () => time,
       requestFrame: (next) => { callback = next; return 1; },
       cancelFrame: vi.fn(),
@@ -369,6 +369,45 @@ describe('flow UI model', () => {
     callback?.(time);
     expect(token('2').getAttribute('transform')).toBe('translate(125 10)');
     dispose.close();
+  });
+
+  it('uses one default speed across flows with different path lengths', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward')}"><path /></g>
+      <g class="edge ${flowStepClassToken('refund', 1, 'forward')}"><path /></g>
+    </svg>`;
+    const [shortPath, longPath] = Array.from(host.querySelectorAll<SVGPathElement>('path'));
+    shortPath!.getTotalLength = () => 60;
+    shortPath!.getPointAtLength = (length) => ({ x: length, y: 10 } as DOMPoint);
+    longPath!.getTotalLength = () => 180;
+    longPath!.getPointAtLength = (length) => ({ x: 200 + length, y: 10 } as DOMPoint);
+    let checkoutFrame: FrameRequestCallback | undefined;
+    let refundFrame: FrameRequestCallback | undefined;
+    let time = 0;
+    const checkout = startFlowPlayback(host, 'checkout', {
+      now: () => time,
+      requestFrame: (next) => { checkoutFrame = next; return 1; },
+      cancelFrame: vi.fn(),
+    });
+    const refund = startFlowPlayback(host, 'refund', {
+      now: () => time,
+      requestFrame: (next) => { refundFrame = next; return 2; },
+      cancelFrame: vi.fn(),
+    });
+
+    time = 125;
+    checkoutFrame?.(time);
+    refundFrame?.(time);
+    expect(translationX(host.querySelector(
+      `.${flowStepClassToken('checkout', 1, 'forward')} .archinsight-flow-token`,
+    ))).toBeCloseTo(31.25);
+    expect(translationX(host.querySelector(
+      `.${flowStepClassToken('refund', 1, 'forward')} .archinsight-flow-token`,
+    ))).toBeCloseTo(231.25);
+
+    checkout.close();
+    refund.close();
   });
 
   it('decorates every visible step when one edge is reused by the flow', () => {
@@ -523,6 +562,10 @@ function playbackLabelRect(label: SVGGElement): { x: number; y: number; width: n
     width: Number(background.getAttribute('width')),
     height: Number(background.getAttribute('height')),
   };
+}
+
+function translationX(element: Element | null): number {
+  return Number(element?.getAttribute('transform')?.match(/^translate\(([-\d.]+) /)?.[1]);
 }
 
 function overlapArea(

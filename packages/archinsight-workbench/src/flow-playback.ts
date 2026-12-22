@@ -17,7 +17,7 @@ export interface FlowPlaybackTimelineStep {
 }
 
 export interface FlowPlaybackOptions {
-  readonly stepDurationMs?: number;
+  readonly speedUnitsPerSecond?: number;
   readonly requestFrame?: (callback: FrameRequestCallback) => number;
   readonly cancelFrame?: (handle: number) => void;
   readonly now?: () => number;
@@ -25,6 +25,8 @@ export interface FlowPlaybackOptions {
   readonly focusedPlaybackOrder?: number;
   readonly reducedMotion?: boolean;
 }
+
+const DEFAULT_FLOW_PLAYBACK_SPEED_UNITS_PER_SECOND = 250;
 
 export interface FlowPlaybackPathOccurrence {
   readonly group: SVGGElement;
@@ -115,7 +117,10 @@ export function createFlowPlaybackController(
   const cancelFrame = options.cancelFrame ?? cancelAnimationFrame;
   const now = options.now ?? (() => performance.now());
   const { host, occurrences, steps } = path;
-  const timeline = flowPlaybackTimeline(occurrences, options.stepDurationMs ?? 900);
+  const timeline = flowPlaybackTimeline(
+    occurrences,
+    Math.max(1, options.speedUnitsPerSecond ?? DEFAULT_FLOW_PLAYBACK_SPEED_UNITS_PER_SECOND) / 1_000,
+  );
   const participatingGroups = new Set(occurrences.map(({ group }) => group));
   participatingGroups.forEach((group) => group.classList.add('archinsight-flow-participant'));
   const restoreEdgeLabels = hideParticipatingEdgeLabels(participatingGroups);
@@ -270,7 +275,7 @@ function isActiveOccurrence(occurrence: FlowOccurrence, frame: FlowPlaybackFrame
 
 function flowPlaybackTimeline(
   occurrences: readonly FlowOccurrence[],
-  referenceTravelDurationMs: number,
+  unitsPerMillisecond: number,
 ): readonly FlowPlaybackTimelineStep[] {
   const grouped = new Map<string, FlowOccurrence[]>();
   for (const occurrence of occurrences) {
@@ -294,8 +299,6 @@ function flowPlaybackTimeline(
     return left.ordinal - right.ordinal
       || (left.occurrenceIndex ?? 0) - (right.occurrenceIndex ?? 0);
   });
-  const referencePathLength = playbackMedian(segments.map(({ pathLength }) => Math.max(1, pathLength)));
-  const pixelsPerMillisecond = referencePathLength / Math.max(1, referenceTravelDurationMs);
   return segments.map(({ ordinal, occurrences: current, pathLength, playbackOrder, occurrenceIndex }, index) => {
     const next = segments[(index + 1) % segments.length]!;
     const explicitlyContinuous = next.occurrences.filter(({ playbackContinuousFromPrevious }) =>
@@ -308,10 +311,10 @@ function flowPlaybackTimeline(
       ordinal,
       ...(playbackOrder === undefined ? {} : { playbackOrder }),
       ...(occurrenceIndex === undefined ? {} : { occurrenceIndex }),
-      travelDurationMs: Math.max(1, pathLength) / pixelsPerMillisecond,
+      travelDurationMs: Math.max(1, pathLength) / unitsPerMillisecond,
       hiddenDurationMs: (explicitlyContinuous.length > 0 || legacyContinuous)
         ? playbackTransitionDistance(current, explicitlyContinuous.length > 0 ? explicitlyContinuous : next.occurrences)
-          / pixelsPerMillisecond
+          / unitsPerMillisecond
         : 0,
     };
   });
@@ -347,15 +350,6 @@ function playbackFrameMatchesStep(frame: FlowPlaybackFrame, step: FlowPlaybackTi
     return frame.playbackOrder === step.playbackOrder;
   }
   return frame.ordinal === step.ordinal && frame.occurrenceIndex === step.occurrenceIndex;
-}
-
-function playbackMedian(values: readonly number[]): number {
-  if (values.length === 0) return 1;
-  const sorted = [...values].sort((left, right) => left - right);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[middle - 1]! + sorted[middle]!) / 2
-    : sorted[middle]!;
 }
 
 function playbackTransitionDistance(
