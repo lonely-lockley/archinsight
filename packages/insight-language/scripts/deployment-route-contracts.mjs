@@ -294,6 +294,11 @@ for (const [routes, code, token] of [
 const missingOverride = link(regionalWorld(["route reverse in eu", "route clusterLocal"]).source);
 assertDiagnostic(missingOverride, "ROUTE_NOT_DECLARED");
 assert.deepEqual(projectedPaths(missingOverride).map(path => path[0]), ["us/clusterLocal"]);
+const missingDefault = link(regionalWorld(["route doesNotExist"]).source);
+const missingDefaultDiagnostics = missingDefault.diagnostics.filter(({ code }) => code === "ROUTE_NOT_DECLARED");
+assert.equal(missingDefaultDiagnostics.length, 1);
+assert.match(missingDefaultDiagnostics[0].message,
+  /^Route 'doesNotExist' is not declared in environments 'eu', 'us' \(wire /);
 const illegalQualifier = link(regionalWorld(["route clusterLocal"]).source.replace("-> callee", "-> callee in eu"));
 assertDiagnostic(illegalQualifier, "ROUTE_QUALIFIER_NOT_ALLOWED");
 const state = new ProjectLinkerState({snapshot: definitions.snapshot,

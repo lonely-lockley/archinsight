@@ -4696,17 +4696,15 @@ function expandRouteProjection(workspace: LinkingWorkspace, projection: PendingP
   }
 
   let projected = false;
+  const missingRouteEnvironments = new Map<ParsedDeploymentAction, Set<string>>();
   for (const seed of seeds) {
     const action = selections.get(seed.context) ?? selections.get(undefined);
     if (action === undefined) continue;
     const route = routeImplementation(action.targetId, seed.context, workspace);
     if (route === undefined) {
-      workspace.diagnostics.push({
-        code: "ROUTE_NOT_DECLARED",
-        message: `Route '${action.targetId}' is not declared in environment '${seed.context}'`,
-        sourceName: action.sourceName,
-        ...diagnosticPosition(action),
-      });
+      const environments = missingRouteEnvironments.get(action) ?? new Set<string>();
+      environments.add(seed.context);
+      missingRouteEnvironments.set(action, environments);
       continue;
     }
     const rules = route.projectionRules.filter((rule) => rule.section !== "projection");
@@ -4765,6 +4763,18 @@ function expandRouteProjection(workspace: LinkingWorkspace, projection: PendingP
       materializeRouteEdge(workspace, projection, route, draft);
       projected = true;
     }
+  }
+  for (const [action, missingEnvironments] of missingRouteEnvironments) {
+    const environments = [...missingEnvironments].sort();
+    const scope = environments.length === 1
+      ? `environment '${environments[0]}'`
+      : `environments ${environments.map((environment) => `'${environment}'`).join(", ")}`;
+    workspace.diagnostics.push({
+      code: "ROUTE_NOT_DECLARED",
+      message: `Route '${action.targetId}' is not declared in ${scope}`,
+      sourceName: action.sourceName,
+      ...diagnosticPosition(action),
+    });
   }
   if (projected && projection.coverage !== undefined) projection.coverage.projected = true;
 }
