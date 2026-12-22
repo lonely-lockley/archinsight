@@ -4,9 +4,15 @@ flow run_query
 
 import user from context archinsight
 import query_editor from context archinsight
-import graph_query_engine from context archinsight
-import dot_renderer from context archinsight
 import diagram_preview from context archinsight
+
+component graph_query_engine
+    name = Browser graph query engine
+    technology = TypeScript, @insight/language
+
+component dot_renderer
+    name = Browser DOT renderer
+    technology = TypeScript, @insight/language
 
 component browser_graphviz_worker
     name = Browser Graphviz worker

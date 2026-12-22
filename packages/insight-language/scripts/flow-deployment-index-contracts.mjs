@@ -88,6 +88,8 @@ import worker_handler from context application
 
 api -> worker
     call = process
+api <- worker
+    call = process
 api -> orphan
     call = orphaned
 api_controller <- worker_handler
@@ -116,15 +118,17 @@ assert.deepEqual(impactMetadata["eu/redis"].map(({ flowId, environment, kinds })
 ]);
 
 const checkoutMapped = checkout.interactions[0];
-const checkoutUnmapped = checkout.interactions[1];
-const checkoutReverseComponent = checkout.interactions[2];
+const checkoutResponse = checkout.interactions[1];
+const checkoutUnmapped = checkout.interactions[2];
+const checkoutReverseComponent = checkout.interactions[3];
 const reportingMapped = reporting.interactions[0];
 assert(checkoutMapped);
+assert(checkoutResponse);
 assert(checkoutUnmapped);
 assert(checkoutReverseComponent);
 assert(reportingMapped);
 
-for (const interaction of [checkoutMapped, reportingMapped]) {
+for (const interaction of [checkoutMapped, checkoutResponse, reportingMapped]) {
   const physical = Object.values(result.flowParticipationsByDeploymentEdge).flat()
     .filter(({ interactionId }) => interactionId === interaction.id);
   assert(physical.length > 0, "a routed flow step must index its physical deployment edges");
@@ -193,6 +197,20 @@ assert.deepEqual(euGraph.edges.flatMap((edge) => (edge.flowParticipations ?? [])
   ["eu/redis", "application/api@@eu/compute", "reverse", 1, false],
   ["application/worker@@eu/compute", "eu/redis", "reverse", 2, true],
 ], "D2 rendering must preserve indexed physical route order and direction");
+assert.deepEqual(euGraph.edges.flatMap((edge) => (edge.flowParticipations ?? [])
+  .filter(({ flowId, interactionId }) => flowId === "checkout" && interactionId === checkoutResponse.id)
+  .map((participation) => ({ edge, participation })))
+  .sort((left, right) => left.participation.playbackOrder - right.participation.playbackOrder)
+  .map(({ edge, participation }) => [
+    edge.source,
+    edge.target,
+    participation.traversalDirection,
+    participation.playbackOrder,
+    participation.playbackContinuousFromPrevious,
+  ]), [
+  ["application/worker@@eu/compute", "eu/redis", "forward", 3, true],
+  ["eu/redis", "application/api@@eu/compute", "forward", 4, true],
+], "D2 response playback must traverse the projected route back to the caller");
 const allEnvironmentPhysicalGraph = projectFlowsOntoRenderGraph(result, {
   context: "application",
   elements: Object.fromEntries(result.elements.map((element) => [element.id, element])),

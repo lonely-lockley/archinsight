@@ -18,11 +18,22 @@ extend container frontend
             -> editor_panel
             -> log_panel
             -> auth_menu
+            -> api_resources from archinsight
+                technology = REST
+                description = Loads public Playground analysis
+                deployment:
+                    route privateInternal
 
     component project_navigation_panel
         name = Project navigation panel
         technology = Svelte
         responsibility = Shows repository tree and structure tree with goto metadata
+        links:
+            -> api_resources from archinsight
+                technology = REST
+                description = Loads project files and navigation metadata
+                deployment:
+                    route privateInternal
 
     component editor_panel
         name = Editor panel
@@ -47,6 +58,12 @@ extend container frontend
         name = Diagram preview
         technology = SVG, browser Graphviz WASM
         responsibility = Renders backend-generated DOT in the browser and handles diagram goto
+        links:
+            -> api_resources from archinsight
+                technology = REST
+                description = Requests linked analysis and receives diagram artifacts
+                deployment:
+                    route privateInternal
 
     component query_editor
         name = Query editor
@@ -62,3 +79,9 @@ extend container frontend
         name = Auth menu
         technology = Svelte
         responsibility = Starts login, shows current user, settings, and logout actions
+        links:
+            -> api_resources from archinsight
+                technology = HTTPS, REST
+                description = Starts authentication and reads the active session
+                deployment:
+                    route privateInternal
