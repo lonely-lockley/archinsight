@@ -2,7 +2,7 @@
 
 import { flowClassToken, flowStepClassToken, type FlowSequenceDiagram, type FlowSequenceStep } from '@insight/language';
 import { filterFlowDiagrams, selectFlowDiagrams } from '@archinsight/workbench/flow-picker-model';
-import { flowPlaybackFrame, flowPlaybackOrdinals, startFlowPlayback } from '@archinsight/workbench/flow-playback';
+import { flowPlaybackFrame, flowPlaybackOrders, flowPlaybackOrdinals, startFlowPlayback } from '@archinsight/workbench/flow-playback';
 import { idleFlowPlayback, updateFlowPlayback } from '@archinsight/workbench/flow-playback-model';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -44,15 +44,27 @@ describe('flow UI model', () => {
     expect(flowPlaybackOrdinals(host, 'refund')).toEqual([2]);
   });
 
+  it('derives manual playback phases from indexed physical order', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 2, true)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 1, false)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 2, true)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 4, 'forward', 3, false)}"><path /></g>
+    </svg>`;
+
+    expect(flowPlaybackOrders(host, 'checkout')).toEqual([1, 2, 3]);
+  });
+
   it('keeps play, pause, stepping, restart, and close in a pure state machine', () => {
     const playing = updateFlowPlayback(idleFlowPlayback, { type: 'select', flowId: 'checkout' });
     const paused = updateFlowPlayback(playing, { type: 'toggle' });
-    const next = updateFlowPlayback(paused, { type: 'next', ordinals: [1, 3] });
-    expect(next).toMatchObject({ flowId: 'checkout', status: 'paused', focusedOrdinal: 3 });
-    expect(updateFlowPlayback(next, { type: 'previous', ordinals: [1, 3] }).focusedOrdinal).toBe(1);
+    const next = updateFlowPlayback(paused, { type: 'next', playbackOrders: [1, 2, 3] });
+    expect(next).toMatchObject({ flowId: 'checkout', status: 'paused', focusedPlaybackOrder: 2 });
+    expect(updateFlowPlayback(next, { type: 'previous', playbackOrders: [1, 2, 3] }).focusedPlaybackOrder).toBe(1);
     const restarted = updateFlowPlayback(next, { type: 'restart' });
     expect(restarted.status).toBe('playing');
-    expect(restarted.focusedOrdinal).toBeUndefined();
+    expect(restarted.focusedPlaybackOrder).toBeUndefined();
     expect(updateFlowPlayback(next, { type: 'close' }).status).toBe('idle');
   });
 
@@ -231,6 +243,31 @@ describe('flow UI model', () => {
     dispose();
   });
 
+  it('pauses and steps on one indexed physical phase instead of the whole logical ordinal', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 1, false)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 2, true)}"><path /></g>
+      <g class="edge ${flowStepClassToken('checkout', 1, 'forward', 2, true)}"><path /></g>
+    </svg>`;
+    const starts = [0, 140, 280];
+    Array.from(host.querySelectorAll<SVGPathElement>('path')).forEach((path, index) => {
+      path.getTotalLength = () => 100;
+      path.getPointAtLength = (length) => ({ x: starts[index]! + length, y: 10 } as DOMPoint);
+    });
+
+    const dispose = startFlowPlayback(host, 'checkout', {
+      playing: false,
+      focusedPlaybackOrder: 2,
+    });
+    const visibleTransforms = Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'))
+      .filter((token) => token.getAttribute('visibility') === 'visible')
+      .map((token) => token.getAttribute('transform'));
+    expect(visibleTransforms).toEqual(['translate(190 10)', 'translate(330 10)']);
+    expect(host.querySelectorAll('.archinsight-flow-step-active')).toHaveLength(2);
+    dispose();
+  });
+
   it('keeps the token hidden for the straight-line travel time through components', () => {
     const host = document.createElement('div');
     host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
@@ -327,7 +364,7 @@ describe('flow UI model', () => {
 
     const dispose = startFlowPlayback(host, 'checkout', {
       playing: false,
-      focusedOrdinal: 3,
+      focusedPlaybackOrder: 3,
       steps: [
         flowStep(1, 'request', 'src/API.ts', 'Sends request'),
         flowStep(3, undefined, undefined, 'Returns response'),
@@ -412,7 +449,7 @@ describe('flow UI model', () => {
     path.getTotalLength = () => 10;
     path.getPointAtLength = () => ({ x: 5, y: 4 } as DOMPoint);
     const requestFrame = vi.fn(() => 1);
-    const dispose = startFlowPlayback(host, 'checkout', { reducedMotion: true, focusedOrdinal: 2, requestFrame });
+    const dispose = startFlowPlayback(host, 'checkout', { reducedMotion: true, focusedPlaybackOrder: 2, requestFrame });
     expect(requestFrame).not.toHaveBeenCalled();
     expect(host.querySelector('.archinsight-flow-token')?.getAttribute('transform')).toBe('translate(5 4)');
     expect(host.querySelector('.archinsight-flow-token')?.textContent).toBe('2');

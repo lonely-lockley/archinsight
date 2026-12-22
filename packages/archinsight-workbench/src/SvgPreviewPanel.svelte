@@ -34,7 +34,7 @@
   import type { DiagramMode } from './workspace-types';
   import FlowPicker from './FlowPicker.svelte';
   import { selectFlowDiagrams } from './flow-picker-model';
-  import { flowPlaybackOrdinals, startFlowPlayback } from './flow-playback';
+  import { flowPlaybackOrders, startFlowPlayback } from './flow-playback';
   import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
   import AffectedFlowsPicker from './AffectedFlowsPicker.svelte';
 
@@ -73,7 +73,7 @@
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
   export let onOpenFlowSource: (flowId: string) => void = () => {};
   export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
-  export let onFlowPlaybackOrdinalsChange: (flowId: string | undefined, ordinals: readonly number[]) => void = () => {};
+  export let onFlowPlaybackOrdersChange: (flowId: string | undefined, playbackOrders: readonly number[]) => void = () => {};
   export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
 
   type DiagramCameraSnapshot = {
@@ -133,7 +133,7 @@
   const wheelClassifier = createDiagramWheelClassifier();
   let releaseFlowPlayback: (() => void) | undefined;
   let playbackToken: string | undefined;
-  let playbackOrdinalsToken: string | undefined;
+  let playbackOrdersToken: string | undefined;
   let edgeFlowPicker: { readonly flowIds: readonly string[]; readonly left: number; readonly top: number } | undefined;
   let infrastructureFlowPicker: { readonly elementId: string; readonly left: number; readonly top: number } | undefined;
   const edgeHitTolerance = 3;
@@ -739,13 +739,13 @@
 
   function syncFlowPlayback(): void {
     const selectedFlow = flowDiagrams.find(({ id }) => id === selectedFlowId);
-    const ordinalsToken = `${svgViewportToken}\0${selectedFlowId ?? ''}`;
-    if (ordinalsToken !== playbackOrdinalsToken) {
-      playbackOrdinalsToken = ordinalsToken;
-      onFlowPlaybackOrdinalsChange(
+    const ordersToken = `${svgViewportToken}\0${selectedFlowId ?? ''}`;
+    if (ordersToken !== playbackOrdersToken) {
+      playbackOrdersToken = ordersToken;
+      onFlowPlaybackOrdersChange(
         selectedFlowId,
         selectedFlowId !== undefined && svgHost instanceof Element
-          ? flowPlaybackOrdinals(svgHost, selectedFlowId)
+          ? flowPlaybackOrders(svgHost, selectedFlowId)
           : []
       );
     }
@@ -755,7 +755,7 @@
       step.codeSource ?? step.attributes.codeSource?.[0] ?? '',
       step.description ?? step.attributes.description?.[0] ?? '',
     ].join('\0')).join('\u0001') ?? '';
-    const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${stepLabelsToken}\0${flowPlaybackState.status}\0${flowPlaybackState.focusedOrdinal ?? ''}\0${flowPlaybackState.revision}`;
+    const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${stepLabelsToken}\0${flowPlaybackState.status}\0${flowPlaybackState.focusedPlaybackOrder ?? ''}\0${flowPlaybackState.revision}`;
     if (token === playbackToken) return;
     releaseFlowPlayback?.();
     releaseFlowPlayback = undefined;
@@ -763,7 +763,7 @@
     if (selectedFlowId !== undefined && svgHost instanceof Element) {
       releaseFlowPlayback = startFlowPlayback(svgHost, selectedFlowId, {
         playing: flowPlaybackState.status === 'playing',
-        focusedOrdinal: flowPlaybackState.focusedOrdinal,
+        focusedPlaybackOrder: flowPlaybackState.focusedPlaybackOrder,
         steps: selectedFlow?.steps,
       });
     }

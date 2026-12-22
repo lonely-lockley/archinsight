@@ -22,7 +22,7 @@ export interface FlowPlaybackOptions {
   readonly cancelFrame?: (handle: number) => void;
   readonly now?: () => number;
   readonly playing?: boolean;
-  readonly focusedOrdinal?: number;
+  readonly focusedPlaybackOrder?: number;
   readonly reducedMotion?: boolean;
   readonly steps?: readonly FlowSequenceStep[];
 }
@@ -79,8 +79,7 @@ export function startFlowPlayback(
   const now = options.now ?? (() => performance.now());
   const occurrences = flowOccurrences(host, flowId);
   const timeline = flowPlaybackTimeline(occurrences, options.stepDurationMs ?? 900);
-  const ordinals = timeline.map(({ ordinal }) => ordinal);
-  if (ordinals.length === 0) return () => {};
+  if (timeline.length === 0) return () => {};
   const participatingGroups = new Set(occurrences.map(({ group }) => group));
   participatingGroups.forEach((group) => group.classList.add('archinsight-flow-participant'));
   const restoreEdgeLabels = hideParticipatingEdgeLabels(participatingGroups);
@@ -112,11 +111,19 @@ export function startFlowPlayback(
     handle = requestFrame(render);
   };
   const reducedMotion = options.reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const focusedOrdinal = ordinals.includes(options.focusedOrdinal ?? -1) ? options.focusedOrdinal! : ordinals[0]!;
+  const focusedStep = timeline.find((step) => playbackStepOrder(step) === options.focusedPlaybackOrder)
+    ?? timeline[0]!;
+  const focusedFrame: FlowPlaybackFrame = {
+    ordinal: focusedStep.ordinal,
+    ...(focusedStep.playbackOrder === undefined ? {} : { playbackOrder: focusedStep.playbackOrder }),
+    ...(focusedStep.occurrenceIndex === undefined ? {} : { occurrenceIndex: focusedStep.occurrenceIndex }),
+    progress: .5,
+    visible: true,
+  };
   if (reducedMotion) {
-    paint({ ordinal: focusedOrdinal, progress: .5, visible: true }, true);
+    paint(focusedFrame, true);
   } else if (options.playing === false) {
-    paint({ ordinal: focusedOrdinal, progress: .5, visible: true });
+    paint(focusedFrame);
   } else {
     handle = requestFrame(render);
   }
@@ -138,6 +145,14 @@ export function flowPlaybackOrdinals(host: Element, flowId: string): readonly nu
     .filter((step) => step?.flowId === flowId)
     .map((step) => step!.ordinal);
   return [...new Set(ordinals)].sort((left, right) => left - right);
+}
+
+export function flowPlaybackOrders(host: Element, flowId: string): readonly number[] {
+  const orders = Array.from(host.querySelectorAll<SVGGElement>('g.edge'))
+    .flatMap((group) => Array.from(group.classList, parseFlowStepClassToken))
+    .filter((step) => step?.flowId === flowId)
+    .map((step) => step!.playbackOrder ?? step!.ordinal);
+  return [...new Set(orders)].sort((left, right) => left - right);
 }
 
 function flowOccurrences(host: Element, flowId: string): readonly {
@@ -229,6 +244,10 @@ function flowPlaybackTimeline(
         : 0,
     };
   });
+}
+
+function playbackStepOrder(step: FlowPlaybackTimelineStep): number {
+  return step.playbackOrder ?? step.ordinal;
 }
 
 function playbackMedian(values: readonly number[]): number {

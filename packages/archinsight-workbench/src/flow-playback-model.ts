@@ -1,14 +1,14 @@
 export interface FlowPlaybackState {
   readonly flowId?: string;
   readonly status: 'idle' | 'playing' | 'paused';
-  readonly focusedOrdinal?: number;
+  readonly focusedPlaybackOrder?: number;
   readonly revision: number;
 }
 
 export type FlowPlaybackEvent =
   | { readonly type: 'select'; readonly flowId?: string }
   | { readonly type: 'toggle' }
-  | { readonly type: 'previous' | 'next'; readonly ordinals: readonly number[] }
+  | { readonly type: 'previous' | 'next'; readonly playbackOrders: readonly number[] }
   | { readonly type: 'restart' }
   | { readonly type: 'close' };
 
@@ -24,16 +24,16 @@ export function updateFlowPlayback(state: FlowPlaybackState, event: FlowPlayback
   if (state.flowId === undefined) return state;
   if (event.type === 'toggle') {
     return state.status === 'playing'
-      ? { ...state, status: 'paused', focusedOrdinal: state.focusedOrdinal }
+      ? { ...state, status: 'paused', focusedPlaybackOrder: state.focusedPlaybackOrder }
       : { flowId: state.flowId, status: 'playing', revision: state.revision + 1 };
   }
   if (event.type === 'restart') {
     return { flowId: state.flowId, status: 'playing', revision: state.revision + 1 };
   }
-  const ordinals = [...new Set(event.ordinals)].sort((left, right) => left - right);
-  if (ordinals.length === 0) return { ...state, status: 'paused' };
-  const currentIndex = Math.max(0, ordinals.indexOf(state.focusedOrdinal ?? ordinals[0]!));
+  const playbackOrders = [...new Set(event.playbackOrders)].sort((left, right) => left - right);
+  if (playbackOrders.length === 0) return { ...state, status: 'paused' };
+  const currentIndex = Math.max(0, playbackOrders.indexOf(state.focusedPlaybackOrder ?? playbackOrders[0]!));
   const offset = event.type === 'previous' ? -1 : 1;
-  const focusedOrdinal = ordinals[(currentIndex + offset + ordinals.length) % ordinals.length]!;
-  return { ...state, status: 'paused', focusedOrdinal };
+  const focusedPlaybackOrder = playbackOrders[(currentIndex + offset + playbackOrders.length) % playbackOrders.length]!;
+  return { ...state, status: 'paused', focusedPlaybackOrder };
 }

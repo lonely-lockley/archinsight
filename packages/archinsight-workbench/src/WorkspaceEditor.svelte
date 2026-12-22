@@ -103,7 +103,7 @@
   let transitionRequest: DiagramTransitionRequest | undefined;
   let pendingDeploymentAnchorId: string | undefined;
   let flowPlayback: FlowPlaybackState = idleFlowPlayback;
-  let visibleFlowPlaybackOrdinals: readonly number[] = [];
+  let visibleFlowPlaybackOrders: readonly number[] = [];
   let sequenceFlow: FlowSequenceDiagram | undefined;
   let sequenceSvg: string | undefined;
   let sequenceGeneration = 0;
@@ -214,12 +214,12 @@
     flowPlayback = updateFlowPlayback(flowPlayback, { type: 'select', flowId });
   }
 
-  function playbackOrdinals(): readonly number[] {
-    return visibleFlowPlaybackOrdinals;
+  function playbackOrders(): readonly number[] {
+    return visibleFlowPlaybackOrders;
   }
 
-  function updateFlowPlaybackOrdinals(flowId: string | undefined, ordinals: readonly number[]): void {
-    visibleFlowPlaybackOrdinals = flowId === flowPlayback.flowId ? ordinals : [];
+  function updateFlowPlaybackOrders(flowId: string | undefined, playbackOrders: readonly number[]): void {
+    visibleFlowPlaybackOrders = flowId === flowPlayback.flowId ? playbackOrders : [];
   }
 
   function toggleFlowPlayback(): void {
@@ -227,11 +227,11 @@
   }
 
   function previousFlowStep(): void {
-    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'previous', ordinals: playbackOrdinals() });
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'previous', playbackOrders: playbackOrders() });
   }
 
   function nextFlowStep(): void {
-    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'next', ordinals: playbackOrdinals() });
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'next', playbackOrders: playbackOrders() });
   }
 
   function closeFlowPlayback(): void {
@@ -430,7 +430,7 @@
       selectedFlowId={flowPlayback.flowId}
       {sequenceFlow}
       flowPlaybackState={flowPlayback}
-      onFlowPlaybackOrdinalsChange={updateFlowPlaybackOrdinals}
+      onFlowPlaybackOrdersChange={updateFlowPlaybackOrders}
       onSelectFlow={selectFlow}
       onOpenFlowSource={openFlowSource}
       {infrastructureFlowImpacts}
