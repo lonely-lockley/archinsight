@@ -2,7 +2,14 @@
 
 import { flowClassToken, flowStepClassToken, type FlowSequenceDiagram, type FlowSequenceStep } from '@insight/language';
 import { filterFlowDiagrams, selectFlowDiagrams } from '@archinsight/workbench/flow-picker-model';
-import { flowPlaybackFrame, flowPlaybackOrders, flowPlaybackOrdinals, startFlowPlayback } from '@archinsight/workbench/flow-playback';
+import {
+  createFlowPlaybackController,
+  flowPlaybackFrame,
+  flowPlaybackOrders,
+  flowPlaybackOrdinals,
+  resolveFlowPlaybackPath,
+  type FlowPlaybackOptions,
+} from '@archinsight/workbench/flow-playback';
 import { idleFlowPlayback, updateFlowPlayback } from '@archinsight/workbench/flow-playback-model';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -56,23 +63,20 @@ describe('flow UI model', () => {
     expect(flowPlaybackOrders(host, 'checkout')).toEqual([1, 2, 3]);
   });
 
-  it('keeps play, pause, stepping, restart, and close in a pure state machine', () => {
+  it('keeps flow selection and toolbar status in a pure state machine', () => {
     const playing = updateFlowPlayback(idleFlowPlayback, { type: 'select', flowId: 'checkout' });
-    const paused = updateFlowPlayback(playing, { type: 'toggle' });
-    const next = updateFlowPlayback(paused, { type: 'next', playbackOrders: [1, 2, 3] });
-    expect(next).toMatchObject({ flowId: 'checkout', status: 'paused', focusedPlaybackOrder: 2 });
-    expect(updateFlowPlayback(next, { type: 'previous', playbackOrders: [1, 2, 3] }).focusedPlaybackOrder).toBe(1);
-    const restarted = updateFlowPlayback(next, { type: 'restart' });
-    expect(restarted.status).toBe('playing');
-    expect(restarted.focusedPlaybackOrder).toBeUndefined();
-    expect(updateFlowPlayback(next, { type: 'close' }).status).toBe('idle');
+    const paused = updateFlowPlayback(playing, { type: 'status', status: 'paused' });
+    expect(paused).toMatchObject({ flowId: 'checkout', status: 'paused' });
+    expect(updateFlowPlayback(paused, { type: 'status', status: 'playing' }).status).toBe('playing');
+    expect(updateFlowPlayback(paused, { type: 'close' }).status).toBe('idle');
   });
 
   it('animates the matching SVG edge and cleans up its dot', () => {
     const host = document.createElement('div');
     host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg"><g class="edge ${flowClassToken('checkout')} ${flowStepClassToken('checkout', 1, 'forward')}"><path d="M0 0 L100 0" /><text>Static edge label</text></g></svg>`;
     const path = host.querySelector('path') as SVGPathElement;
-    path.getTotalLength = () => 100;
+    const getTotalLength = vi.fn(() => 100);
+    path.getTotalLength = getTotalLength;
     path.getPointAtLength = (length) => ({ x: length, y: 7 } as DOMPoint);
     let callback: FrameRequestCallback | undefined;
     let time = 0;
@@ -99,8 +103,9 @@ describe('flow UI model', () => {
     expect(flowLabel?.querySelector('.archinsight-flow-step-label-background')?.localName).toBe('foreignObject');
     expect(flowLabel?.querySelector('.archinsight-flow-step-label-glass')).not.toBeNull();
     expect(host.querySelector('g.edge > text')?.getAttribute('visibility')).toBe('hidden');
+    expect(getTotalLength).toHaveBeenCalledOnce();
 
-    dispose();
+    dispose.close();
     expect(host.querySelector('circle')).toBeNull();
     expect(host.querySelector('.archinsight-flow-step-label')).toBeNull();
     expect(host.querySelector('g.edge > text')?.hasAttribute('visibility')).toBe(false);
@@ -141,7 +146,7 @@ describe('flow UI model', () => {
     expect(visibleTokens()).toHaveLength(1);
     expect(visibleTokens()[0]?.getAttribute('transform')).toBe('translate(140 10)');
     expect(host.querySelectorAll('.archinsight-flow-step-active')).toHaveLength(1);
-    dispose();
+    dispose.close();
   });
 
   it('does not simulate travel across flow steps omitted from the current diagram', () => {
@@ -171,7 +176,7 @@ describe('flow UI model', () => {
     expect(visible).toHaveLength(1);
     expect(visible[0]?.textContent).toBe('4');
     expect(visible[0]?.getAttribute('transform')).toBe('translate(1000 10)');
-    dispose();
+    dispose.close();
   });
 
   it('uses indexed physical order, direction, and continuity for deployment playback', () => {
@@ -202,11 +207,14 @@ describe('flow UI model', () => {
     time = 139;
     callback?.(time);
     expect(visibleTransform()).toBeUndefined();
+    expect(dispose.pause().status).toBe('paused');
+    expect(visibleTransform()).toBe('translate(140 10)');
+    expect(dispose.play().status).toBe('playing');
 
     time = 140;
     callback?.(time);
     expect(visibleTransform()).toBe('translate(100 10)');
-    dispose();
+    dispose.close();
   });
 
   it('plays the same indexed route phase in different environments concurrently', () => {
@@ -240,7 +248,7 @@ describe('flow UI model', () => {
     time = 100;
     callback?.(time);
     expect(visibleTransforms()).toEqual(['translate(100 10)', 'translate(300 10)']);
-    dispose();
+    dispose.close();
   });
 
   it('pauses and steps on one indexed physical phase instead of the whole logical ordinal', () => {
@@ -260,12 +268,16 @@ describe('flow UI model', () => {
       playing: false,
       focusedPlaybackOrder: 2,
     });
-    const visibleTransforms = Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'))
+    const visibleTransforms = () => Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'))
       .filter((token) => token.getAttribute('visibility') === 'visible')
       .map((token) => token.getAttribute('transform'));
-    expect(visibleTransforms).toEqual(['translate(190 10)', 'translate(330 10)']);
+    expect(visibleTransforms()).toEqual(['translate(190 10)', 'translate(330 10)']);
     expect(host.querySelectorAll('.archinsight-flow-step-active')).toHaveLength(2);
-    dispose();
+    expect(dispose.previous().status).toBe('paused');
+    expect(visibleTransforms()).toEqual(['translate(50 10)']);
+    expect(dispose.next().status).toBe('paused');
+    expect(visibleTransforms()).toEqual(['translate(190 10)', 'translate(330 10)']);
+    dispose.close();
   });
 
   it('keeps the token hidden for the straight-line travel time through components', () => {
@@ -315,7 +327,7 @@ describe('flow UI model', () => {
     callback?.(time);
     expect(token('3').getAttribute('visibility')).toBe('visible');
     expect(token('3').getAttribute('transform')).toBe('translate(380 10)');
-    dispose();
+    dispose.close();
   });
 
   it('moves at one constant speed across short paths, long paths, and hidden transitions', () => {
@@ -352,7 +364,7 @@ describe('flow UI model', () => {
     time = 125;
     callback?.(time);
     expect(token('2').getAttribute('transform')).toBe('translate(125 10)');
-    dispose();
+    dispose.close();
   });
 
   it('decorates every visible step when one edge is reused by the flow', () => {
@@ -377,7 +389,7 @@ describe('flow UI model', () => {
     expect(host.querySelector('.archinsight-flow-step-label')?.textContent).toContain('Returns response');
     expect(Array.from(host.querySelectorAll('.archinsight-flow-token'))
       .find((token) => token.textContent === '3')?.getAttribute('visibility')).toBe('visible');
-    dispose();
+    dispose.close();
   });
 
   it('places flow labels away from nodes and previously placed labels', () => {
@@ -407,7 +419,7 @@ describe('flow UI model', () => {
     expect(labels).toHaveLength(2);
     expect(overlapArea(labels[0]!, labels[1]!)).toBe(0);
     expect(labels.every((label) => overlapArea(label, { x: 29, y: 9, width: 42, height: 82 }) === 0)).toBe(true);
-    dispose();
+    dispose.close();
   });
 
   it('keeps flow labels inside the graph viewport on a top overlay layer', () => {
@@ -438,7 +450,7 @@ describe('flow UI model', () => {
     expect(rect.y).toBeGreaterThanOrEqual(6);
     expect(rect.y + rect.height).toBeLessThanOrEqual(94);
 
-    dispose();
+    dispose.close();
     expect(graph.querySelector('.archinsight-flow-playback-overlay')).toBeNull();
   });
 
@@ -453,9 +465,19 @@ describe('flow UI model', () => {
     expect(requestFrame).not.toHaveBeenCalled();
     expect(host.querySelector('.archinsight-flow-token')?.getAttribute('transform')).toBe('translate(5 4)');
     expect(host.querySelector('.archinsight-flow-token')?.textContent).toBe('2');
-    dispose();
+    dispose.close();
   });
 });
+
+function startFlowPlayback(
+  host: Element,
+  flowId: string,
+  options: FlowPlaybackOptions & { readonly steps?: readonly FlowSequenceStep[] } = {},
+) {
+  const { steps = [], ...controllerOptions } = options;
+  const path = resolveFlowPlaybackPath(host, flowId, steps);
+  return createFlowPlaybackController(path, controllerOptions);
+}
 
 function diagram(id: string, title: string, description: string): FlowSequenceDiagram {
   return { id, title, description, sourceIdentity: `${id}.ai`, participants: [], steps: [] };

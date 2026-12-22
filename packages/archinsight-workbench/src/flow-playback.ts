@@ -24,7 +24,37 @@ export interface FlowPlaybackOptions {
   readonly playing?: boolean;
   readonly focusedPlaybackOrder?: number;
   readonly reducedMotion?: boolean;
-  readonly steps?: readonly FlowSequenceStep[];
+}
+
+export interface FlowPlaybackPathOccurrence {
+  readonly group: SVGGElement;
+  readonly path: SVGPathElement;
+  readonly length: number;
+  readonly ordinal: number;
+  readonly occurrenceIndex: number;
+  readonly traversalDirection: 'forward' | 'reverse';
+  readonly playbackOrder?: number;
+  readonly playbackContinuousFromPrevious?: boolean;
+}
+
+export interface FlowPlaybackPath {
+  readonly host: Element;
+  readonly occurrences: readonly FlowPlaybackPathOccurrence[];
+  readonly steps: readonly FlowSequenceStep[];
+}
+
+export interface FlowPlaybackSnapshot {
+  readonly status: 'playing' | 'paused';
+}
+
+export interface FlowPlaybackController {
+  snapshot(): FlowPlaybackSnapshot;
+  play(): FlowPlaybackSnapshot;
+  pause(): FlowPlaybackSnapshot;
+  toggle(): FlowPlaybackSnapshot;
+  previous(): FlowPlaybackSnapshot;
+  next(): FlowPlaybackSnapshot;
+  close(): void;
 }
 
 export function flowPlaybackFrame(
@@ -69,25 +99,39 @@ export function flowPlaybackFrame(
   };
 }
 
-export function startFlowPlayback(
+export function resolveFlowPlaybackPath(
   host: Element,
   flowId: string,
+  steps: readonly FlowSequenceStep[] = [],
+): FlowPlaybackPath {
+  return { host, occurrences: flowOccurrences(host, flowId), steps };
+}
+
+export function createFlowPlaybackController(
+  path: FlowPlaybackPath,
   options: FlowPlaybackOptions = {},
-): () => void {
+): FlowPlaybackController {
   const requestFrame = options.requestFrame ?? requestAnimationFrame;
   const cancelFrame = options.cancelFrame ?? cancelAnimationFrame;
   const now = options.now ?? (() => performance.now());
-  const occurrences = flowOccurrences(host, flowId);
+  const { host, occurrences, steps } = path;
   const timeline = flowPlaybackTimeline(occurrences, options.stepDurationMs ?? 900);
-  if (timeline.length === 0) return () => {};
   const participatingGroups = new Set(occurrences.map(({ group }) => group));
   participatingGroups.forEach((group) => group.classList.add('archinsight-flow-participant'));
   const restoreEdgeLabels = hideParticipatingEdgeLabels(participatingGroups);
-  const labelLayer = createPlaybackLabels(host, occurrences, options.steps ?? []);
+  const labelLayer = createPlaybackLabels(host, occurrences, steps);
   const dots = occurrences.map((occurrence) => ({ ...occurrence, token: createPlaybackToken(occurrence.group, occurrence.ordinal) }));
-  const startedAt = now();
+  const reducedMotion = options.reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   let handle = 0;
   let disposed = false;
+  let status: FlowPlaybackSnapshot['status'] = options.playing === false || reducedMotion || timeline.length === 0
+    ? 'paused'
+    : 'playing';
+  let resumedAt = now();
+  let elapsedBeforeResume = status === 'playing' && options.focusedPlaybackOrder === undefined
+    ? 0
+    : focusedTimelineElapsed(timeline, options.focusedPlaybackOrder);
+  let currentFrame = flowPlaybackFrame(timeline, elapsedBeforeResume);
 
   const paint = (frame: FlowPlaybackFrame, showAll = false): void => {
     const activeGroups = new Set(
@@ -100,42 +144,75 @@ export function startFlowPlayback(
       if (!showAll && (!active || !frame.visible)) continue;
       const frameProgress = showAll ? .5 : frame.progress;
       const progress = occurrence.traversalDirection === 'reverse' ? 1 - frameProgress : frameProgress;
-      const point = occurrence.path.getPointAtLength(occurrence.path.getTotalLength() * progress);
+      const point = occurrence.path.getPointAtLength(occurrence.length * progress);
       occurrence.token.setAttribute('transform', `translate(${point.x} ${point.y})`);
     }
   };
   const render = (): void => {
-    if (disposed) return;
-    const frame = flowPlaybackFrame(timeline, now() - startedAt);
-    if (frame !== undefined) paint(frame);
+    if (disposed || status !== 'playing') return;
+    handle = 0;
+    const frame = flowPlaybackFrame(timeline, elapsedBeforeResume + now() - resumedAt);
+    if (frame !== undefined) {
+      currentFrame = frame;
+      paint(frame);
+    }
     handle = requestFrame(render);
   };
-  const reducedMotion = options.reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const focusedStep = timeline.find((step) => playbackStepOrder(step) === options.focusedPlaybackOrder)
-    ?? timeline[0]!;
-  const focusedFrame: FlowPlaybackFrame = {
-    ordinal: focusedStep.ordinal,
-    ...(focusedStep.playbackOrder === undefined ? {} : { playbackOrder: focusedStep.playbackOrder }),
-    ...(focusedStep.occurrenceIndex === undefined ? {} : { occurrenceIndex: focusedStep.occurrenceIndex }),
-    progress: .5,
-    visible: true,
-  };
-  if (reducedMotion) {
-    paint(focusedFrame, true);
-  } else if (options.playing === false) {
-    paint(focusedFrame);
-  } else {
-    handle = requestFrame(render);
-  }
-  return () => {
-    disposed = true;
+  const snapshot = (): FlowPlaybackSnapshot => ({ status });
+  const cancelScheduledFrame = (): void => {
+    if (handle === 0) return;
     cancelFrame(handle);
+    handle = 0;
+  };
+  const pause = (): FlowPlaybackSnapshot => {
+    if (disposed || status === 'paused') return snapshot();
+    elapsedBeforeResume += now() - resumedAt;
+    currentFrame = flowPlaybackFrame(timeline, elapsedBeforeResume) ?? currentFrame;
+    status = 'paused';
+    cancelScheduledFrame();
+    if (currentFrame !== undefined) paint({ ...currentFrame, visible: true });
+    return snapshot();
+  };
+  const play = (): FlowPlaybackSnapshot => {
+    if (disposed || reducedMotion || timeline.length === 0 || status === 'playing') return snapshot();
+    status = 'playing';
+    resumedAt = now();
+    handle = requestFrame(render);
+    return snapshot();
+  };
+  const focusRelative = (offset: -1 | 1): FlowPlaybackSnapshot => {
+    if (disposed || timeline.length === 0) return snapshot();
+    if (status === 'playing') pause();
+    const currentIndex = currentFrame === undefined ? 0 : timeline.findIndex((step) => playbackFrameMatchesStep(currentFrame!, step));
+    const nextIndex = ((Math.max(0, currentIndex) + offset) % timeline.length + timeline.length) % timeline.length;
+    elapsedBeforeResume = timelineElapsedAt(timeline, nextIndex, .5);
+    currentFrame = flowPlaybackFrame(timeline, elapsedBeforeResume);
+    if (currentFrame !== undefined) paint({ ...currentFrame, visible: true });
+    return snapshot();
+  };
+  const close = (): void => {
+    if (disposed) return;
+    disposed = true;
+    cancelScheduledFrame();
     for (const occurrence of dots) {
       occurrence.token.remove();
     }
     labelLayer?.remove();
     restoreEdgeLabels();
     participatingGroups.forEach((group) => group.classList.remove('archinsight-flow-participant', 'archinsight-flow-step-active'));
+  };
+
+  if (currentFrame !== undefined && status === 'paused') paint({ ...currentFrame, progress: .5, visible: true }, reducedMotion);
+  else if (status === 'playing') handle = requestFrame(render);
+
+  return {
+    snapshot,
+    play,
+    pause,
+    toggle: () => status === 'playing' ? pause() : play(),
+    previous: () => focusRelative(-1),
+    next: () => focusRelative(1),
+    close,
   };
 }
 
@@ -155,25 +232,19 @@ export function flowPlaybackOrders(host: Element, flowId: string): readonly numb
   return [...new Set(orders)].sort((left, right) => left - right);
 }
 
-function flowOccurrences(host: Element, flowId: string): readonly {
-  readonly group: SVGGElement;
-  readonly path: SVGPathElement;
-  readonly ordinal: number;
-  readonly occurrenceIndex: number;
-  readonly traversalDirection: 'forward' | 'reverse';
-  readonly playbackOrder?: number;
-  readonly playbackContinuousFromPrevious?: boolean;
-}[] {
+function flowOccurrences(host: Element, flowId: string): readonly FlowPlaybackPathOccurrence[] {
   const occurrences = [];
   for (const group of host.querySelectorAll<SVGGElement>('g.edge')) {
     const steps = Array.from(group.classList, parseFlowStepClassToken)
       .filter((candidate) => candidate?.flowId === flowId);
     const path = group.querySelector<SVGPathElement>('path:not(.archinsight-edge-hit-target)');
     if (steps.length === 0 || path === null || typeof path.getTotalLength !== 'function') continue;
+    const length = path.getTotalLength();
     for (const step of steps) {
       occurrences.push({
         group,
         path,
+        length,
         ordinal: step!.ordinal,
         occurrenceIndex: occurrences.length,
         traversalDirection: step!.traversalDirection,
@@ -187,7 +258,7 @@ function flowOccurrences(host: Element, flowId: string): readonly {
   return occurrences;
 }
 
-type FlowOccurrence = ReturnType<typeof flowOccurrences>[number];
+type FlowOccurrence = FlowPlaybackPathOccurrence;
 
 function isActiveOccurrence(occurrence: FlowOccurrence, frame: FlowPlaybackFrame): boolean {
   return frame.ordinal === occurrence.ordinal
@@ -215,7 +286,7 @@ function flowPlaybackTimeline(
     occurrences: group,
     playbackOrder: group[0]!.playbackOrder,
     occurrenceIndex: group[0]!.playbackOrder === undefined ? group[0]!.occurrenceIndex : undefined,
-    pathLength: group.reduce((sum, occurrence) => sum + occurrence.path.getTotalLength(), 0) / group.length,
+    pathLength: group.reduce((sum, occurrence) => sum + occurrence.length, 0) / group.length,
   })).sort((left, right) => {
     if (left.playbackOrder !== undefined && right.playbackOrder !== undefined) {
       return left.playbackOrder - right.playbackOrder;
@@ -250,6 +321,34 @@ function playbackStepOrder(step: FlowPlaybackTimelineStep): number {
   return step.playbackOrder ?? step.ordinal;
 }
 
+function focusedTimelineElapsed(
+  timeline: readonly FlowPlaybackTimelineStep[],
+  focusedPlaybackOrder: number | undefined,
+): number {
+  if (timeline.length === 0) return 0;
+  const index = focusedPlaybackOrder === undefined
+    ? 0
+    : Math.max(0, timeline.findIndex((step) => playbackStepOrder(step) === focusedPlaybackOrder));
+  return timelineElapsedAt(timeline, index, .5);
+}
+
+function timelineElapsedAt(
+  timeline: readonly FlowPlaybackTimelineStep[],
+  index: number,
+  progress: number,
+): number {
+  return timeline.slice(0, index).reduce((elapsed, step) =>
+    elapsed + Math.max(1, step.travelDurationMs) + Math.max(0, step.hiddenDurationMs), 0)
+    + Math.max(1, timeline[index]?.travelDurationMs ?? 1) * progress;
+}
+
+function playbackFrameMatchesStep(frame: FlowPlaybackFrame, step: FlowPlaybackTimelineStep): boolean {
+  if (frame.playbackOrder !== undefined || step.playbackOrder !== undefined) {
+    return frame.playbackOrder === step.playbackOrder;
+  }
+  return frame.ordinal === step.ordinal && frame.occurrenceIndex === step.occurrenceIndex;
+}
+
 function playbackMedian(values: readonly number[]): number {
   if (values.length === 0) return 1;
   const sorted = [...values].sort((left, right) => left - right);
@@ -278,10 +377,10 @@ function playbackOccurrencePoint(
   occurrence: FlowOccurrence,
   endpoint: 'start' | 'end',
 ): DOMPoint {
-  const forwardDistance = endpoint === 'start' ? 0 : occurrence.path.getTotalLength();
+  const forwardDistance = endpoint === 'start' ? 0 : occurrence.length;
   const distance = occurrence.traversalDirection === 'forward'
     ? forwardDistance
-    : occurrence.path.getTotalLength() - forwardDistance;
+    : occurrence.length - forwardDistance;
   return occurrence.path.getPointAtLength(distance);
 }
 
@@ -328,7 +427,7 @@ function createPlaybackLabels(
       });
     if (rows.length === 0) continue;
     const spec = playbackLabelSpec(rows);
-    const placement = playbackLabelPlacement(groupOccurrences[0]!.path, spec.width, spec.height, occupied, viewport);
+    const placement = playbackLabelPlacement(groupOccurrences[0]!, spec.width, spec.height, occupied, viewport);
     layer ??= createPlaybackLabelLayer(group);
     layer.append(createPlaybackLabel(spec, placement.x + spec.width / 2, placement.y));
     occupied.push(placement);
@@ -436,13 +535,13 @@ function playbackLabelViewport(occurrences: readonly FlowOccurrence[]): Playback
 }
 
 function playbackLabelPlacement(
-  path: SVGPathElement,
+  occurrence: FlowOccurrence,
   width: number,
   height: number,
   occupied: readonly PlaybackRect[],
   viewport: PlaybackRect | undefined,
 ): PlaybackRect {
-  const totalLength = path.getTotalLength();
+  const { path, length: totalLength } = occurrence;
   const candidates: PlaybackRect[] = [];
   for (const fraction of [.5, .35, .65, .2, .8]) {
     const distance = totalLength * fraction;

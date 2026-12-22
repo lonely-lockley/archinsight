@@ -20,6 +20,7 @@
     type DiagramTransitionRequest
   } from './diagram-transitions';
   import { idleFlowPlayback, updateFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
+  import type { FlowPlaybackController, FlowPlaybackSnapshot } from './flow-playback';
 
   export let active = false;
   export let svg: string | undefined;
@@ -103,7 +104,7 @@
   let transitionRequest: DiagramTransitionRequest | undefined;
   let pendingDeploymentAnchorId: string | undefined;
   let flowPlayback: FlowPlaybackState = idleFlowPlayback;
-  let visibleFlowPlaybackOrders: readonly number[] = [];
+  let flowPlaybackController: FlowPlaybackController | undefined;
   let sequenceFlow: FlowSequenceDiagram | undefined;
   let sequenceSvg: string | undefined;
   let sequenceGeneration = 0;
@@ -214,27 +215,31 @@
     flowPlayback = updateFlowPlayback(flowPlayback, { type: 'select', flowId });
   }
 
-  function playbackOrders(): readonly number[] {
-    return visibleFlowPlaybackOrders;
-  }
-
-  function updateFlowPlaybackOrders(flowId: string | undefined, playbackOrders: readonly number[]): void {
-    visibleFlowPlaybackOrders = flowId === flowPlayback.flowId ? playbackOrders : [];
-  }
-
   function toggleFlowPlayback(): void {
-    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'toggle' });
+    updateFlowPlaybackStatus(flowPlaybackController?.toggle());
+  }
+
+  function updateFlowPlaybackController(controller: FlowPlaybackController | undefined): void {
+    flowPlaybackController = controller;
+    updateFlowPlaybackStatus(controller?.snapshot());
+  }
+
+  function updateFlowPlaybackStatus(snapshot: FlowPlaybackSnapshot | undefined): void {
+    if (snapshot === undefined || flowPlayback.flowId === undefined) return;
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'status', status: snapshot.status });
   }
 
   function previousFlowStep(): void {
-    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'previous', playbackOrders: playbackOrders() });
+    updateFlowPlaybackStatus(flowPlaybackController?.previous());
   }
 
   function nextFlowStep(): void {
-    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'next', playbackOrders: playbackOrders() });
+    updateFlowPlaybackStatus(flowPlaybackController?.next());
   }
 
   function closeFlowPlayback(): void {
+    flowPlaybackController?.close();
+    flowPlaybackController = undefined;
     flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
   }
 
@@ -429,8 +434,7 @@
       {flowDiagrams}
       selectedFlowId={flowPlayback.flowId}
       {sequenceFlow}
-      flowPlaybackState={flowPlayback}
-      onFlowPlaybackOrdersChange={updateFlowPlaybackOrders}
+      onFlowPlaybackControllerChange={updateFlowPlaybackController}
       onSelectFlow={selectFlow}
       onOpenFlowSource={openFlowSource}
       {infrastructureFlowImpacts}

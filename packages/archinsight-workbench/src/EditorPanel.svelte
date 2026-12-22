@@ -12,7 +12,7 @@
   import type { DiagramDiffPickerState } from './versioned-diagram-diff';
   import type { DiagramNotice } from '@archinsight/contracts';
   import type { DiagramTransitionRequest } from './diagram-transitions';
-  import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
+  import type { FlowPlaybackController } from './flow-playback';
 
   export let active = false;
   export let svg: string | undefined;
@@ -58,8 +58,7 @@
   export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
   export let onOpenFlowSource: (flowId: string) => void = () => {};
-  export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
-  export let onFlowPlaybackOrdersChange: (flowId: string | undefined, playbackOrders: readonly number[]) => void = () => {};
+  export let onFlowPlaybackControllerChange: (controller: FlowPlaybackController | undefined) => void = () => {};
   export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
   export let onBeginMessagesResize: (event: PointerEvent) => void;
   export let emptyStrategy: EmptyWorkspaceStrategy | undefined = undefined;
@@ -162,8 +161,7 @@
         {sequenceFlow}
         {onSelectFlow}
         {onOpenFlowSource}
-        {flowPlaybackState}
-        {onFlowPlaybackOrdersChange}
+        {onFlowPlaybackControllerChange}
         {infrastructureFlowImpacts}
         {diagramIdentity}
         {diagramMode}

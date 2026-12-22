@@ -25,7 +25,7 @@ describe('FindPathActions', () => {
       target,
       props: {
         flow,
-        flowPlaybackState: { flowId: flow.id, status: 'paused', focusedPlaybackOrder: 3, revision: 1 },
+        flowPlaybackState: { flowId: flow.id, status: 'paused', revision: 1 },
         isolateMode: { status: 'showing-isolate', elementId: 'shop/api', elementTitle: 'API' },
         onPreviousFlowStep,
         onToggleFlowPlayback,

@@ -34,8 +34,7 @@
   import type { DiagramMode } from './workspace-types';
   import FlowPicker from './FlowPicker.svelte';
   import { selectFlowDiagrams } from './flow-picker-model';
-  import { flowPlaybackOrders, startFlowPlayback } from './flow-playback';
-  import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
+  import { createFlowPlaybackController, resolveFlowPlaybackPath, type FlowPlaybackController } from './flow-playback';
   import AffectedFlowsPicker from './AffectedFlowsPicker.svelte';
 
   export let svg: string | undefined;
@@ -72,8 +71,7 @@
   export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
   export let onSelectFlow: (flowId: string | undefined) => void = () => {};
   export let onOpenFlowSource: (flowId: string) => void = () => {};
-  export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
-  export let onFlowPlaybackOrdersChange: (flowId: string | undefined, playbackOrders: readonly number[]) => void = () => {};
+  export let onFlowPlaybackControllerChange: (controller: FlowPlaybackController | undefined) => void = () => {};
   export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
 
   type DiagramCameraSnapshot = {
@@ -131,9 +129,8 @@
   let pendingCameraUpdate: PendingCameraUpdate | undefined;
   let lastTransitionRequestId = 0;
   const wheelClassifier = createDiagramWheelClassifier();
-  let releaseFlowPlayback: (() => void) | undefined;
+  let flowPlaybackController: FlowPlaybackController | undefined;
   let playbackToken: string | undefined;
-  let playbackOrdersToken: string | undefined;
   let edgeFlowPicker: { readonly flowIds: readonly string[]; readonly left: number; readonly top: number } | undefined;
   let infrastructureFlowPicker: { readonly elementId: string; readonly left: number; readonly top: number } | undefined;
   const edgeHitTolerance = 3;
@@ -198,7 +195,8 @@
     resizeObserver?.disconnect();
     clickHandlerHost?.removeEventListener('click', handleSvgClick);
     clickHandlerHost?.removeEventListener('pointerdown', handleSvgPointerDown);
-    releaseFlowPlayback?.();
+    flowPlaybackController?.close();
+    onFlowPlaybackControllerChange(undefined);
   });
 
   function handleWheelGesture(state: WheelEventState): void {
@@ -739,33 +737,22 @@
 
   function syncFlowPlayback(): void {
     const selectedFlow = flowDiagrams.find(({ id }) => id === selectedFlowId);
-    const ordersToken = `${svgViewportToken}\0${selectedFlowId ?? ''}`;
-    if (ordersToken !== playbackOrdersToken) {
-      playbackOrdersToken = ordersToken;
-      onFlowPlaybackOrdersChange(
-        selectedFlowId,
-        selectedFlowId !== undefined && svgHost instanceof Element
-          ? flowPlaybackOrders(svgHost, selectedFlowId)
-          : []
-      );
-    }
     const stepLabelsToken = selectedFlow?.steps.map((step) => [
       step.ordinal,
       step.codeSymbol ?? step.attributes.codeSymbol?.[0] ?? step.label,
       step.codeSource ?? step.attributes.codeSource?.[0] ?? '',
       step.description ?? step.attributes.description?.[0] ?? '',
     ].join('\0')).join('\u0001') ?? '';
-    const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${stepLabelsToken}\0${flowPlaybackState.status}\0${flowPlaybackState.focusedPlaybackOrder ?? ''}\0${flowPlaybackState.revision}`;
+    const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${stepLabelsToken}`;
     if (token === playbackToken) return;
-    releaseFlowPlayback?.();
-    releaseFlowPlayback = undefined;
+    flowPlaybackController?.close();
+    flowPlaybackController = undefined;
+    onFlowPlaybackControllerChange(undefined);
     playbackToken = token;
     if (selectedFlowId !== undefined && svgHost instanceof Element) {
-      releaseFlowPlayback = startFlowPlayback(svgHost, selectedFlowId, {
-        playing: flowPlaybackState.status === 'playing',
-        focusedPlaybackOrder: flowPlaybackState.focusedPlaybackOrder,
-        steps: selectedFlow?.steps,
-      });
+      const path = resolveFlowPlaybackPath(svgHost, selectedFlowId, selectedFlow?.steps);
+      flowPlaybackController = createFlowPlaybackController(path);
+      onFlowPlaybackControllerChange(flowPlaybackController);
     }
   }
 
