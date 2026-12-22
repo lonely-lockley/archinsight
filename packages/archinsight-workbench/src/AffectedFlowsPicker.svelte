@@ -32,7 +32,7 @@
   }
 </script>
 
-<div bind:this={host} class="archinsight-picker affected-flow-picker" role="dialog" aria-label="Affected flows">
+<div bind:this={host} class="archinsight-picker affected-flow-picker" role="dialog" aria-label="Affected flows" on:wheel|stopPropagation>
   <span class="archinsight-picker__title">Affected flows</span>
   <span class="archinsight-picker__subtitle">Structural exposure, not a proven failure outcome. Unmapped portions may exist.</span>
   {#if impacts.length > 1}<input class="archinsight-picker__control" bind:value={filter} aria-label="Filter affected flows" placeholder="Filter affected flows" type="search" />{/if}

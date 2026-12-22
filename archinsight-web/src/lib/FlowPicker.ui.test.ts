@@ -35,4 +35,22 @@ describe('FlowPicker', () => {
     await unmount(component);
     target.remove();
   });
+
+  it('keeps native list scrolling out of the diagram wheel handler', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const diagramWheel = vi.fn();
+    target.addEventListener('wheel', diagramWheel);
+    const component = mount(FlowPicker, { target, props: { flows } });
+    await tick();
+
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 });
+    target.querySelector('.flow-options')?.dispatchEvent(event);
+
+    expect(diagramWheel).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+
+    await unmount(component);
+    target.remove();
+  });
 });

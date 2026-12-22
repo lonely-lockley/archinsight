@@ -43,7 +43,7 @@
   }
 </script>
 
-<div bind:this={host} class="archinsight-picker flow-picker" role="dialog" aria-label={title}>
+<div bind:this={host} class="archinsight-picker flow-picker" role="dialog" aria-label={title} on:wheel|stopPropagation>
   <span class="archinsight-picker__title">{title}</span>
   {#if flows.length > 1}
     <input class="archinsight-picker__control flow-filter" bind:value={filter} aria-label="Filter flows" placeholder="Filter flows" type="search" />
