@@ -46,6 +46,8 @@ system platform
         name = API
         deployment:
             uses regional
+        component api_controller
+            name = API controller
         links:
             -> worker
                 call = process
@@ -62,6 +64,8 @@ system platform
         name = Worker
         deployment:
             uses regional
+        component worker_handler
+            name = Worker handler
 
     service reporter
         name = Reporter
@@ -79,11 +83,15 @@ flow checkout
 import api from context application
 import worker from context application
 import orphan from context application
+import api_controller from context application
+import worker_handler from context application
 
 api -> worker
     call = process
 api -> orphan
     call = orphaned
+api_controller <- worker_handler
+    call = process
 `),
   source("reporting-flow.ai", reportingFlowSource),
 ];
@@ -109,9 +117,11 @@ assert.deepEqual(impactMetadata["eu/redis"].map(({ flowId, environment, kinds })
 
 const checkoutMapped = checkout.interactions[0];
 const checkoutUnmapped = checkout.interactions[1];
+const checkoutReverseComponent = checkout.interactions[2];
 const reportingMapped = reporting.interactions[0];
 assert(checkoutMapped);
 assert(checkoutUnmapped);
+assert(checkoutReverseComponent);
 assert(reportingMapped);
 
 for (const interaction of [checkoutMapped, reportingMapped]) {
@@ -155,8 +165,22 @@ assert.deepEqual(euCheckoutRealization.deploymentEdgeIds.map((id) => {
   [1, "reverse", false],
   [2, "reverse", true],
 ]);
+const euReverseComponentRealization = result.flowRealizationsByFlow.checkout.find(({ interactionId, environment }) =>
+  interactionId === checkoutReverseComponent.id && environment === "eu"
+);
+assert(euReverseComponentRealization);
+assert.deepEqual(euReverseComponentRealization.deploymentEdgeIds.map((id) => {
+  const edge = result.edges.find((candidate) => candidate.id === id);
+  const participation = result.flowParticipationsByDeploymentEdge[id]?.find(({ interactionId, environment }) =>
+    interactionId === checkoutReverseComponent.id && environment === "eu"
+  );
+  return [edge?.source, edge?.target, participation?.physicalTraversalDirection];
+}), [
+  ["application/worker", "eu/redis", "forward"],
+  ["eu/redis", "application/api", "forward"],
+], "component-level reverse flows must start from the physical ancestor present in the D2 route");
 assert.deepEqual(euGraph.edges.flatMap((edge) => (edge.flowParticipations ?? [])
-  .filter(({ flowId }) => flowId === "checkout")
+  .filter(({ flowId, interactionId }) => flowId === "checkout" && interactionId === checkoutMapped.id)
   .map((participation) => ({ edge, participation })))
   .sort((left, right) => left.participation.playbackOrder - right.participation.playbackOrder)
   .map(({ edge, participation }) => [
@@ -179,7 +203,9 @@ const allEnvironmentPhysicalGraph = projectFlowsOntoRenderGraph(result, {
   externalElements: [],
 });
 const phasesByEnvironmentAndHop = allEnvironmentPhysicalGraph.edges.flatMap((edge) =>
-  (edge.flowParticipations ?? []).filter(({ flowId }) => flowId === "checkout")
+  (edge.flowParticipations ?? []).filter(({ flowId, interactionId }) =>
+    flowId === "checkout" && interactionId === checkoutMapped.id
+  )
 ).map(({ environment, physicalOrder, playbackOrder }) => [environment, physicalOrder, playbackOrder]);
 assert.deepEqual(phasesByEnvironmentAndHop.sort(), [
   ["eu", 1, 1],

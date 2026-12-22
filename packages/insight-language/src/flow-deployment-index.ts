@@ -125,6 +125,7 @@ export function buildFlowDeploymentIndexes(
     participationsByDeploymentEdge,
     flows,
     edges,
+    elementsById,
   );
   const deploymentParticipations = [...orderedParticipationsByDeploymentEdge.values()].flat();
   const infrastructureExposures = [...exposuresByInfrastructure.values()].flat();
@@ -176,6 +177,7 @@ function orderDeploymentParticipations(
   participationsByDeploymentEdge: ReadonlyMap<string, readonly FlowDeploymentParticipationDraft[]>,
   flows: readonly LinkedFlow[],
   edges: readonly LinkedEdge[],
+  elementsById: ReadonlyMap<string, LinkedElement>,
 ): Map<string, FlowDeploymentParticipation[]> {
   const edgesById = new Map(edges.map((edge, index) => [edge.id, { edge, index }]));
   const interactionsById = new Map(flows.flatMap((flow) =>
@@ -198,7 +200,14 @@ function orderDeploymentParticipations(
       (edgesById.get(left.deploymentEdgeId)?.index ?? Number.MAX_SAFE_INTEGER)
         - (edgesById.get(right.deploymentEdgeId)?.index ?? Number.MAX_SAFE_INTEGER)
     );
-    let current = interaction.traversalSource;
+    let current = physicalTraversalEndpoint(
+      interaction.traversalSource,
+      remaining.flatMap(({ deploymentEdgeId }) => {
+        const edge = edgesById.get(deploymentEdgeId)?.edge;
+        return edge === undefined ? [] : [edge];
+      }),
+      elementsById,
+    );
     let continuous = false;
     let physicalOrder = 1;
     while (remaining.length > 0) {
@@ -228,6 +237,22 @@ function orderDeploymentParticipations(
     }
   }
   return result;
+}
+
+function physicalTraversalEndpoint(
+  endpoint: string,
+  routeEdges: readonly LinkedEdge[],
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): string {
+  const routeEndpoints = new Set(routeEdges.flatMap((edge) => [edge.source, edge.target]));
+  const visited = new Set<string>();
+  let current: string | undefined = endpoint;
+  while (current !== undefined && !visited.has(current)) {
+    if (routeEndpoints.has(current)) return current;
+    visited.add(current);
+    current = elementsById.get(current)?.parent;
+  }
+  return endpoint;
 }
 
 function participation(flow: LinkedFlow, interaction: LinkedFlowInteraction): FlowEdgeParticipation {
