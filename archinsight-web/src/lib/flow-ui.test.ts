@@ -197,12 +197,16 @@ describe('flow UI model', () => {
       now: () => time,
       requestFrame: (next) => { callback = next; return 1; },
       cancelFrame: vi.fn(),
+      steps: [flowStep(1, 'checkout', 'src/CheckoutController.ts', 'Submits checkout')],
     });
     const visibleTransform = () => Array.from(host.querySelectorAll<SVGGElement>('.archinsight-flow-token'))
       .find((token) => token.getAttribute('visibility') === 'visible')?.getAttribute('transform');
 
     callback?.(time);
     expect(visibleTransform()).toBe('translate(240 10)');
+    const labels = host.querySelectorAll<SVGGElement>('.archinsight-flow-step-label');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]?.getAttribute('transform')).toMatch(/^translate\(190 /);
 
     time = 139;
     callback?.(time);

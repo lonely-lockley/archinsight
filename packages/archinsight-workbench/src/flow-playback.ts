@@ -409,7 +409,7 @@ function createPlaybackLabels(
 ): SVGGElement | undefined {
   const stepByOrdinal = new Map(steps.map((step) => [step.ordinal, step]));
   const occurrencesByGroup = new Map<SVGGElement, FlowOccurrence[]>();
-  for (const occurrence of occurrences) {
+  for (const occurrence of firstPlaybackOccurrences(occurrences)) {
     const groupOccurrences = occurrencesByGroup.get(occurrence.group) ?? [];
     groupOccurrences.push(occurrence);
     occurrencesByGroup.set(occurrence.group, groupOccurrences);
@@ -433,6 +433,26 @@ function createPlaybackLabels(
     occupied.push(placement);
   }
   return layer;
+}
+
+function firstPlaybackOccurrences(occurrences: readonly FlowOccurrence[]): readonly FlowOccurrence[] {
+  const firstByOrdinal = new Map<number, FlowOccurrence>();
+  for (const occurrence of occurrences) {
+    const current = firstByOrdinal.get(occurrence.ordinal);
+    if (current === undefined || playbackOccurrenceComesBefore(occurrence, current)) {
+      firstByOrdinal.set(occurrence.ordinal, occurrence);
+    }
+  }
+  return [...firstByOrdinal.values()].sort((left, right) => left.occurrenceIndex - right.occurrenceIndex);
+}
+
+function playbackOccurrenceComesBefore(left: FlowOccurrence, right: FlowOccurrence): boolean {
+  if (left.playbackOrder !== undefined || right.playbackOrder !== undefined) {
+    const leftOrder = left.playbackOrder ?? Number.POSITIVE_INFINITY;
+    const rightOrder = right.playbackOrder ?? Number.POSITIVE_INFINITY;
+    if (leftOrder !== rightOrder) return leftOrder < rightOrder;
+  }
+  return left.occurrenceIndex < right.occurrenceIndex;
 }
 
 function createPlaybackLabelLayer(group: SVGGElement): SVGGElement {
