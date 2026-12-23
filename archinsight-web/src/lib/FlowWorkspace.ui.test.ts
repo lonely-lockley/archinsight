@@ -4,6 +4,7 @@ import WorkspaceEditor from '@archinsight/workbench/workspace-editor';
 import SvgPreviewPanel from '@archinsight/workbench/svg-preview';
 import { flowClassToken, flowStepClassToken, renderIdentity, type FlowSequenceDiagram } from '@insight/language';
 import { mount, tick, unmount } from 'svelte';
+import { createClassComponent } from 'svelte/legacy';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const flow: FlowSequenceDiagram = {
@@ -183,6 +184,39 @@ describe('flow workspace UI', () => {
     expect(onDisplayedDiagramArtifactChange).toHaveBeenLastCalledWith(undefined);
 
     await unmount(component);
+  });
+
+  it('keeps a flow sequence scoped to its owning tab', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const architectureSvg = '<svg xmlns="http://www.w3.org/2000/svg" data-architecture="original" viewBox="0 0 24 24"><rect width="24" height="24" /></svg>';
+    const component = createClassComponent({
+      component: WorkspaceEditor,
+      target,
+      props: {
+        ...workspaceProps([flow]),
+        svg: architectureSvg,
+        diagramIdentity: 'flow-tab',
+        activeSourceIdentity: 'checkout.ai'
+      }
+    });
+
+    await waitFor(() => target.querySelector('.flow-sequence-background') !== null);
+    component.$set({
+      diagramIdentity: 'architecture-tab',
+      svg: architectureSvg
+    });
+    await waitFor(() => target.querySelector('.svg-host svg')?.getAttribute('viewBox') === '0 0 24 24');
+
+    expect(target.querySelector('.flow-sequence-background')).toBeNull();
+    expect(target.querySelector('button[aria-label="Back to architecture"]')).toBeNull();
+    expect(target.querySelector('.svg-host svg')?.getAttribute('viewBox')).toBe('0 0 24 24');
+
+    component.$set({ diagramIdentity: 'flow-tab' });
+    await waitFor(() => target.querySelector('.flow-sequence-background') !== null);
+    expect(target.querySelector('button[aria-label="Back to architecture"]')).not.toBeNull();
+
+    component.$destroy();
   });
 });
 

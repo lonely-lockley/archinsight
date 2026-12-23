@@ -22,6 +22,13 @@
   import { idleFlowPlayback, updateFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
   import type { FlowPlaybackController, FlowPlaybackSnapshot } from './flow-playback';
 
+  type FlowSequenceTabState = {
+    readonly flow: FlowSequenceDiagram;
+    readonly fileName: string;
+    readonly generation: number;
+    readonly svg?: string;
+  };
+
   export let active = false;
   export let svg: string | undefined;
   export let diagramNotice: DiagramNotice | undefined = undefined;
@@ -105,33 +112,38 @@
   let pendingDeploymentAnchorId: string | undefined;
   let flowPlayback: FlowPlaybackState = idleFlowPlayback;
   let flowPlaybackController: FlowPlaybackController | undefined;
-  let sequenceFlow: FlowSequenceDiagram | undefined;
-  let sequenceSvg: string | undefined;
+  let sequenceTabs = new Map<string, FlowSequenceTabState>();
   let sequenceGeneration = 0;
   let observedSourceIdentity: string | undefined;
   let autoSequenceHandled = false;
 
   onDestroy(() => onDisplayedDiagramArtifactChange(undefined));
 
+  $: sequenceTab = sequenceTabs.get(diagramIdentity);
+  $: sequenceFlow = sequenceTab?.flow;
+  $: sequenceSvg = sequenceTab?.svg;
   $: displayedSvg = sequenceFlow === undefined ? svg : sequenceSvg;
   $: displayedNotice = sequenceFlow === undefined ? diagramNotice : undefined;
   $: displayedQueryResult = sequenceFlow === undefined ? queryResult : undefined;
+  $: onDisplayedDiagramArtifactChange(sequenceTab === undefined
+    ? undefined
+    : { fileName: sequenceTab.fileName, svg: sequenceTab.svg });
   $: playbackFlow = flowDiagrams.find(({ id }) => id === flowPlayback.flowId);
   $: {
     const availableFlowIds = new Set(flowDiagrams.map(({ id }) => id));
     if (flowPlayback.flowId !== undefined && !availableFlowIds.has(flowPlayback.flowId)) flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
-    if (sequenceFlow !== undefined && !availableFlowIds.has(sequenceFlow.id)) closeFlowSequence();
+    const availableSequenceTabs = new Map([...sequenceTabs].filter(([, state]) => availableFlowIds.has(state.flow.id)));
+    if (availableSequenceTabs.size !== sequenceTabs.size) sequenceTabs = availableSequenceTabs;
   }
   $: if (activeSourceIdentity !== observedSourceIdentity) {
     observedSourceIdentity = activeSourceIdentity;
     autoSequenceHandled = false;
-    closeFlowSequence();
   }
   $: if (!autoSequenceHandled && activeSourceIdentity !== undefined) {
     const authoredFlow = flowDiagrams.find(({ sourceIdentity }) => sourceIdentity === activeSourceIdentity);
     if (authoredFlow !== undefined) {
       autoSequenceHandled = true;
-      void openFlowSequence(authoredFlow.id);
+      if (sequenceFlow === undefined) void openFlowSequence(authoredFlow.id);
     }
   }
 
@@ -261,32 +273,36 @@
   async function openFlowSequence(flowId: string): Promise<void> {
     const diagram = flowDiagrams.find(({ id }) => id === flowId);
     if (diagram === undefined) return;
+    const ownerDiagramIdentity = diagramIdentity;
     const generation = ++sequenceGeneration;
     const fileName = diagram.sourceIdentity.split('/').at(-1) ?? diagram.sourceIdentity;
-    sequenceFlow = diagram;
-    sequenceSvg = undefined;
-    onDisplayedDiagramArtifactChange({ fileName });
+    sequenceTabs = new Map(sequenceTabs).set(ownerDiagramIdentity, { flow: diagram, fileName, generation });
     try {
       const { createFlowSequenceRenderer } = await import('./flow-sequence-renderer');
       const theme = document.body.classList.contains('vscode-light') ? 'light' : 'dark';
       const renderer = await createFlowSequenceRenderer({ theme });
       const rendered = await renderer.render({ diagram, renderId: `archinsight-flow-${generation}` });
-      if (generation === sequenceGeneration && sequenceFlow?.id === flowId) {
-        sequenceSvg = rendered.svg;
-        onDisplayedDiagramArtifactChange({ fileName, svg: rendered.svg });
-      }
+      updateFlowSequenceSvg(ownerDiagramIdentity, generation, rendered.svg);
     } catch (error) {
-      if (generation === sequenceGeneration) {
-        sequenceSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" role="img" aria-label="Flow sequence rendering failed"><text x="20" y="60" fill="currentColor">${escapeXml(error instanceof Error ? error.message : String(error))}</text></svg>`;
-      }
+      updateFlowSequenceSvg(
+        ownerDiagramIdentity,
+        generation,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" role="img" aria-label="Flow sequence rendering failed"><text x="20" y="60" fill="currentColor">${escapeXml(error instanceof Error ? error.message : String(error))}</text></svg>`
+      );
     }
   }
 
+  function updateFlowSequenceSvg(ownerDiagramIdentity: string, generation: number, renderedSvg: string): void {
+    const state = sequenceTabs.get(ownerDiagramIdentity);
+    if (state?.generation !== generation) return;
+    sequenceTabs = new Map(sequenceTabs).set(ownerDiagramIdentity, { ...state, svg: renderedSvg });
+  }
+
   function closeFlowSequence(): void {
-    sequenceGeneration++;
-    sequenceFlow = undefined;
-    sequenceSvg = undefined;
-    onDisplayedDiagramArtifactChange(undefined);
+    if (!sequenceTabs.has(diagramIdentity)) return;
+    const next = new Map(sequenceTabs);
+    next.delete(diagramIdentity);
+    sequenceTabs = next;
   }
 
   function escapeXml(value: string): string {
