@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generatedAt": "2026-12-23T06:47:17.897Z",
+    "generatedAt": "2026-12-23T07:43:26.933Z",
     "trials": 3,
     "sourceCount": 3516,
     "baselineElements": 7620,
@@ -13,7 +13,7 @@
       "trial": 1,
       "name": "component-attribute",
       "sourceName": "contexts/context_039/service-250/components/worker.ai",
-      "elapsedMs": 66.70837499999834,
+      "elapsedMs": 54.85691699999916,
       "changedSources": 1,
       "reparsedSources": 1,
       "relinkedSources": 1,
@@ -47,119 +47,119 @@
       "phases": {
         "link.complete": {
           "calls": 1,
-          "elapsedMs": 0.3155000000006112
+          "elapsedMs": 0.2852080000011483
         },
         "link.complete.build-indexed-graph": {
           "calls": 1,
-          "elapsedMs": 0.08316700000068522
+          "elapsedMs": 0.08062500000050932
         },
         "link.complete.context-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.0063330000011774246
+          "elapsedMs": 0.004665999998906045
         },
         "link.complete.duplicate-edges": {
           "calls": 1,
-          "elapsedMs": 0.004417000000103144
+          "elapsedMs": 0.004333000000769971
         },
         "link.complete.element-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.05025000000023283
+          "elapsedMs": 0.057667000000947155
         },
         "link.complete.flow-deployment-indexes": {
           "calls": 1,
-          "elapsedMs": 0.0022499999977299012
+          "elapsedMs": 0.002500000000509317
         },
         "link.complete.flows": {
           "calls": 1,
-          "elapsedMs": 0.018167000001994893
+          "elapsedMs": 0.017291000000113854
         },
         "link.complete.import-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.0032080000019050203
+          "elapsedMs": 0.0028330000004643807
         },
         "link.complete.inspect-graph": {
           "calls": 1,
-          "elapsedMs": 0.008583999999245862
+          "elapsedMs": 0.006083000000216998
         },
         "link.complete.presentations": {
           "calls": 1,
-          "elapsedMs": 0.08779100000174367
+          "elapsedMs": 0.078125
         },
         "link.complete.resolve-context-attributes": {
           "calls": 1,
-          "elapsedMs": 0.018292000000656117
+          "elapsedMs": 0.004417000000103144
         },
         "link.complete.tab-roots": {
           "calls": 1,
-          "elapsedMs": 0.012459000001399545
+          "elapsedMs": 0.008332999999765889
         },
         "link.complete.validate-icons": {
           "calls": 1,
-          "elapsedMs": 0.004790999999386258
+          "elapsedMs": 0.004042000000481494
         },
         "link.deployment": {
           "calls": 1,
-          "elapsedMs": 0.32625000000189175
+          "elapsedMs": 0.2849580000001879
         },
         "link.logical-relationships": {
           "calls": 1,
-          "elapsedMs": 0.16416599999865866
+          "elapsedMs": 0.15304199999991397
         },
         "link.logical.materialize-edge": {
           "calls": 7,
-          "elapsedMs": 0.04658299999937299
+          "elapsedMs": 0.039249999997991836
         },
         "link.logical.snapshot-endpoints": {
           "calls": 7,
-          "elapsedMs": 0.05441600000631297
+          "elapsedMs": 0.056040999999822816
         },
         "link.projections": {
           "calls": 1,
-          "elapsedMs": 0.021208000001934124
+          "elapsedMs": 0.028000000000247383
         },
         "link.workspace": {
           "calls": 1,
-          "elapsedMs": 1.0354169999991427
+          "elapsedMs": 0.9440839999988384
         },
         "link.workspace.apply-extensions": {
           "calls": 1,
-          "elapsedMs": 0.15870800000266172
+          "elapsedMs": 0.14991699999882258
         },
         "link.workspace.duplicate-elements": {
           "calls": 1,
-          "elapsedMs": 0.0022079999980633147
+          "elapsedMs": 0.0018339999987802003
         },
         "link.workspace.index-elements": {
           "calls": 1,
-          "elapsedMs": 0.0053749999970023055
+          "elapsedMs": 0.005042000000685221
         },
         "link.workspace.parse-documents": {
           "calls": 1,
-          "elapsedMs": 0.3794159999997646
+          "elapsedMs": 0.34520799999882
         },
         "link.workspace.pending-operators-after-extensions": {
           "calls": 1,
-          "elapsedMs": 0.05970800000068266
+          "elapsedMs": 0.056957999999212916
         },
         "link.workspace.pending-operators-before-extensions": {
           "calls": 1,
-          "elapsedMs": 0.27245899999979883
+          "elapsedMs": 0.2486669999998412
         },
         "link.workspace.resolve-element-attributes": {
           "calls": 1,
-          "elapsedMs": 0.10891699999774573
+          "elapsedMs": 0.09841700000106357
         },
         "link.workspace.resolve-imports": {
           "calls": 1,
-          "elapsedMs": 0.0020000000004074536
+          "elapsedMs": 0.0018749999999272404
         },
         "link.workspace.type-system": {
           "calls": 1,
-          "elapsedMs": 0.02600000000165892
+          "elapsedMs": 0.018541999999797554
         },
         "session.materialize-analysis": {
           "calls": 1,
-          "elapsedMs": 0.3538330000010319
+          "elapsedMs": 0.27179199999955017
         }
       }
     },
@@ -167,7 +167,7 @@
       "trial": 1,
       "name": "relationship-topology",
       "sourceName": "contexts/context_039/service-250/model.ai",
-      "elapsedMs": 4106.847083000001,
+      "elapsedMs": 3704.4943329999987,
       "changedSources": 1,
       "reparsedSources": 1,
       "relinkedSources": 1,
@@ -201,119 +201,119 @@
       "phases": {
         "link.complete": {
           "calls": 2,
-          "elapsedMs": 101.84020899999814
+          "elapsedMs": 88.39050000000134
         },
         "link.complete.build-indexed-graph": {
           "calls": 2,
-          "elapsedMs": 40.278792000000976
+          "elapsedMs": 33.65066599999773
         },
         "link.complete.context-snapshots": {
           "calls": 2,
-          "elapsedMs": 0.7016659999972035
+          "elapsedMs": 0.5441250000003492
         },
         "link.complete.duplicate-edges": {
           "calls": 2,
-          "elapsedMs": 5.27387500000259
+          "elapsedMs": 4.799251000000368
         },
         "link.complete.element-snapshots": {
           "calls": 2,
-          "elapsedMs": 18.61191599999802
+          "elapsedMs": 16.89416600000186
         },
         "link.complete.flow-deployment-indexes": {
           "calls": 2,
-          "elapsedMs": 0.009083000000828179
+          "elapsedMs": 0.005000999997719191
         },
         "link.complete.flows": {
           "calls": 2,
-          "elapsedMs": 6.946042000003217
+          "elapsedMs": 5.852459000001545
         },
         "link.complete.import-snapshots": {
           "calls": 2,
-          "elapsedMs": 0.08366600000226754
+          "elapsedMs": 0.07779200000368292
         },
         "link.complete.inspect-graph": {
           "calls": 2,
-          "elapsedMs": 25.623875000004773
+          "elapsedMs": 20.430874999998196
         },
         "link.complete.presentations": {
           "calls": 2,
-          "elapsedMs": 0.22825000000011642
+          "elapsedMs": 0.19029199999931734
         },
         "link.complete.resolve-context-attributes": {
           "calls": 2,
-          "elapsedMs": 0.2510420000035083
+          "elapsedMs": 0.23179099999833852
         },
         "link.complete.tab-roots": {
           "calls": 2,
-          "elapsedMs": 1.0423749999972642
+          "elapsedMs": 0.8805410000022675
         },
         "link.complete.validate-icons": {
           "calls": 2,
-          "elapsedMs": 1.0862919999999576
+          "elapsedMs": 3.2046660000014526
         },
         "link.deployment": {
           "calls": 2,
-          "elapsedMs": 54.396583000001556
+          "elapsedMs": 48.56829199999993
         },
         "link.logical-relationships": {
           "calls": 2,
-          "elapsedMs": 97.03554099999747
+          "elapsedMs": 87.97191600000224
         },
         "link.logical.materialize-edge": {
           "calls": 6483,
-          "elapsedMs": 25.54133400003775
+          "elapsedMs": 24.065933999983827
         },
         "link.logical.snapshot-endpoints": {
           "calls": 6483,
-          "elapsedMs": 32.064518999908614
+          "elapsedMs": 28.624155000077735
         },
         "link.projections": {
           "calls": 2,
-          "elapsedMs": 582.5296250000029
+          "elapsedMs": 564.5605419999993
         },
         "link.workspace": {
           "calls": 2,
-          "elapsedMs": 310.38633299999856
+          "elapsedMs": 280.9779180000005
         },
         "link.workspace.apply-extensions": {
           "calls": 2,
-          "elapsedMs": 111.12845799999923
+          "elapsedMs": 105.14437400000315
         },
         "link.workspace.duplicate-elements": {
           "calls": 2,
-          "elapsedMs": 0.17866700000013225
+          "elapsedMs": 0.14804200000071432
         },
         "link.workspace.index-elements": {
           "calls": 2,
-          "elapsedMs": 0.9517919999998412
+          "elapsedMs": 0.8554169999988517
         },
         "link.workspace.parse-documents": {
           "calls": 2,
-          "elapsedMs": 76.36854100000346
+          "elapsedMs": 64.81366600000183
         },
         "link.workspace.pending-operators-after-extensions": {
           "calls": 2,
-          "elapsedMs": 52.148207999998704
+          "elapsedMs": 48.62604199999987
         },
         "link.workspace.pending-operators-before-extensions": {
           "calls": 2,
-          "elapsedMs": 39.85854200000176
+          "elapsedMs": 35.929957000000286
         },
         "link.workspace.resolve-element-attributes": {
           "calls": 2,
-          "elapsedMs": 25.236873999998352
+          "elapsedMs": 21.877541000001656
         },
         "link.workspace.resolve-imports": {
           "calls": 2,
-          "elapsedMs": 0.291376000001037
+          "elapsedMs": 0.22841700000572018
         },
         "link.workspace.type-system": {
           "calls": 2,
-          "elapsedMs": 0.05287500000122236
+          "elapsedMs": 0.037167000002227724
         },
         "session.materialize-analysis": {
           "calls": 1,
-          "elapsedMs": 0.5111660000002303
+          "elapsedMs": 0.4820830000026035
         }
       }
     },
@@ -321,7 +321,7 @@
       "trial": 1,
       "name": "environment-attribute",
       "sourceName": "environments/env-15.ai",
-      "elapsedMs": 56.87595800000054,
+      "elapsedMs": 47.861791000002995,
       "changedSources": 1,
       "reparsedSources": 1,
       "relinkedSources": 1,
@@ -355,23 +355,169 @@
       "phases": {
         "link.complete": {
           "calls": 1,
-          "elapsedMs": 0.3889579999995476
+          "elapsedMs": 0.34908399999767425
         },
         "link.complete.build-indexed-graph": {
           "calls": 1,
-          "elapsedMs": 0.061583999999129446
+          "elapsedMs": 0.06400000000212458
         },
         "link.complete.context-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.009500000000116415
+          "elapsedMs": 0.009792000000743428
         },
         "link.complete.duplicate-edges": {
           "calls": 1,
-          "elapsedMs": 0.0007499999992433004
+          "elapsedMs": 0.0009169999975711107
         },
         "link.complete.element-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.041833999999653315
+          "elapsedMs": 0.034374999999272404
+        },
+        "link.complete.flow-deployment-indexes": {
+          "calls": 1,
+          "elapsedMs": 0.0006670000002486631
+        },
+        "link.complete.flows": {
+          "calls": 1,
+          "elapsedMs": 0.030792000001383713
+        },
+        "link.complete.import-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.000959000000875676
+        },
+        "link.complete.inspect-graph": {
+          "calls": 1,
+          "elapsedMs": 0.08799999999973807
+        },
+        "link.complete.presentations": {
+          "calls": 1,
+          "elapsedMs": 0.07895899999857647
+        },
+        "link.complete.resolve-context-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.007707999997364823
+        },
+        "link.complete.tab-roots": {
+          "calls": 1,
+          "elapsedMs": 0.010333999998692889
+        },
+        "link.complete.validate-icons": {
+          "calls": 1,
+          "elapsedMs": 0.007208000002719928
+        },
+        "link.deployment": {
+          "calls": 1,
+          "elapsedMs": 0.010082999997393927
+        },
+        "link.logical-relationships": {
+          "calls": 1,
+          "elapsedMs": 0.008541000002878718
+        },
+        "link.projections": {
+          "calls": 1,
+          "elapsedMs": 0.03820799999812152
+        },
+        "link.workspace": {
+          "calls": 1,
+          "elapsedMs": 0.4141249999993306
+        },
+        "link.workspace.apply-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.006000000001222361
+        },
+        "link.workspace.duplicate-elements": {
+          "calls": 1,
+          "elapsedMs": 0.0006249999969440978
+        },
+        "link.workspace.index-elements": {
+          "calls": 1,
+          "elapsedMs": 0.018000000000029104
+        },
+        "link.workspace.parse-documents": {
+          "calls": 1,
+          "elapsedMs": 0.29129099999772734
+        },
+        "link.workspace.pending-operators-after-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.0012920000008307397
+        },
+        "link.workspace.pending-operators-before-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.007499999999708962
+        },
+        "link.workspace.resolve-element-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.030750000001717126
+        },
+        "link.workspace.resolve-imports": {
+          "calls": 1,
+          "elapsedMs": 0.0008749999979045242
+        },
+        "link.workspace.type-system": {
+          "calls": 1,
+          "elapsedMs": 0.024999999997817213
+        },
+        "session.materialize-analysis": {
+          "calls": 1,
+          "elapsedMs": 0.27579100000002654
+        }
+      }
+    },
+    {
+      "trial": 1,
+      "name": "environment-projection",
+      "sourceName": "environments/env-15.ai",
+      "elapsedMs": 7254.762374999998,
+      "changedSources": 1,
+      "reparsedSources": 1,
+      "relinkedSources": 251,
+      "supportSources": 1016,
+      "elements": 7619,
+      "edges": 20514,
+      "flows": 2500,
+      "projectedEdges": 14060,
+      "graphDelta": {
+        "nodes": {
+          "added": 0,
+          "removed": 1,
+          "changed": 0
+        },
+        "relations": {
+          "added": 0,
+          "removed": 252,
+          "changed": 0
+        },
+        "elements": {
+          "added": 0,
+          "removed": 1,
+          "changed": 5
+        },
+        "edges": {
+          "added": 0,
+          "removed": 250,
+          "changed": 0
+        }
+      },
+      "phases": {
+        "link.complete": {
+          "calls": 1,
+          "elapsedMs": 82.99212500000067
+        },
+        "link.complete.build-indexed-graph": {
+          "calls": 1,
+          "elapsedMs": 30.205375000001368
+        },
+        "link.complete.context-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.48762499999793363
+        },
+        "link.complete.duplicate-edges": {
+          "calls": 1,
+          "elapsedMs": 4.645167000002402
+        },
+        "link.complete.element-snapshots": {
+          "calls": 1,
+          "elapsedMs": 16.397667000001093
         },
         "link.complete.flow-deployment-indexes": {
           "calls": 1,
@@ -379,7 +525,469 @@
         },
         "link.complete.flows": {
           "calls": 1,
-          "elapsedMs": 0.03162499999962165
+          "elapsedMs": 5.731583999997383
+        },
+        "link.complete.import-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.07495900000139954
+        },
+        "link.complete.inspect-graph": {
+          "calls": 1,
+          "elapsedMs": 22.137707999998383
+        },
+        "link.complete.presentations": {
+          "calls": 1,
+          "elapsedMs": 0.10224999999991269
+        },
+        "link.complete.resolve-context-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.17958299999736482
+        },
+        "link.complete.tab-roots": {
+          "calls": 1,
+          "elapsedMs": 0.6397500000020955
+        },
+        "link.complete.validate-icons": {
+          "calls": 1,
+          "elapsedMs": 0.9349590000019816
+        },
+        "link.deployment": {
+          "calls": 1,
+          "elapsedMs": 45.764374999998836
+        },
+        "link.logical-relationships": {
+          "calls": 1,
+          "elapsedMs": 83.2251249999972
+        },
+        "link.logical.materialize-edge": {
+          "calls": 6454,
+          "elapsedMs": 21.98466899988125
+        },
+        "link.logical.snapshot-endpoints": {
+          "calls": 6454,
+          "elapsedMs": 26.402390000053856
+        },
+        "link.projections": {
+          "calls": 1,
+          "elapsedMs": 522.2175839999982
+        },
+        "link.workspace": {
+          "calls": 1,
+          "elapsedMs": 284.1877920000006
+        },
+        "link.workspace.apply-extensions": {
+          "calls": 1,
+          "elapsedMs": 106.53954200000226
+        },
+        "link.workspace.duplicate-elements": {
+          "calls": 1,
+          "elapsedMs": 0.10274999999819556
+        },
+        "link.workspace.index-elements": {
+          "calls": 1,
+          "elapsedMs": 0.758125000000291
+        },
+        "link.workspace.parse-documents": {
+          "calls": 1,
+          "elapsedMs": 68.71366699999999
+        },
+        "link.workspace.pending-operators-after-extensions": {
+          "calls": 1,
+          "elapsedMs": 48.24879200000214
+        },
+        "link.workspace.pending-operators-before-extensions": {
+          "calls": 1,
+          "elapsedMs": 34.87075000000186
+        },
+        "link.workspace.resolve-element-attributes": {
+          "calls": 1,
+          "elapsedMs": 21.813249999999243
+        },
+        "link.workspace.resolve-imports": {
+          "calls": 1,
+          "elapsedMs": 0.2489580000001297
+        },
+        "link.workspace.type-system": {
+          "calls": 1,
+          "elapsedMs": 0.029915999999502674
+        },
+        "session.materialize-analysis": {
+          "calls": 1,
+          "elapsedMs": 0.28341700000237324
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "name": "component-attribute",
+      "sourceName": "contexts/context_039/service-250/components/worker.ai",
+      "elapsedMs": 57.95454099999915,
+      "changedSources": 1,
+      "reparsedSources": 1,
+      "relinkedSources": 1,
+      "supportSources": 3,
+      "elements": 7620,
+      "edges": 20764,
+      "flows": 2500,
+      "projectedEdges": 14310,
+      "graphDelta": {
+        "nodes": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        },
+        "relations": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        },
+        "elements": {
+          "added": 0,
+          "removed": 0,
+          "changed": 1
+        },
+        "edges": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        }
+      },
+      "phases": {
+        "link.complete": {
+          "calls": 1,
+          "elapsedMs": 0.3366249999999127
+        },
+        "link.complete.build-indexed-graph": {
+          "calls": 1,
+          "elapsedMs": 0.07225000000107684
+        },
+        "link.complete.context-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.006792000000132248
+        },
+        "link.complete.duplicate-edges": {
+          "calls": 1,
+          "elapsedMs": 0.013665999998920597
+        },
+        "link.complete.element-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.05587499999819556
+        },
+        "link.complete.flow-deployment-indexes": {
+          "calls": 1,
+          "elapsedMs": 0.004124999999476131
+        },
+        "link.complete.flows": {
+          "calls": 1,
+          "elapsedMs": 0.03220800000053714
+        },
+        "link.complete.import-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.0026250000009895302
+        },
+        "link.complete.inspect-graph": {
+          "calls": 1,
+          "elapsedMs": 0.0054579999996349216
+        },
+        "link.complete.presentations": {
+          "calls": 1,
+          "elapsedMs": 0.08262499999909778
+        },
+        "link.complete.resolve-context-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.0030829999996058177
+        },
+        "link.complete.tab-roots": {
+          "calls": 1,
+          "elapsedMs": 0.020917000001645647
+        },
+        "link.complete.validate-icons": {
+          "calls": 1,
+          "elapsedMs": 0.012708000002021436
+        },
+        "link.deployment": {
+          "calls": 1,
+          "elapsedMs": 0.32433299999865994
+        },
+        "link.logical-relationships": {
+          "calls": 1,
+          "elapsedMs": 0.15675000000192085
+        },
+        "link.logical.materialize-edge": {
+          "calls": 7,
+          "elapsedMs": 0.03691699999399134
+        },
+        "link.logical.snapshot-endpoints": {
+          "calls": 7,
+          "elapsedMs": 0.04975100000592647
+        },
+        "link.projections": {
+          "calls": 1,
+          "elapsedMs": 0.03291700000045239
+        },
+        "link.workspace": {
+          "calls": 1,
+          "elapsedMs": 0.9167079999988346
+        },
+        "link.workspace.apply-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.1327080000010028
+        },
+        "link.workspace.duplicate-elements": {
+          "calls": 1,
+          "elapsedMs": 0.004707999998572632
+        },
+        "link.workspace.index-elements": {
+          "calls": 1,
+          "elapsedMs": 0.005375000000640284
+        },
+        "link.workspace.parse-documents": {
+          "calls": 1,
+          "elapsedMs": 0.2914170000003651
+        },
+        "link.workspace.pending-operators-after-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.05612500000097498
+        },
+        "link.workspace.pending-operators-before-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.27295800000138115
+        },
+        "link.workspace.resolve-element-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.10574999999880674
+        },
+        "link.workspace.resolve-imports": {
+          "calls": 1,
+          "elapsedMs": 0.002416000001176144
+        },
+        "link.workspace.type-system": {
+          "calls": 1,
+          "elapsedMs": 0.017665999999735504
+        },
+        "session.materialize-analysis": {
+          "calls": 1,
+          "elapsedMs": 2.6640840000000026
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "name": "relationship-topology",
+      "sourceName": "contexts/context_039/service-250/model.ai",
+      "elapsedMs": 3748.312332999998,
+      "changedSources": 1,
+      "reparsedSources": 1,
+      "relinkedSources": 1,
+      "supportSources": 1016,
+      "elements": 7620,
+      "edges": 20764,
+      "flows": 2500,
+      "projectedEdges": 14310,
+      "graphDelta": {
+        "nodes": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        },
+        "relations": {
+          "added": 16,
+          "removed": 16,
+          "changed": 0
+        },
+        "elements": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        },
+        "edges": {
+          "added": 16,
+          "removed": 16,
+          "changed": 0
+        }
+      },
+      "phases": {
+        "link.complete": {
+          "calls": 2,
+          "elapsedMs": 88.06358400000317
+        },
+        "link.complete.build-indexed-graph": {
+          "calls": 2,
+          "elapsedMs": 34.39583300000231
+        },
+        "link.complete.context-snapshots": {
+          "calls": 2,
+          "elapsedMs": 0.5335000000013679
+        },
+        "link.complete.duplicate-edges": {
+          "calls": 2,
+          "elapsedMs": 4.470707999997103
+        },
+        "link.complete.element-snapshots": {
+          "calls": 2,
+          "elapsedMs": 17.296375000001717
+        },
+        "link.complete.flow-deployment-indexes": {
+          "calls": 2,
+          "elapsedMs": 0.005000000001018634
+        },
+        "link.complete.flows": {
+          "calls": 2,
+          "elapsedMs": 5.8532910000030824
+        },
+        "link.complete.import-snapshots": {
+          "calls": 2,
+          "elapsedMs": 0.07424899999750778
+        },
+        "link.complete.inspect-graph": {
+          "calls": 2,
+          "elapsedMs": 21.377126000003045
+        },
+        "link.complete.presentations": {
+          "calls": 2,
+          "elapsedMs": 0.20687499999985448
+        },
+        "link.complete.resolve-context-attributes": {
+          "calls": 2,
+          "elapsedMs": 0.2357499999961874
+        },
+        "link.complete.tab-roots": {
+          "calls": 2,
+          "elapsedMs": 0.8265009999959148
+        },
+        "link.complete.validate-icons": {
+          "calls": 2,
+          "elapsedMs": 1.0702500000006694
+        },
+        "link.deployment": {
+          "calls": 2,
+          "elapsedMs": 49.21695799999725
+        },
+        "link.logical-relationships": {
+          "calls": 2,
+          "elapsedMs": 87.0243339999979
+        },
+        "link.logical.materialize-edge": {
+          "calls": 6483,
+          "elapsedMs": 23.17426600018007
+        },
+        "link.logical.snapshot-endpoints": {
+          "calls": 6483,
+          "elapsedMs": 28.335893999996188
+        },
+        "link.projections": {
+          "calls": 2,
+          "elapsedMs": 553.3627490000035
+        },
+        "link.workspace": {
+          "calls": 2,
+          "elapsedMs": 285.00241599999936
+        },
+        "link.workspace.apply-extensions": {
+          "calls": 2,
+          "elapsedMs": 106.05012499999793
+        },
+        "link.workspace.duplicate-elements": {
+          "calls": 2,
+          "elapsedMs": 0.07141699999920093
+        },
+        "link.workspace.index-elements": {
+          "calls": 2,
+          "elapsedMs": 0.8635409999988042
+        },
+        "link.workspace.parse-documents": {
+          "calls": 2,
+          "elapsedMs": 68.92008300000089
+        },
+        "link.workspace.pending-operators-after-extensions": {
+          "calls": 2,
+          "elapsedMs": 47.96366599999965
+        },
+        "link.workspace.pending-operators-before-extensions": {
+          "calls": 2,
+          "elapsedMs": 35.1005830000031
+        },
+        "link.workspace.resolve-element-attributes": {
+          "calls": 2,
+          "elapsedMs": 22.647123999999167
+        },
+        "link.workspace.resolve-imports": {
+          "calls": 2,
+          "elapsedMs": 0.2245829999956186
+        },
+        "link.workspace.type-system": {
+          "calls": 2,
+          "elapsedMs": 0.04058199999781209
+        },
+        "session.materialize-analysis": {
+          "calls": 1,
+          "elapsedMs": 0.342000000000553
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "name": "environment-attribute",
+      "sourceName": "environments/env-15.ai",
+      "elapsedMs": 47.729458000001614,
+      "changedSources": 1,
+      "reparsedSources": 1,
+      "relinkedSources": 1,
+      "supportSources": 2,
+      "elements": 7620,
+      "edges": 20764,
+      "flows": 2500,
+      "projectedEdges": 14310,
+      "graphDelta": {
+        "nodes": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        },
+        "relations": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        },
+        "elements": {
+          "added": 0,
+          "removed": 0,
+          "changed": 1
+        },
+        "edges": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        }
+      },
+      "phases": {
+        "link.complete": {
+          "calls": 1,
+          "elapsedMs": 0.2982090000004973
+        },
+        "link.complete.build-indexed-graph": {
+          "calls": 1,
+          "elapsedMs": 0.04941700000199489
+        },
+        "link.complete.context-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.006790999999793712
+        },
+        "link.complete.duplicate-edges": {
+          "calls": 1,
+          "elapsedMs": 0.008249999998952262
+        },
+        "link.complete.element-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.04295799999817973
+        },
+        "link.complete.flow-deployment-indexes": {
+          "calls": 1,
+          "elapsedMs": 0.0012500000011641532
+        },
+        "link.complete.flows": {
+          "calls": 1,
+          "elapsedMs": 0.01712500000212458
         },
         "link.complete.import-snapshots": {
           "calls": 1,
@@ -387,245 +995,553 @@
         },
         "link.complete.inspect-graph": {
           "calls": 1,
-          "elapsedMs": 0.09641700000065612
+          "elapsedMs": 0.056709000000410015
         },
         "link.complete.presentations": {
           "calls": 1,
-          "elapsedMs": 0.09158400000160327
+          "elapsedMs": 0.078125
         },
         "link.complete.resolve-context-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.006124999999883585
+        },
+        "link.complete.tab-roots": {
+          "calls": 1,
+          "elapsedMs": 0.010500000000320142
+        },
+        "link.complete.validate-icons": {
+          "calls": 1,
+          "elapsedMs": 0.004832999999052845
+        },
+        "link.deployment": {
+          "calls": 1,
+          "elapsedMs": 0.006207999998878222
+        },
+        "link.logical-relationships": {
+          "calls": 1,
+          "elapsedMs": 0.0012080000014975667
+        },
+        "link.projections": {
+          "calls": 1,
+          "elapsedMs": 0.030375000002095476
+        },
+        "link.workspace": {
+          "calls": 1,
+          "elapsedMs": 0.3814590000001772
+        },
+        "link.workspace.apply-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.001291000000492204
+        },
+        "link.workspace.duplicate-elements": {
+          "calls": 1,
+          "elapsedMs": 0.0009170000012090895
+        },
+        "link.workspace.index-elements": {
+          "calls": 1,
+          "elapsedMs": 0.010708000001613982
+        },
+        "link.workspace.parse-documents": {
+          "calls": 1,
+          "elapsedMs": 0.2920830000002752
+        },
+        "link.workspace.pending-operators-after-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.00045899999895482324
+        },
+        "link.workspace.pending-operators-before-extensions": {
+          "calls": 1,
+          "elapsedMs": 0.001374999999825377
+        },
+        "link.workspace.resolve-element-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.02712500000052387
+        },
+        "link.workspace.resolve-imports": {
+          "calls": 1,
+          "elapsedMs": 0.0007499999992433004
+        },
+        "link.workspace.type-system": {
+          "calls": 1,
+          "elapsedMs": 0.020958000000973698
+        },
+        "session.materialize-analysis": {
+          "calls": 1,
+          "elapsedMs": 0.29279200000019046
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "name": "environment-projection",
+      "sourceName": "environments/env-15.ai",
+      "elapsedMs": 7055.148917000002,
+      "changedSources": 1,
+      "reparsedSources": 1,
+      "relinkedSources": 251,
+      "supportSources": 1016,
+      "elements": 7619,
+      "edges": 20514,
+      "flows": 2500,
+      "projectedEdges": 14060,
+      "graphDelta": {
+        "nodes": {
+          "added": 0,
+          "removed": 1,
+          "changed": 0
+        },
+        "relations": {
+          "added": 0,
+          "removed": 252,
+          "changed": 0
+        },
+        "elements": {
+          "added": 0,
+          "removed": 1,
+          "changed": 5
+        },
+        "edges": {
+          "added": 0,
+          "removed": 250,
+          "changed": 0
+        }
+      },
+      "phases": {
+        "link.complete": {
+          "calls": 1,
+          "elapsedMs": 85.84795799999847
+        },
+        "link.complete.build-indexed-graph": {
+          "calls": 1,
+          "elapsedMs": 31.093417000000045
+        },
+        "link.complete.context-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.5190830000028654
+        },
+        "link.complete.duplicate-edges": {
+          "calls": 1,
+          "elapsedMs": 4.40008300000045
+        },
+        "link.complete.element-snapshots": {
+          "calls": 1,
+          "elapsedMs": 16.40100000000166
+        },
+        "link.complete.flow-deployment-indexes": {
+          "calls": 1,
+          "elapsedMs": 0.001958000000740867
+        },
+        "link.complete.flows": {
+          "calls": 1,
+          "elapsedMs": 5.815749999997934
+        },
+        "link.complete.import-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.07020799999736482
+        },
+        "link.complete.inspect-graph": {
+          "calls": 1,
+          "elapsedMs": 24.099458000000595
+        },
+        "link.complete.presentations": {
+          "calls": 1,
+          "elapsedMs": 0.11670899999808171
+        },
+        "link.complete.resolve-context-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.17954099999769824
+        },
+        "link.complete.tab-roots": {
+          "calls": 1,
+          "elapsedMs": 0.638042000002315
+        },
+        "link.complete.validate-icons": {
+          "calls": 1,
+          "elapsedMs": 0.9605000000010477
+        },
+        "link.deployment": {
+          "calls": 1,
+          "elapsedMs": 47.36891700000342
+        },
+        "link.logical-relationships": {
+          "calls": 1,
+          "elapsedMs": 82.63020899999901
+        },
+        "link.logical.materialize-edge": {
+          "calls": 6454,
+          "elapsedMs": 22.602402999804326
+        },
+        "link.logical.snapshot-endpoints": {
+          "calls": 6454,
+          "elapsedMs": 25.63285700034612
+        },
+        "link.projections": {
+          "calls": 1,
+          "elapsedMs": 509.4003330000014
+        },
+        "link.workspace": {
+          "calls": 1,
+          "elapsedMs": 273.40954200000124
+        },
+        "link.workspace.apply-extensions": {
+          "calls": 1,
+          "elapsedMs": 103.69066699999894
+        },
+        "link.workspace.duplicate-elements": {
+          "calls": 1,
+          "elapsedMs": 0.17299999999886495
+        },
+        "link.workspace.index-elements": {
+          "calls": 1,
+          "elapsedMs": 0.8093750000007276
+        },
+        "link.workspace.parse-documents": {
+          "calls": 1,
+          "elapsedMs": 63.31208400000105
+        },
+        "link.workspace.pending-operators-after-extensions": {
+          "calls": 1,
+          "elapsedMs": 47.06612500000119
+        },
+        "link.workspace.pending-operators-before-extensions": {
+          "calls": 1,
+          "elapsedMs": 34.41804199999751
+        },
+        "link.workspace.resolve-element-attributes": {
+          "calls": 1,
+          "elapsedMs": 20.869792000001326
+        },
+        "link.workspace.resolve-imports": {
+          "calls": 1,
+          "elapsedMs": 0.20566699999835691
+        },
+        "link.workspace.type-system": {
+          "calls": 1,
+          "elapsedMs": 0.03487500000119326
+        },
+        "session.materialize-analysis": {
+          "calls": 1,
+          "elapsedMs": 0.30808299999989686
+        }
+      }
+    },
+    {
+      "trial": 3,
+      "name": "component-attribute",
+      "sourceName": "contexts/context_039/service-250/components/worker.ai",
+      "elapsedMs": 56.88629100000071,
+      "changedSources": 1,
+      "reparsedSources": 1,
+      "relinkedSources": 1,
+      "supportSources": 3,
+      "elements": 7620,
+      "edges": 20764,
+      "flows": 2500,
+      "projectedEdges": 14310,
+      "graphDelta": {
+        "nodes": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        },
+        "relations": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        },
+        "elements": {
+          "added": 0,
+          "removed": 0,
+          "changed": 1
+        },
+        "edges": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0
+        }
+      },
+      "phases": {
+        "link.complete": {
+          "calls": 1,
+          "elapsedMs": 0.2955419999998412
+        },
+        "link.complete.build-indexed-graph": {
+          "calls": 1,
+          "elapsedMs": 0.07725000000027649
+        },
+        "link.complete.context-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.005250000000160071
+        },
+        "link.complete.duplicate-edges": {
+          "calls": 1,
+          "elapsedMs": 0.004167000000961707
+        },
+        "link.complete.element-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.05124999999861757
+        },
+        "link.complete.flow-deployment-indexes": {
+          "calls": 1,
+          "elapsedMs": 0.0022920000010344665
+        },
+        "link.complete.flows": {
+          "calls": 1,
+          "elapsedMs": 0.041124999999738066
+        },
+        "link.complete.import-snapshots": {
+          "calls": 1,
+          "elapsedMs": 0.0031249999992724042
+        },
+        "link.complete.inspect-graph": {
+          "calls": 1,
+          "elapsedMs": 0.006000000001222361
+        },
+        "link.complete.presentations": {
+          "calls": 1,
+          "elapsedMs": 0.07391699999971024
+        },
+        "link.complete.resolve-context-attributes": {
+          "calls": 1,
+          "elapsedMs": 0.004500000000916771
+        },
+        "link.complete.tab-roots": {
           "calls": 1,
           "elapsedMs": 0.008541999999579275
         },
-        "link.complete.tab-roots": {
-          "calls": 1,
-          "elapsedMs": 0.012332999998761807
-        },
         "link.complete.validate-icons": {
           "calls": 1,
-          "elapsedMs": 0.008749999997235136
+          "elapsedMs": 0.0038330000006681075
         },
         "link.deployment": {
           "calls": 1,
-          "elapsedMs": 0.008583000002545305
+          "elapsedMs": 0.2877919999991718
         },
         "link.logical-relationships": {
           "calls": 1,
-          "elapsedMs": 0.0056660000009287614
+          "elapsedMs": 0.14237500000126602
+        },
+        "link.logical.materialize-edge": {
+          "calls": 7,
+          "elapsedMs": 0.03883300000234158
+        },
+        "link.logical.snapshot-endpoints": {
+          "calls": 7,
+          "elapsedMs": 0.045751000001473585
         },
         "link.projections": {
           "calls": 1,
-          "elapsedMs": 0.035124999998515705
+          "elapsedMs": 0.019165999998222105
         },
         "link.workspace": {
           "calls": 1,
-          "elapsedMs": 0.4599579999994603
+          "elapsedMs": 0.9077500000003056
         },
         "link.workspace.apply-extensions": {
           "calls": 1,
-          "elapsedMs": 0.0017920000027515925
+          "elapsedMs": 0.14487499999995634
         },
         "link.workspace.duplicate-elements": {
           "calls": 1,
-          "elapsedMs": 0.0008330000018759165
+          "elapsedMs": 0.0015419999999721767
         },
         "link.workspace.index-elements": {
           "calls": 1,
-          "elapsedMs": 0.02562499999839929
+          "elapsedMs": 0.004958999999871594
         },
         "link.workspace.parse-documents": {
           "calls": 1,
-          "elapsedMs": 0.31891600000017206
+          "elapsedMs": 0.31779199999982666
         },
         "link.workspace.pending-operators-after-extensions": {
           "calls": 1,
-          "elapsedMs": 0.0004579999986162875
+          "elapsedMs": 0.0565839999999298
         },
         "link.workspace.pending-operators-before-extensions": {
           "calls": 1,
-          "elapsedMs": 0.004249999998137355
+          "elapsedMs": 0.2439589999994496
         },
         "link.workspace.resolve-element-attributes": {
           "calls": 1,
-          "elapsedMs": 0.040916999998444226
+          "elapsedMs": 0.10220899999876565
         },
         "link.workspace.resolve-imports": {
           "calls": 1,
-          "elapsedMs": 0.0010000000002037268
+          "elapsedMs": 0.001958000000740867
         },
         "link.workspace.type-system": {
           "calls": 1,
-          "elapsedMs": 0.036249999997380655
+          "elapsedMs": 0.016625000000203727
         },
         "session.materialize-analysis": {
           "calls": 1,
-          "elapsedMs": 0.2942089999996824
+          "elapsedMs": 0.28620799999953306
         }
       }
     },
     {
-      "trial": 1,
-      "name": "environment-projection",
-      "sourceName": "environments/env-15.ai",
-      "elapsedMs": 7907.9832080000015,
+      "trial": 3,
+      "name": "relationship-topology",
+      "sourceName": "contexts/context_039/service-250/model.ai",
+      "elapsedMs": 3570.114374999999,
       "changedSources": 1,
       "reparsedSources": 1,
-      "relinkedSources": 251,
+      "relinkedSources": 1,
       "supportSources": 1016,
-      "elements": 7619,
-      "edges": 20514,
+      "elements": 7620,
+      "edges": 20764,
       "flows": 2500,
-      "projectedEdges": 14060,
+      "projectedEdges": 14310,
       "graphDelta": {
         "nodes": {
           "added": 0,
-          "removed": 1,
+          "removed": 0,
           "changed": 0
         },
         "relations": {
-          "added": 0,
-          "removed": 252,
+          "added": 16,
+          "removed": 16,
           "changed": 0
         },
         "elements": {
           "added": 0,
-          "removed": 1,
-          "changed": 5
+          "removed": 0,
+          "changed": 0
         },
         "edges": {
-          "added": 0,
-          "removed": 250,
+          "added": 16,
+          "removed": 16,
           "changed": 0
         }
       },
       "phases": {
         "link.complete": {
-          "calls": 1,
-          "elapsedMs": 95.29249999999956
+          "calls": 2,
+          "elapsedMs": 87.86187499999869
         },
         "link.complete.build-indexed-graph": {
-          "calls": 1,
-          "elapsedMs": 35.37420800000109
+          "calls": 2,
+          "elapsedMs": 33.33808299999873
         },
         "link.complete.context-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.4955840000002354
+          "calls": 2,
+          "elapsedMs": 0.5349580000038259
         },
         "link.complete.duplicate-edges": {
-          "calls": 1,
-          "elapsedMs": 5.03308399999878
+          "calls": 2,
+          "elapsedMs": 4.6773750000029395
         },
         "link.complete.element-snapshots": {
-          "calls": 1,
-          "elapsedMs": 17.640583000000333
+          "calls": 2,
+          "elapsedMs": 16.830666000001656
         },
         "link.complete.flow-deployment-indexes": {
-          "calls": 1,
-          "elapsedMs": 0.0021670000023732428
+          "calls": 2,
+          "elapsedMs": 0.0042919999941659626
         },
         "link.complete.flows": {
-          "calls": 1,
-          "elapsedMs": 7.021249999997963
+          "calls": 2,
+          "elapsedMs": 6.134041000001162
         },
         "link.complete.import-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.06595800000286545
+          "calls": 2,
+          "elapsedMs": 0.07729200000176206
         },
         "link.complete.inspect-graph": {
-          "calls": 1,
-          "elapsedMs": 25.936124999996537
+          "calls": 2,
+          "elapsedMs": 22.23541699999987
         },
         "link.complete.presentations": {
-          "calls": 1,
-          "elapsedMs": 0.15158399999927497
+          "calls": 2,
+          "elapsedMs": 0.18366600000081235
         },
         "link.complete.resolve-context-attributes": {
-          "calls": 1,
-          "elapsedMs": 0.18758300000263262
+          "calls": 2,
+          "elapsedMs": 0.2272080000002461
         },
         "link.complete.tab-roots": {
-          "calls": 1,
-          "elapsedMs": 0.727167000000918
+          "calls": 2,
+          "elapsedMs": 0.9019989999978861
         },
         "link.complete.validate-icons": {
-          "calls": 1,
-          "elapsedMs": 1.0584170000001905
+          "calls": 2,
+          "elapsedMs": 1.0849170000001322
         },
         "link.deployment": {
-          "calls": 1,
-          "elapsedMs": 49.0625
+          "calls": 2,
+          "elapsedMs": 48.57487599999877
         },
         "link.logical-relationships": {
-          "calls": 1,
-          "elapsedMs": 89.53933400000096
+          "calls": 2,
+          "elapsedMs": 84.59358400000201
         },
         "link.logical.materialize-edge": {
-          "calls": 6454,
-          "elapsedMs": 22.459618000055343
+          "calls": 6483,
+          "elapsedMs": 23.052387000177987
         },
         "link.logical.snapshot-endpoints": {
-          "calls": 6454,
-          "elapsedMs": 32.08942299998307
+          "calls": 6483,
+          "elapsedMs": 27.676003999888053
         },
         "link.projections": {
-          "calls": 1,
-          "elapsedMs": 521.528792000001
+          "calls": 2,
+          "elapsedMs": 558.952999000001
         },
         "link.workspace": {
-          "calls": 1,
-          "elapsedMs": 304.7112909999996
+          "calls": 2,
+          "elapsedMs": 274.27449999999953
         },
         "link.workspace.apply-extensions": {
-          "calls": 1,
-          "elapsedMs": 113.46608399999968
+          "calls": 2,
+          "elapsedMs": 101.67341699999815
         },
         "link.workspace.duplicate-elements": {
-          "calls": 1,
-          "elapsedMs": 0.10558300000047893
+          "calls": 2,
+          "elapsedMs": 0.16537500000049477
         },
         "link.workspace.index-elements": {
-          "calls": 1,
-          "elapsedMs": 0.8320420000018203
+          "calls": 2,
+          "elapsedMs": 0.8684589999975287
         },
         "link.workspace.parse-documents": {
-          "calls": 1,
-          "elapsedMs": 75.20966699999917
+          "calls": 2,
+          "elapsedMs": 63.29020799999853
         },
         "link.workspace.pending-operators-after-extensions": {
-          "calls": 1,
-          "elapsedMs": 51.78374999999869
+          "calls": 2,
+          "elapsedMs": 47.36099999999715
         },
         "link.workspace.pending-operators-before-extensions": {
-          "calls": 1,
-          "elapsedMs": 36.00054199999795
+          "calls": 2,
+          "elapsedMs": 34.96045900000536
         },
         "link.workspace.resolve-element-attributes": {
-          "calls": 1,
-          "elapsedMs": 23.835416000001715
+          "calls": 2,
+          "elapsedMs": 22.600416999997833
         },
         "link.workspace.resolve-imports": {
-          "calls": 1,
-          "elapsedMs": 0.2507919999989099
+          "calls": 2,
+          "elapsedMs": 0.23062500000014552
         },
         "link.workspace.type-system": {
-          "calls": 1,
-          "elapsedMs": 0.03891700000167475
+          "calls": 2,
+          "elapsedMs": 0.03541699999914272
         },
         "session.materialize-analysis": {
           "calls": 1,
-          "elapsedMs": 0.30975000000034925
+          "elapsedMs": 0.34649999999965075
         }
       }
     },
     {
-      "trial": 2,
-      "name": "component-attribute",
-      "sourceName": "contexts/context_039/service-250/components/worker.ai",
-      "elapsedMs": 61.36583300000348,
+      "trial": 3,
+      "name": "environment-attribute",
+      "sourceName": "environments/env-15.ai",
+      "elapsedMs": 46.96516700000211,
       "changedSources": 1,
       "reparsedSources": 1,
       "relinkedSources": 1,
-      "supportSources": 3,
+      "supportSources": 2,
       "elements": 7620,
       "edges": 20764,
       "flows": 2500,
@@ -655,947 +1571,31 @@
       "phases": {
         "link.complete": {
           "calls": 1,
-          "elapsedMs": 0.38637500000186265
+          "elapsedMs": 0.28937500000029104
         },
         "link.complete.build-indexed-graph": {
           "calls": 1,
-          "elapsedMs": 0.1025420000005397
+          "elapsedMs": 0.04679100000066683
         },
         "link.complete.context-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.004207999998470768
+          "elapsedMs": 0.006166000002849614
         },
         "link.complete.duplicate-edges": {
           "calls": 1,
-          "elapsedMs": 0.012125000001105946
+          "elapsedMs": 0.0005000000019208528
         },
         "link.complete.element-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.06329099999857135
+          "elapsedMs": 0.03125
         },
         "link.complete.flow-deployment-indexes": {
-          "calls": 1,
-          "elapsedMs": 0.0029169999979785644
-        },
-        "link.complete.flows": {
-          "calls": 1,
-          "elapsedMs": 0.034917000000859844
-        },
-        "link.complete.import-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.0030000000006111804
-        },
-        "link.complete.inspect-graph": {
-          "calls": 1,
-          "elapsedMs": 0.00595900000189431
-        },
-        "link.complete.presentations": {
-          "calls": 1,
-          "elapsedMs": 0.08545900000171969
-        },
-        "link.complete.resolve-context-attributes": {
-          "calls": 1,
-          "elapsedMs": 0.0029159999976400286
-        },
-        "link.complete.tab-roots": {
-          "calls": 1,
-          "elapsedMs": 0.033709000003000256
-        },
-        "link.complete.validate-icons": {
-          "calls": 1,
-          "elapsedMs": 0.013792000001558335
-        },
-        "link.deployment": {
-          "calls": 1,
-          "elapsedMs": 0.33791699999710545
-        },
-        "link.logical-relationships": {
-          "calls": 1,
-          "elapsedMs": 0.15250000000014552
-        },
-        "link.logical.materialize-edge": {
-          "calls": 7,
-          "elapsedMs": 0.042041999997309176
-        },
-        "link.logical.snapshot-endpoints": {
-          "calls": 7,
-          "elapsedMs": 0.04995799999960582
-        },
-        "link.projections": {
-          "calls": 1,
-          "elapsedMs": 0.035667000000103144
-        },
-        "link.workspace": {
-          "calls": 1,
-          "elapsedMs": 1.0007079999995767
-        },
-        "link.workspace.apply-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.13850000000093132
-        },
-        "link.workspace.duplicate-elements": {
           "calls": 1,
           "elapsedMs": 0.0026250000009895302
         },
-        "link.workspace.index-elements": {
-          "calls": 1,
-          "elapsedMs": 0.004791999999724794
-        },
-        "link.workspace.parse-documents": {
-          "calls": 1,
-          "elapsedMs": 0.36854200000016135
-        },
-        "link.workspace.pending-operators-after-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.06304199999794946
-        },
-        "link.workspace.pending-operators-before-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.26729100000011385
-        },
-        "link.workspace.resolve-element-attributes": {
-          "calls": 1,
-          "elapsedMs": 0.10954200000196579
-        },
-        "link.workspace.resolve-imports": {
-          "calls": 1,
-          "elapsedMs": 0.0026670000006561168
-        },
-        "link.workspace.type-system": {
-          "calls": 1,
-          "elapsedMs": 0.022708000000420725
-        },
-        "session.materialize-analysis": {
-          "calls": 1,
-          "elapsedMs": 0.3342499999998836
-        }
-      }
-    },
-    {
-      "trial": 2,
-      "name": "relationship-topology",
-      "sourceName": "contexts/context_039/service-250/model.ai",
-      "elapsedMs": 3922.035041000003,
-      "changedSources": 1,
-      "reparsedSources": 1,
-      "relinkedSources": 1,
-      "supportSources": 1016,
-      "elements": 7620,
-      "edges": 20764,
-      "flows": 2500,
-      "projectedEdges": 14310,
-      "graphDelta": {
-        "nodes": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "relations": {
-          "added": 16,
-          "removed": 16,
-          "changed": 0
-        },
-        "elements": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "edges": {
-          "added": 16,
-          "removed": 16,
-          "changed": 0
-        }
-      },
-      "phases": {
-        "link.complete": {
-          "calls": 2,
-          "elapsedMs": 94.7090830000052
-        },
-        "link.complete.build-indexed-graph": {
-          "calls": 2,
-          "elapsedMs": 37.03379199999836
-        },
-        "link.complete.context-snapshots": {
-          "calls": 2,
-          "elapsedMs": 2.474459000000934
-        },
-        "link.complete.duplicate-edges": {
-          "calls": 2,
-          "elapsedMs": 4.806625000004715
-        },
-        "link.complete.element-snapshots": {
-          "calls": 2,
-          "elapsedMs": 16.281042000002344
-        },
-        "link.complete.flow-deployment-indexes": {
-          "calls": 2,
-          "elapsedMs": 0.006041000000550412
-        },
-        "link.complete.flows": {
-          "calls": 2,
-          "elapsedMs": 8.725709000002098
-        },
-        "link.complete.import-snapshots": {
-          "calls": 2,
-          "elapsedMs": 0.07945800000015879
-        },
-        "link.complete.inspect-graph": {
-          "calls": 2,
-          "elapsedMs": 20.889125999998214
-        },
-        "link.complete.presentations": {
-          "calls": 2,
-          "elapsedMs": 0.19162499999947613
-        },
-        "link.complete.resolve-context-attributes": {
-          "calls": 2,
-          "elapsedMs": 0.23237599999993108
-        },
-        "link.complete.tab-roots": {
-          "calls": 2,
-          "elapsedMs": 0.9362489999984973
-        },
-        "link.complete.validate-icons": {
-          "calls": 2,
-          "elapsedMs": 1.2730000000010477
-        },
-        "link.deployment": {
-          "calls": 2,
-          "elapsedMs": 50.89045800000167
-        },
-        "link.logical-relationships": {
-          "calls": 2,
-          "elapsedMs": 92.29904199999874
-        },
-        "link.logical.materialize-edge": {
-          "calls": 6483,
-          "elapsedMs": 26.632581999892864
-        },
-        "link.logical.snapshot-endpoints": {
-          "calls": 6483,
-          "elapsedMs": 28.131925999976374
-        },
-        "link.projections": {
-          "calls": 2,
-          "elapsedMs": 565.3494170000013
-        },
-        "link.workspace": {
-          "calls": 2,
-          "elapsedMs": 296.49662499999613
-        },
-        "link.workspace.apply-extensions": {
-          "calls": 2,
-          "elapsedMs": 111.7790840000016
-        },
-        "link.workspace.duplicate-elements": {
-          "calls": 2,
-          "elapsedMs": 0.2636659999989206
-        },
-        "link.workspace.index-elements": {
-          "calls": 2,
-          "elapsedMs": 0.9262510000007751
-        },
-        "link.workspace.parse-documents": {
-          "calls": 2,
-          "elapsedMs": 67.60837500000343
-        },
-        "link.workspace.pending-operators-after-extensions": {
-          "calls": 2,
-          "elapsedMs": 51.05562500000087
-        },
-        "link.workspace.pending-operators-before-extensions": {
-          "calls": 2,
-          "elapsedMs": 38.236832999999024
-        },
-        "link.workspace.resolve-element-attributes": {
-          "calls": 2,
-          "elapsedMs": 22.7678330000017
-        },
-        "link.workspace.resolve-imports": {
-          "calls": 2,
-          "elapsedMs": 0.2586249999985739
-        },
-        "link.workspace.type-system": {
-          "calls": 2,
-          "elapsedMs": 0.041748999999981606
-        },
-        "session.materialize-analysis": {
-          "calls": 1,
-          "elapsedMs": 0.34337499999674037
-        }
-      }
-    },
-    {
-      "trial": 2,
-      "name": "environment-attribute",
-      "sourceName": "environments/env-15.ai",
-      "elapsedMs": 61.92545800000153,
-      "changedSources": 1,
-      "reparsedSources": 1,
-      "relinkedSources": 1,
-      "supportSources": 2,
-      "elements": 7620,
-      "edges": 20764,
-      "flows": 2500,
-      "projectedEdges": 14310,
-      "graphDelta": {
-        "nodes": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "relations": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "elements": {
-          "added": 0,
-          "removed": 0,
-          "changed": 1
-        },
-        "edges": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        }
-      },
-      "phases": {
-        "link.complete": {
-          "calls": 1,
-          "elapsedMs": 0.30658300000141026
-        },
-        "link.complete.build-indexed-graph": {
-          "calls": 1,
-          "elapsedMs": 0.054874999997991836
-        },
-        "link.complete.context-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.006458000003476627
-        },
-        "link.complete.duplicate-edges": {
-          "calls": 1,
-          "elapsedMs": 0.010041999998065876
-        },
-        "link.complete.element-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.03591699999742559
-        },
-        "link.complete.flow-deployment-indexes": {
-          "calls": 1,
-          "elapsedMs": 0.000959000000875676
-        },
         "link.complete.flows": {
           "calls": 1,
-          "elapsedMs": 0.017334000000118976
-        },
-        "link.complete.import-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.0002919999969890341
-        },
-        "link.complete.inspect-graph": {
-          "calls": 1,
-          "elapsedMs": 0.06366700000216952
-        },
-        "link.complete.presentations": {
-          "calls": 1,
-          "elapsedMs": 0.07604199999695993
-        },
-        "link.complete.resolve-context-attributes": {
-          "calls": 1,
-          "elapsedMs": 0.006999999997788109
-        },
-        "link.complete.tab-roots": {
-          "calls": 1,
-          "elapsedMs": 0.013249999999970896
-        },
-        "link.complete.validate-icons": {
-          "calls": 1,
-          "elapsedMs": 0.005790999999589985
-        },
-        "link.deployment": {
-          "calls": 1,
-          "elapsedMs": 0.009125000000494765
-        },
-        "link.logical-relationships": {
-          "calls": 1,
-          "elapsedMs": 0.004291000001103384
-        },
-        "link.projections": {
-          "calls": 1,
-          "elapsedMs": 0.03162499999962165
-        },
-        "link.workspace": {
-          "calls": 1,
-          "elapsedMs": 0.37658299999748124
-        },
-        "link.workspace.apply-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.002165999998396728
-        },
-        "link.workspace.duplicate-elements": {
-          "calls": 1,
-          "elapsedMs": 0.0006670000002486631
-        },
-        "link.workspace.index-elements": {
-          "calls": 1,
-          "elapsedMs": 0.011665999998513144
-        },
-        "link.workspace.parse-documents": {
-          "calls": 1,
-          "elapsedMs": 0.28770799999983865
-        },
-        "link.workspace.pending-operators-after-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.0004579999986162875
-        },
-        "link.workspace.pending-operators-before-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.0015000000021245796
-        },
-        "link.workspace.resolve-element-attributes": {
-          "calls": 1,
-          "elapsedMs": 0.03054100000008475
-        },
-        "link.workspace.resolve-imports": {
-          "calls": 1,
-          "elapsedMs": 0.000875000001542503
-        },
-        "link.workspace.type-system": {
-          "calls": 1,
-          "elapsedMs": 0.017833000001701294
-        },
-        "session.materialize-analysis": {
-          "calls": 1,
-          "elapsedMs": 0.3281669999996666
-        }
-      }
-    },
-    {
-      "trial": 2,
-      "name": "environment-projection",
-      "sourceName": "environments/env-15.ai",
-      "elapsedMs": 7624.0456669999985,
-      "changedSources": 1,
-      "reparsedSources": 1,
-      "relinkedSources": 251,
-      "supportSources": 1016,
-      "elements": 7619,
-      "edges": 20514,
-      "flows": 2500,
-      "projectedEdges": 14060,
-      "graphDelta": {
-        "nodes": {
-          "added": 0,
-          "removed": 1,
-          "changed": 0
-        },
-        "relations": {
-          "added": 0,
-          "removed": 252,
-          "changed": 0
-        },
-        "elements": {
-          "added": 0,
-          "removed": 1,
-          "changed": 5
-        },
-        "edges": {
-          "added": 0,
-          "removed": 250,
-          "changed": 0
-        }
-      },
-      "phases": {
-        "link.complete": {
-          "calls": 1,
-          "elapsedMs": 99.08987500000148
-        },
-        "link.complete.build-indexed-graph": {
-          "calls": 1,
-          "elapsedMs": 36.769749999999476
-        },
-        "link.complete.context-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.5330829999984417
-        },
-        "link.complete.duplicate-edges": {
-          "calls": 1,
-          "elapsedMs": 5.47491699999955
-        },
-        "link.complete.element-snapshots": {
-          "calls": 1,
-          "elapsedMs": 17.708666999998968
-        },
-        "link.complete.flow-deployment-indexes": {
-          "calls": 1,
-          "elapsedMs": 0.002541000001656357
-        },
-        "link.complete.flows": {
-          "calls": 1,
-          "elapsedMs": 6.973166999996465
-        },
-        "link.complete.import-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.07824999999866122
-        },
-        "link.complete.inspect-graph": {
-          "calls": 1,
-          "elapsedMs": 24.89833400000134
-        },
-        "link.complete.presentations": {
-          "calls": 1,
-          "elapsedMs": 0.1202080000002752
-        },
-        "link.complete.resolve-context-attributes": {
-          "calls": 1,
-          "elapsedMs": 0.24899999999979627
-        },
-        "link.complete.tab-roots": {
-          "calls": 1,
-          "elapsedMs": 0.8962080000019341
-        },
-        "link.complete.validate-icons": {
-          "calls": 1,
-          "elapsedMs": 3.6993750000001455
-        },
-        "link.deployment": {
-          "calls": 1,
-          "elapsedMs": 48.04612500000076
-        },
-        "link.logical-relationships": {
-          "calls": 1,
-          "elapsedMs": 88.97512500000084
-        },
-        "link.logical.materialize-edge": {
-          "calls": 6454,
-          "elapsedMs": 23.790681000125915
-        },
-        "link.logical.snapshot-endpoints": {
-          "calls": 6454,
-          "elapsedMs": 28.401250999777403
-        },
-        "link.projections": {
-          "calls": 1,
-          "elapsedMs": 516.4183339999981
-        },
-        "link.workspace": {
-          "calls": 1,
-          "elapsedMs": 292.9687920000033
-        },
-        "link.workspace.apply-extensions": {
-          "calls": 1,
-          "elapsedMs": 110.84349999999904
-        },
-        "link.workspace.duplicate-elements": {
-          "calls": 1,
-          "elapsedMs": 0.08041599999705795
-        },
-        "link.workspace.index-elements": {
-          "calls": 1,
-          "elapsedMs": 0.9080829999984417
-        },
-        "link.workspace.parse-documents": {
-          "calls": 1,
-          "elapsedMs": 65.75425000000178
-        },
-        "link.workspace.pending-operators-after-extensions": {
-          "calls": 1,
-          "elapsedMs": 50.379667000001064
-        },
-        "link.workspace.pending-operators-before-extensions": {
-          "calls": 1,
-          "elapsedMs": 37.60437499999898
-        },
-        "link.workspace.resolve-element-attributes": {
-          "calls": 1,
-          "elapsedMs": 22.76929100000052
-        },
-        "link.workspace.resolve-imports": {
-          "calls": 1,
-          "elapsedMs": 0.2721659999988333
-        },
-        "link.workspace.type-system": {
-          "calls": 1,
-          "elapsedMs": 0.03087500000037835
-        },
-        "session.materialize-analysis": {
-          "calls": 1,
-          "elapsedMs": 0.31450000000040745
-        }
-      }
-    },
-    {
-      "trial": 3,
-      "name": "component-attribute",
-      "sourceName": "contexts/context_039/service-250/components/worker.ai",
-      "elapsedMs": 66.45300000000134,
-      "changedSources": 1,
-      "reparsedSources": 1,
-      "relinkedSources": 1,
-      "supportSources": 3,
-      "elements": 7620,
-      "edges": 20764,
-      "flows": 2500,
-      "projectedEdges": 14310,
-      "graphDelta": {
-        "nodes": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "relations": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "elements": {
-          "added": 0,
-          "removed": 0,
-          "changed": 1
-        },
-        "edges": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        }
-      },
-      "phases": {
-        "link.complete": {
-          "calls": 1,
-          "elapsedMs": 0.354457999997976
-        },
-        "link.complete.build-indexed-graph": {
-          "calls": 1,
-          "elapsedMs": 0.08154199999989942
-        },
-        "link.complete.context-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.006957999998121522
-        },
-        "link.complete.duplicate-edges": {
-          "calls": 1,
-          "elapsedMs": 0.014167000001179986
-        },
-        "link.complete.element-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.0568329999987327
-        },
-        "link.complete.flow-deployment-indexes": {
-          "calls": 1,
-          "elapsedMs": 0.0025839999980235007
-        },
-        "link.complete.flows": {
-          "calls": 1,
-          "elapsedMs": 0.031500000000960426
-        },
-        "link.complete.import-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.002542000001994893
-        },
-        "link.complete.inspect-graph": {
-          "calls": 1,
-          "elapsedMs": 0.005832999999256572
-        },
-        "link.complete.presentations": {
-          "calls": 1,
-          "elapsedMs": 0.0845420000005106
-        },
-        "link.complete.resolve-context-attributes": {
-          "calls": 1,
-          "elapsedMs": 0.005499999999301508
-        },
-        "link.complete.tab-roots": {
-          "calls": 1,
-          "elapsedMs": 0.031582999999955064
-        },
-        "link.complete.validate-icons": {
-          "calls": 1,
-          "elapsedMs": 0.010458999997354113
-        },
-        "link.deployment": {
-          "calls": 1,
-          "elapsedMs": 0.3150420000019949
-        },
-        "link.logical-relationships": {
-          "calls": 1,
-          "elapsedMs": 0.1476250000014261
-        },
-        "link.logical.materialize-edge": {
-          "calls": 7,
-          "elapsedMs": 0.04154199999538832
-        },
-        "link.logical.snapshot-endpoints": {
-          "calls": 7,
-          "elapsedMs": 0.04479100000025937
-        },
-        "link.projections": {
-          "calls": 1,
-          "elapsedMs": 0.02804199999809498
-        },
-        "link.workspace": {
-          "calls": 1,
-          "elapsedMs": 0.9133750000000873
-        },
-        "link.workspace.apply-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.12520799999765586
-        },
-        "link.workspace.duplicate-elements": {
-          "calls": 1,
-          "elapsedMs": 0.0026670000006561168
-        },
-        "link.workspace.index-elements": {
-          "calls": 1,
-          "elapsedMs": 0.004708000000391621
-        },
-        "link.workspace.parse-documents": {
-          "calls": 1,
-          "elapsedMs": 0.3117920000004233
-        },
-        "link.workspace.pending-operators-after-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.05595800000082818
-        },
-        "link.workspace.pending-operators-before-extensions": {
-          "calls": 1,
-          "elapsedMs": 0.2689590000009048
-        },
-        "link.workspace.resolve-element-attributes": {
-          "calls": 1,
-          "elapsedMs": 0.09679099999993923
-        },
-        "link.workspace.resolve-imports": {
-          "calls": 1,
-          "elapsedMs": 0.0018329999984416645
-        },
-        "link.workspace.type-system": {
-          "calls": 1,
-          "elapsedMs": 0.01787500000136788
-        },
-        "session.materialize-analysis": {
-          "calls": 1,
-          "elapsedMs": 0.3568749999976717
-        }
-      }
-    },
-    {
-      "trial": 3,
-      "name": "relationship-topology",
-      "sourceName": "contexts/context_039/service-250/model.ai",
-      "elapsedMs": 4056.487250000002,
-      "changedSources": 1,
-      "reparsedSources": 1,
-      "relinkedSources": 1,
-      "supportSources": 1016,
-      "elements": 7620,
-      "edges": 20764,
-      "flows": 2500,
-      "projectedEdges": 14310,
-      "graphDelta": {
-        "nodes": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "relations": {
-          "added": 16,
-          "removed": 16,
-          "changed": 0
-        },
-        "elements": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "edges": {
-          "added": 16,
-          "removed": 16,
-          "changed": 0
-        }
-      },
-      "phases": {
-        "link.complete": {
-          "calls": 2,
-          "elapsedMs": 96.43050000000221
-        },
-        "link.complete.build-indexed-graph": {
-          "calls": 2,
-          "elapsedMs": 34.83712399999786
-        },
-        "link.complete.context-snapshots": {
-          "calls": 2,
-          "elapsedMs": 0.5670419999987644
-        },
-        "link.complete.duplicate-edges": {
-          "calls": 2,
-          "elapsedMs": 4.864998999997624
-        },
-        "link.complete.element-snapshots": {
-          "calls": 2,
-          "elapsedMs": 18.14366599999994
-        },
-        "link.complete.flow-deployment-indexes": {
-          "calls": 2,
-          "elapsedMs": 0.014791999998124084
-        },
-        "link.complete.flows": {
-          "calls": 2,
-          "elapsedMs": 9.335624999996071
-        },
-        "link.complete.import-snapshots": {
-          "calls": 2,
-          "elapsedMs": 0.07837499999732245
-        },
-        "link.complete.inspect-graph": {
-          "calls": 2,
-          "elapsedMs": 20.660500000001775
-        },
-        "link.complete.presentations": {
-          "calls": 2,
-          "elapsedMs": 0.2428749999962747
-        },
-        "link.complete.resolve-context-attributes": {
-          "calls": 2,
-          "elapsedMs": 0.26495799999975134
-        },
-        "link.complete.tab-roots": {
-          "calls": 2,
-          "elapsedMs": 1.0432499999988067
-        },
-        "link.complete.validate-icons": {
-          "calls": 2,
-          "elapsedMs": 1.1702499999992142
-        },
-        "link.deployment": {
-          "calls": 2,
-          "elapsedMs": 52.69837499999994
-        },
-        "link.logical-relationships": {
-          "calls": 2,
-          "elapsedMs": 93.67337499999849
-        },
-        "link.logical.materialize-edge": {
-          "calls": 6483,
-          "elapsedMs": 28.587951000030444
-        },
-        "link.logical.snapshot-endpoints": {
-          "calls": 6483,
-          "elapsedMs": 27.14880199995605
-        },
-        "link.projections": {
-          "calls": 2,
-          "elapsedMs": 581.1500830000004
-        },
-        "link.workspace": {
-          "calls": 2,
-          "elapsedMs": 296.445208000001
-        },
-        "link.workspace.apply-extensions": {
-          "calls": 2,
-          "elapsedMs": 109.71137499999531
-        },
-        "link.workspace.duplicate-elements": {
-          "calls": 2,
-          "elapsedMs": 0.09637500000098953
-        },
-        "link.workspace.index-elements": {
-          "calls": 2,
-          "elapsedMs": 0.8419580000008864
-        },
-        "link.workspace.parse-documents": {
-          "calls": 2,
-          "elapsedMs": 68.53141699999833
-        },
-        "link.workspace.pending-operators-after-extensions": {
-          "calls": 2,
-          "elapsedMs": 52.04595899999913
-        },
-        "link.workspace.pending-operators-before-extensions": {
-          "calls": 2,
-          "elapsedMs": 37.86587500000314
-        },
-        "link.workspace.resolve-element-attributes": {
-          "calls": 2,
-          "elapsedMs": 23.379832000002352
-        },
-        "link.workspace.resolve-imports": {
-          "calls": 2,
-          "elapsedMs": 0.3010000000031141
-        },
-        "link.workspace.type-system": {
-          "calls": 2,
-          "elapsedMs": 0.037166999998589745
-        },
-        "session.materialize-analysis": {
-          "calls": 1,
-          "elapsedMs": 0.32774999999674037
-        }
-      }
-    },
-    {
-      "trial": 3,
-      "name": "environment-attribute",
-      "sourceName": "environments/env-15.ai",
-      "elapsedMs": 55.230665999999474,
-      "changedSources": 1,
-      "reparsedSources": 1,
-      "relinkedSources": 1,
-      "supportSources": 2,
-      "elements": 7620,
-      "edges": 20764,
-      "flows": 2500,
-      "projectedEdges": 14310,
-      "graphDelta": {
-        "nodes": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "relations": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        },
-        "elements": {
-          "added": 0,
-          "removed": 0,
-          "changed": 1
-        },
-        "edges": {
-          "added": 0,
-          "removed": 0,
-          "changed": 0
-        }
-      },
-      "phases": {
-        "link.complete": {
-          "calls": 1,
-          "elapsedMs": 0.2929169999988517
-        },
-        "link.complete.build-indexed-graph": {
-          "calls": 1,
-          "elapsedMs": 0.052416999998968095
-        },
-        "link.complete.context-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.007249999998748535
-        },
-        "link.complete.duplicate-edges": {
-          "calls": 1,
-          "elapsedMs": 0.009333000001788605
-        },
-        "link.complete.element-snapshots": {
-          "calls": 1,
-          "elapsedMs": 0.04362500000206637
-        },
-        "link.complete.flow-deployment-indexes": {
-          "calls": 1,
-          "elapsedMs": 0.0014579999988200143
-        },
-        "link.complete.flows": {
-          "calls": 1,
-          "elapsedMs": 0.015332999999372987
+          "elapsedMs": 0.023708000000624452
         },
         "link.complete.import-snapshots": {
           "calls": 1,
@@ -1603,79 +1603,79 @@
         },
         "link.complete.inspect-graph": {
           "calls": 1,
-          "elapsedMs": 0.051333000003069174
+          "elapsedMs": 0.06416700000045239
         },
         "link.complete.presentations": {
           "calls": 1,
-          "elapsedMs": 0.07987499999944703
+          "elapsedMs": 0.06991600000037579
         },
         "link.complete.resolve-context-attributes": {
           "calls": 1,
-          "elapsedMs": 0.0059579999979177956
+          "elapsedMs": 0.0045829999980924185
         },
         "link.complete.tab-roots": {
           "calls": 1,
-          "elapsedMs": 0.008499999999912689
+          "elapsedMs": 0.015790999997989275
         },
         "link.complete.validate-icons": {
           "calls": 1,
-          "elapsedMs": 0.004708000000391621
+          "elapsedMs": 0.00812499999665306
         },
         "link.deployment": {
           "calls": 1,
-          "elapsedMs": 0.005999999997584382
+          "elapsedMs": 0.00999999999839929
         },
         "link.logical-relationships": {
           "calls": 1,
-          "elapsedMs": 0.0014579999988200143
+          "elapsedMs": 0.0022089999984018505
         },
         "link.projections": {
           "calls": 1,
-          "elapsedMs": 0.031041000002005603
+          "elapsedMs": 0.028916999999637483
         },
         "link.workspace": {
           "calls": 1,
-          "elapsedMs": 0.44920799999817973
+          "elapsedMs": 0.34375
         },
         "link.workspace.apply-extensions": {
           "calls": 1,
-          "elapsedMs": 0.0013330000001587905
+          "elapsedMs": 0.0022920000010344665
         },
         "link.workspace.duplicate-elements": {
           "calls": 1,
-          "elapsedMs": 0.0010419999998703133
+          "elapsedMs": 0.0006670000002486631
         },
         "link.workspace.index-elements": {
           "calls": 1,
-          "elapsedMs": 0.010958000002574408
+          "elapsedMs": 0.010708000001613982
         },
         "link.workspace.parse-documents": {
           "calls": 1,
-          "elapsedMs": 0.34891699999934644
+          "elapsedMs": 0.2599999999983993
         },
         "link.workspace.pending-operators-after-extensions": {
           "calls": 1,
-          "elapsedMs": 0.0004580000022542663
+          "elapsedMs": 0.0002500000009604264
         },
         "link.workspace.pending-operators-before-extensions": {
           "calls": 1,
-          "elapsedMs": 0.0017499999994470272
+          "elapsedMs": 0.0015840000014577527
         },
         "link.workspace.resolve-element-attributes": {
           "calls": 1,
-          "elapsedMs": 0.030624999999417923
+          "elapsedMs": 0.02750000000014552
         },
         "link.workspace.resolve-imports": {
           "calls": 1,
-          "elapsedMs": 0.0010000000002037268
+          "elapsedMs": 0.0008749999979045242
         },
         "link.workspace.type-system": {
           "calls": 1,
-          "elapsedMs": 0.02295800000138115
+          "elapsedMs": 0.017542000001412816
         },
         "session.materialize-analysis": {
           "calls": 1,
-          "elapsedMs": 0.3223330000000715
+          "elapsedMs": 0.27470899999752874
         }
       }
     },
@@ -1683,7 +1683,7 @@
       "trial": 3,
       "name": "environment-projection",
       "sourceName": "environments/env-15.ai",
-      "elapsedMs": 7529.782875000001,
+      "elapsedMs": 7439.482791999999,
       "changedSources": 1,
       "reparsedSources": 1,
       "relinkedSources": 251,
@@ -1717,119 +1717,119 @@
       "phases": {
         "link.complete": {
           "calls": 1,
-          "elapsedMs": 94.8783340000009
+          "elapsedMs": 81.8625839999986
         },
         "link.complete.build-indexed-graph": {
           "calls": 1,
-          "elapsedMs": 33.34574999999677
+          "elapsedMs": 29.48845799999981
         },
         "link.complete.context-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.5255410000027041
+          "elapsedMs": 0.550333999999566
         },
         "link.complete.duplicate-edges": {
           "calls": 1,
-          "elapsedMs": 4.481125000002066
+          "elapsedMs": 4.348749999997381
         },
         "link.complete.element-snapshots": {
           "calls": 1,
-          "elapsedMs": 17.65412500000093
+          "elapsedMs": 16.37383300000147
         },
         "link.complete.flow-deployment-indexes": {
           "calls": 1,
-          "elapsedMs": 0.00245800000266172
+          "elapsedMs": 0.0023330000003625173
         },
         "link.complete.flows": {
           "calls": 1,
-          "elapsedMs": 9.087749999998778
+          "elapsedMs": 5.587916000000405
         },
         "link.complete.import-snapshots": {
           "calls": 1,
-          "elapsedMs": 0.07766700000138371
+          "elapsedMs": 0.07062500000029104
         },
         "link.complete.inspect-graph": {
           "calls": 1,
-          "elapsedMs": 22.644000000000233
+          "elapsedMs": 22.069625000000087
         },
         "link.complete.presentations": {
           "calls": 1,
-          "elapsedMs": 0.11954200000036508
+          "elapsedMs": 0.10074999999778811
         },
         "link.complete.resolve-context-attributes": {
           "calls": 1,
-          "elapsedMs": 0.1945000000014261
+          "elapsedMs": 0.18495800000164309
         },
         "link.complete.tab-roots": {
           "calls": 1,
-          "elapsedMs": 0.6824999999989814
+          "elapsedMs": 0.6310410000005504
         },
         "link.complete.validate-icons": {
           "calls": 1,
-          "elapsedMs": 1.0414590000000317
+          "elapsedMs": 0.9470000000001164
         },
         "link.deployment": {
           "calls": 1,
-          "elapsedMs": 48.687958000002254
+          "elapsedMs": 45.30504199999996
         },
         "link.logical-relationships": {
           "calls": 1,
-          "elapsedMs": 88.05670900000041
+          "elapsedMs": 80.10949999999866
         },
         "link.logical.materialize-edge": {
           "calls": 6454,
-          "elapsedMs": 23.872952999961853
+          "elapsedMs": 22.481521000048815
         },
         "link.logical.snapshot-endpoints": {
           "calls": 6454,
-          "elapsedMs": 26.976105999885476
+          "elapsedMs": 24.9844079997456
         },
         "link.projections": {
           "calls": 1,
-          "elapsedMs": 534.0277499999975
+          "elapsedMs": 509.01195799999914
         },
         "link.workspace": {
           "calls": 1,
-          "elapsedMs": 290.6044580000016
+          "elapsedMs": 269.8751250000023
         },
         "link.workspace.apply-extensions": {
           "calls": 1,
-          "elapsedMs": 109.54170800000065
+          "elapsedMs": 100.48775000000023
         },
         "link.workspace.duplicate-elements": {
           "calls": 1,
-          "elapsedMs": 0.17387500000040745
+          "elapsedMs": 0.11304100000052131
         },
         "link.workspace.index-elements": {
           "calls": 1,
-          "elapsedMs": 0.8355000000010477
+          "elapsedMs": 0.7631250000013097
         },
         "link.workspace.parse-documents": {
           "calls": 1,
-          "elapsedMs": 66.16783399999986
+          "elapsedMs": 62.398332999997365
         },
         "link.workspace.pending-operators-after-extensions": {
           "calls": 1,
-          "elapsedMs": 49.25029100000029
+          "elapsedMs": 47.714584000001196
         },
         "link.workspace.pending-operators-before-extensions": {
           "calls": 1,
-          "elapsedMs": 39.03704099999959
+          "elapsedMs": 33.53870900000038
         },
         "link.workspace.resolve-element-attributes": {
           "calls": 1,
-          "elapsedMs": 22.133499999999913
+          "elapsedMs": 21.886458000000857
         },
         "link.workspace.resolve-imports": {
           "calls": 1,
-          "elapsedMs": 0.21054200000071432
+          "elapsedMs": 0.22620800000004238
         },
         "link.workspace.type-system": {
           "calls": 1,
-          "elapsedMs": 0.026874999999563443
+          "elapsedMs": 0.051292000000103144
         },
         "session.materialize-analysis": {
           "calls": 1,
-          "elapsedMs": 0.29233299999759765
+          "elapsedMs": 0.329875000003085
         }
       }
     }

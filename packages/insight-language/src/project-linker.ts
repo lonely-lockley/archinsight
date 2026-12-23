@@ -1461,9 +1461,7 @@ function linkFlows(
           ? "local" as const
           : candidateEdges.length === 0
             ? "missing" as const
-            : candidateEdges.length === 1
-              ? "matched" as const
-              : "ambiguous" as const;
+            : "matched" as const;
       if (deployment && left.kind === "deployment-use" && right.kind === "deployment-use") {
         diagnostics.push({
           code: "FLOW_BINDING_INTERACTION_INVALID",
@@ -1476,14 +1474,6 @@ function linkFlows(
           level: "WARNING",
           code: "FLOW_WIRE_MISSING",
           message: `Flow interaction '${interaction.leftId} ${interaction.authoredOperator} ${interaction.rightId}' has no compatible declared wire`,
-          sourceName: parsed.sourceName,
-          ...interaction.headerPosition,
-        });
-      } else if (conformance === "ambiguous") {
-        diagnostics.push({
-          level: "WARNING",
-          code: "FLOW_WIRE_AMBIGUOUS",
-          message: `Flow interaction '${interaction.leftId} ${interaction.authoredOperator} ${interaction.rightId}' matches ${candidateEdges.length} declared wires; add a discriminating call or via attribute`,
           sourceName: parsed.sourceName,
           ...interaction.headerPosition,
         });
@@ -1512,15 +1502,16 @@ function linkFlows(
       interactions.push(linked);
       linkedInteractionByParsed.set(interaction, linked);
       if (conformance === "matched") {
-        const edgeId = candidateEdges[0]!.id;
-        const values = participations.get(edgeId) ?? [];
-        values.push({
-          flowId: parsed.id,
-          interactionId: id,
-          ordinal: linked.ordinal,
-          traversalDirection: linked.traversalDirection,
-        });
-        participations.set(edgeId, values);
+        for (const edge of candidateEdges) {
+          const values = participations.get(edge.id) ?? [];
+          values.push({
+            flowId: parsed.id,
+            interactionId: id,
+            ordinal: linked.ordinal,
+            traversalDirection: linked.traversalDirection,
+          });
+          participations.set(edge.id, values);
+        }
       }
     }
     flows.push({

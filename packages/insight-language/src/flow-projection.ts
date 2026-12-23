@@ -88,6 +88,7 @@ export function projectFlowsOntoRenderGraph(
       edges[index] = withFlowParticipation(edges[index]!, renderParticipation(flow.sourceIdentity, interaction, item));
     }
   }
+  const renderedEdgesByRelationship = indexRenderedEdgesByRelationship(edges);
 
   for (const flow of flows) {
     for (const interaction of flow.interactions) {
@@ -102,7 +103,7 @@ export function projectFlowsOntoRenderGraph(
       });
       const matchedIndexes = interaction.matchedEdgeIds.flatMap((id) => edgesByLogicalId.get(id) ?? []);
       if (matchedIndexes.length > 0) {
-        for (const index of new Set(matchedIndexes)) {
+        for (const index of compatibleRenderedEdgeIndexes(edges, matchedIndexes, renderedEdgesByRelationship)) {
           edges[index] = withFlowParticipation(edges[index]!, participation);
         }
         continue;
@@ -145,6 +146,35 @@ export function projectFlowsOntoRenderGraph(
   return { ...graph, elements, externalElements: [...externalElements], edges: sequencedEdges.map((edge) => edge.flowParticipations === undefined
     ? edge
     : { ...edge, flowParticipations: [...edge.flowParticipations].sort(compareParticipation) }) };
+}
+
+function compatibleRenderedEdgeIndexes(
+  edges: readonly RenderGraphEdge[],
+  matchedIndexes: readonly number[],
+  renderedEdgesByRelationship: ReadonlyMap<string, readonly number[]>,
+): readonly number[] {
+  return [...new Set(matchedIndexes.flatMap((index) => {
+    const edge = edges[index];
+    return edge === undefined ? [] : renderedEdgesByRelationship.get(renderedRelationshipKey(edge)) ?? [];
+  }))];
+}
+
+function indexRenderedEdgesByRelationship(
+  edges: readonly RenderGraphEdge[],
+): ReadonlyMap<string, readonly number[]> {
+  const result = new Map<string, number[]>();
+  edges.forEach((edge, index) => {
+    if (edge.observedOnly === true) return;
+    const key = renderedRelationshipKey(edge);
+    const values = result.get(key) ?? [];
+    values.push(index);
+    result.set(key, values);
+  });
+  return result;
+}
+
+function renderedRelationshipKey(edge: RenderGraphEdge): string {
+  return [edge.source, edge.target, edge.edge.operator].join("\0");
 }
 
 function occurrenceMatchesEnvironment(
