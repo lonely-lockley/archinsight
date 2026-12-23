@@ -8,6 +8,9 @@ import api_resources from context archinsight
 import oidc_login_service from context archinsight
 import google from context external_systems
 import userdata_mapper from context archinsight
+import backend from context archinsight
+
+bind storage from backend as project_database
 
 group = Start authorization
     user -> auth_menu
@@ -41,6 +44,10 @@ group = Complete the callback
         codeSource = archinsight-web/src/lib/server/auth/oidc-service.ts
         codeSymbol = completeOidcLogin
         codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    userdata_mapper -> project_database
+        description = Upserts the user identity and login metadata
+    userdata_mapper <- project_database
+        description = Returns the persisted user row
     oidc_login_service <- userdata_mapper
         description = Returns the persisted Archinsight user mapping
     api_resources <- oidc_login_service

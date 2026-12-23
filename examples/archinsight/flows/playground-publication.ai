@@ -5,20 +5,20 @@ flow playground_publication
 import api_resources from context archinsight
 import auth_filter from context archinsight
 import repository_service from context archinsight
+import repository_mapper from context archinsight
 import language_pipeline from context archinsight
 import model_parser from context archinsight
 import project_linker from context archinsight
 import workspace_page from context archinsight
+import backend from context archinsight
+
+bind storage from backend as project_database
 
 actor playground_admin
     name = Playground administrator
 
 actor visitor
     name = Playground visitor
-
-component publication_registry
-    name = Playground publication registry
-    technology = PostgreSQL
 
 group = Publish an owned project
     playground_admin -> api_resources
@@ -35,13 +35,22 @@ group = Publish an owned project
         codeSource = archinsight-web/src/lib/server/publication/playground-publication-service.ts
         codeSymbol = publishProject
         codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_service -> repository_mapper
+        description = Loads the selected project metadata
+    repository_mapper -> project_database
+        description = Reads the selected project row
+    repository_mapper <- project_database
+        description = Returns the stored project metadata
+    repository_service <- repository_mapper
+        description = Returns the selected project metadata
     api_resources <- repository_service
         description = Returns the selected project metadata
-    api_resources -> publication_registry
+    api_resources -> project_database
         codeSource = archinsight-web/src/lib/server/publication/playground-publication-service.ts
         codeSymbol = publishProject
         codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-    api_resources <- publication_registry
+        description = Stores the active Playground publication
+    api_resources <- project_database
         description = Confirms the active Playground publication
     playground_admin <- api_resources
         description = Confirms that the project is published
@@ -56,11 +65,12 @@ group = Serve the public project
         codeSource = archinsight-web/src/lib/api.ts
         codeSymbol = linkProject
         codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-    api_resources -> publication_registry
+    api_resources -> project_database
         codeSource = archinsight-web/src/lib/server/publication/playground-project-service.ts
         codeSymbol = publishedProject
         codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
-    api_resources <- publication_registry
+        description = Reads the active Playground publication
+    api_resources <- project_database
         description = Returns the active public project
     api_resources -> language_pipeline
         codeSource = archinsight-web/src/lib/server/publication/playground-project-service.ts

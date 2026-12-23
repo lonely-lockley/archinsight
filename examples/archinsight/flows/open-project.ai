@@ -10,6 +10,9 @@ import auth_filter from context archinsight
 import repository_service from context archinsight
 import repository_mapper from context archinsight
 import monaco_editor from context archinsight
+import backend from context archinsight
+
+bind storage from backend as project_database
 
 user -> workspace_page
     description = Selects a project
@@ -41,8 +44,12 @@ condition
             codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
             codeSymbol = tree
             codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        repository_mapper -> project_database
+            description = Reads the project repository rows
+        repository_mapper <- project_database
+            description = Returns the stored repository rows
         repository_service <- repository_mapper
-            description = Returns repository rows
+            description = Reconstructs the repository tree
         api_resources <- repository_service
             description = Returns the repository tree
         monaco_editor <- api_resources

@@ -16,6 +16,9 @@ import type_system from context archinsight
 import graph_query_engine from context archinsight
 import dot_renderer from context archinsight
 import diagram_preview from context archinsight
+import backend from context archinsight
+
+bind storage from backend as project_database
 
 component browser_graphviz_worker
     name = Browser Graphviz worker
@@ -45,8 +48,12 @@ group = Load authorized project sources
         codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
         codeSymbol = sources
         codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_mapper -> project_database
+        description = Reads the stored Insight sources
+    repository_mapper <- project_database
+        description = Returns the source rows
     repository_service <- repository_mapper
-        description = Returns stored Insight sources
+        description = Reconstructs the stored project snapshot
     api_resources <- repository_service
         description = Returns the stored project snapshot
 

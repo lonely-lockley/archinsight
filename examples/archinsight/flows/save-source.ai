@@ -8,6 +8,9 @@ import api_resources from context archinsight
 import auth_filter from context archinsight
 import repository_service from context archinsight
 import repository_mapper from context archinsight
+import backend from context archinsight
+
+bind storage from backend as project_database
 
 user -> monaco_editor
     description = Saves the active tab
@@ -34,6 +37,10 @@ group = Authorize and persist the source
         codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
         codeSymbol = save
         codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_mapper -> project_database
+        description = Persists the source and repository metadata
+    repository_mapper <- project_database
+        description = Confirms the persisted rows
     repository_service <- repository_mapper
         description = Returns the updated file node
     api_resources <- repository_service
