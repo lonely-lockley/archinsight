@@ -197,11 +197,17 @@ describe('flow workspace UI', () => {
         ...workspaceProps([flow]),
         svg: architectureSvg,
         diagramIdentity: 'flow-tab',
-        activeSourceIdentity: 'checkout.ai'
+        activeSourceIdentity: 'checkout.ai',
+        projectQueries: [{ name: 'impact', paths: ['impact.aiq'] }]
       }
     });
 
     await waitFor(() => target.querySelector('.flow-sequence-background') !== null);
+    expect([...target.querySelectorAll<HTMLButtonElement>('[aria-label="View query preset"] button')]
+      .every((button) => button.disabled)).toBe(true);
+    expect(target.querySelector<HTMLButtonElement>('[aria-label="Custom view"]')?.disabled).toBe(true);
+    expect(target.querySelector<HTMLButtonElement>('[aria-label="Edit query"]')?.disabled).toBe(true);
+    expect(target.querySelector<HTMLButtonElement>('[aria-label="Zoom in"]')?.disabled).toBe(false);
     component.$set({
       diagramIdentity: 'architecture-tab',
       svg: architectureSvg
@@ -211,6 +217,10 @@ describe('flow workspace UI', () => {
     expect(target.querySelector('.flow-sequence-background')).toBeNull();
     expect(target.querySelector('button[aria-label="Back to architecture"]')).toBeNull();
     expect(target.querySelector('.svg-host svg')?.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect([...target.querySelectorAll<HTMLButtonElement>('[aria-label="View query preset"] button')]
+      .every((button) => !button.disabled)).toBe(true);
+    expect(target.querySelector<HTMLButtonElement>('[aria-label="Custom view"]')?.disabled).toBe(false);
+    expect(target.querySelector<HTMLButtonElement>('[aria-label="Edit query"]')?.disabled).toBe(false);
 
     component.$set({ diagramIdentity: 'flow-tab' });
     await waitFor(() => target.querySelector('.flow-sequence-background') !== null);

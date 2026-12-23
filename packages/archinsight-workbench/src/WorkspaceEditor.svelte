@@ -318,6 +318,7 @@
       {queryParameters}
       {queryVisible}
       {queryDocument}
+      diagramControlsDisabled={sequenceFlow !== undefined}
       {projectQueries}
       {selectedQuery}
       {onSelectProjectQuery}
