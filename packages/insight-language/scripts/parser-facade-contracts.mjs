@@ -166,6 +166,8 @@ function derivesFlowRoleAndDependencyMetadata() {
 
 import storefront from context commerce
 
+bind cache from storefront as database
+
 storefront -> storefront
 `,
   });
@@ -174,8 +176,10 @@ storefront -> storefront
   assert.equal(parsed.metadata.contributesToSnapshot, false);
   assert.match(parsed.metadata.dependencySignature, /^flow:checkout/m);
   assert.match(parsed.metadata.supportDependencySignature, /import:storefront:commerce:/);
+  assert.match(parsed.metadata.supportDependencySignature, /flow-bind:bindcachefromstorefrontasdatabase/);
   assert.doesNotMatch(parsed.metadata.supportDependencySignature, /flow:checkout/);
   assert.match(parsed.metadata.derivedGraphSignature, /relation:storefront->storefront/);
+  assert.match(parsed.metadata.derivedGraphSignature, /flow-bind:bindcachefromstorefrontasdatabase/);
 }
 
 function keepsFormattingOutOfDependencyIdentity() {

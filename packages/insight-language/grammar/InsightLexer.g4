@@ -50,6 +50,7 @@ ON          : 'on';
 CONSTRUCTOR : 'constructor';
 REQUIRED    : 'required';
 IMPORT      : 'import';
+BIND        : 'bind';
 FROM        : 'from';
 AS          : 'as';
 CONTEXT     : 'context' { this.helper.selectRoot("other"); };

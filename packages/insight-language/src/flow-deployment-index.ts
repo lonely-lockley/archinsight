@@ -10,8 +10,10 @@ import type {
   LinkedFlowInteraction,
 } from "./contracts.js";
 import { ATTRIBUTE_CAPABILITIES, TYPE_CAPABILITIES } from "./semantic-capabilities.js";
+import { linkedOpaqueId } from "./linked-edge-id.js";
 
 export interface FlowDeploymentIndexes {
+  readonly deploymentEdges: Readonly<Record<string, LinkedEdge>>;
   readonly participationsByDeploymentEdge: Readonly<Record<string, readonly FlowDeploymentParticipation[]>>;
   readonly exposuresByInfrastructure: Readonly<Record<string, readonly FlowInfrastructureExposure[]>>;
   readonly realizationsByFlow: Readonly<Record<string, readonly FlowInteractionRealization[]>>;
@@ -28,6 +30,7 @@ export function buildFlowDeploymentIndexes(
 ): FlowDeploymentIndexes {
   if (flows.length === 0) {
     return {
+      deploymentEdges: {},
       participationsByDeploymentEdge: {},
       exposuresByInfrastructure: {},
       realizationsByFlow: {},
@@ -60,6 +63,61 @@ export function buildFlowDeploymentIndexes(
   const exposuresByInfrastructure = new Map<string, FlowInfrastructureExposure[]>();
   const participationIdentities = new Map<string, Set<string>>();
   const exposureIdentities = new Map<string, Set<string>>();
+  const deploymentEdges = new Map<string, LinkedEdge>();
+  const deploymentTraversalStarts = new Map<string, string>();
+  const deploymentUseEdges = new Map<string, LinkedEdge[]>();
+  for (const edge of edges) {
+    if (edge.projected !== true || edge.projectionRoot === undefined) continue;
+    const owner = edge.target === edge.projectionRoot
+      ? edge.source
+      : edge.source === edge.projectionRoot
+        ? edge.target
+        : undefined;
+    if (owner === undefined) continue;
+    const key = deploymentUseEdgeKey(owner, edge.projectionRoot);
+    const values = deploymentUseEdges.get(key) ?? [];
+    values.push(edge);
+    deploymentUseEdges.set(key, values);
+  }
+  for (const flow of flows) {
+    const participantsById = new Map(flow.participants.map((participant) => [participant.id, participant]));
+    for (const interaction of flow.interactions) {
+      if (interaction.conformance !== "deployment") continue;
+      const bound = [participantsById.get(interaction.left), participantsById.get(interaction.right)]
+        .find((participant) => participant?.deploymentUse !== undefined);
+      const binding = bound?.deploymentUse;
+      const owner = binding === undefined ? undefined : elementsById.get(binding.ownerElementId);
+      if (bound === undefined || binding === undefined || owner === undefined) continue;
+      for (const use of owner.deploymentUses?.filter((candidate) => candidate.names.includes(binding.selector)) ?? []) {
+        const existingEdges = deploymentUseEdges.get(deploymentUseEdgeKey(owner.id, use.infrastructureId)) ?? [];
+        const matchingEdges = existingEdges.length > 0
+          ? existingEdges
+          : [syntheticDeploymentUseEdge(owner, use.infrastructureId)];
+        for (const edge of matchingEdges) {
+          if (existingEdges.length === 0) deploymentEdges.set(edge.id, edge);
+          const environment = use.environment ?? elementEnvironment(elementsById.get(use.infrastructureId), environmentContexts);
+          appendUnique(participationsByDeploymentEdge, participationIdentities, edge.id, {
+            ...participation(flow, interaction),
+            deploymentEdgeId: edge.id,
+            ...(environment === undefined ? {} : { environment }),
+          }, deploymentParticipationKey);
+          deploymentTraversalStarts.set(
+            `${interaction.id}\0${environment ?? ""}`,
+            interaction.traversalSource === bound.id ? use.infrastructureId : interaction.traversalSource,
+          );
+          appendUnique(exposuresByInfrastructure, exposureIdentities, use.infrastructureId, {
+            ...participation(flow, interaction),
+            infrastructureId: use.infrastructureId,
+            kind: "use",
+            conformance: interaction.conformance,
+            deploymentEdgeId: edge.id,
+            ...(environment === undefined ? {} : { environment }),
+            evidencePath: [owner.id, use.infrastructureId],
+          }, exposureKey);
+        }
+      }
+    }
+  }
   for (const edge of edges) {
     if (edge.projected !== true) continue;
     const logicalEdgeIds = projectedLogicalEdgeIds(edge, logicalEdgesByEndpoints);
@@ -96,7 +154,7 @@ export function buildFlowDeploymentIndexes(
   const endpointInfrastructureById = new Map<string, ReturnType<typeof endpointInfrastructure>>();
   for (const flow of flows) {
     for (const interaction of flow.interactions) {
-      if (interaction.conformance === "local" || interaction.conformance === "unresolved") continue;
+      if (interaction.conformance === "local" || interaction.conformance === "deployment" || interaction.conformance === "unresolved") continue;
       for (const logicalEdgeId of interaction.matchedEdgeIds.length === 0 ? [undefined] : interaction.matchedEdgeIds) {
         for (const endpoint of [interaction.logicalSource, interaction.logicalTarget]) {
           let endpointInfrastructureItems = endpointInfrastructureById.get(endpoint);
@@ -124,8 +182,9 @@ export function buildFlowDeploymentIndexes(
   const orderedParticipationsByDeploymentEdge = orderDeploymentParticipations(
     participationsByDeploymentEdge,
     flows,
-    edges,
+    [...edges, ...deploymentEdges.values()],
     elementsById,
+    deploymentTraversalStarts,
   );
   const deploymentParticipations = [...orderedParticipationsByDeploymentEdge.values()].flat();
   const infrastructureExposures = [...exposuresByInfrastructure.values()].flat();
@@ -147,7 +206,8 @@ export function buildFlowDeploymentIndexes(
       for (const environment of effectiveEnvironments) {
         const environmentPhysical = physical.filter((item) => item.environment === environment);
         const environmentExposures = exposures.filter((item) => item.environment === environment);
-        const mapped = interaction.conformance === "matched" && environmentPhysical.length > 0;
+        const mapped = (interaction.conformance === "matched" || interaction.conformance === "deployment")
+          && environmentPhysical.length > 0;
         const reason = realizationReason(interaction, mapped);
         const realization: FlowInteractionRealization = {
           ...base,
@@ -167,9 +227,27 @@ export function buildFlowDeploymentIndexes(
   }
 
   return {
+    deploymentEdges: Object.fromEntries([...deploymentEdges.entries()].sort(([left], [right]) => left.localeCompare(right))),
     participationsByDeploymentEdge: recordOfSorted(orderedParticipationsByDeploymentEdge, compareDeploymentParticipation),
     exposuresByInfrastructure: recordOfSorted(exposuresByInfrastructure, compareExposure),
     realizationsByFlow: recordOfSorted(realizationsByFlow, compareRealization),
+  };
+}
+
+function syntheticDeploymentUseEdge(owner: LinkedElement, infrastructureId: string): LinkedEdge {
+  return {
+    id: linkedOpaqueId("flow-deployment-use-edge", [owner.id, infrastructureId]),
+    source: owner.id,
+    target: infrastructureId,
+    originSource: owner.id,
+    originTarget: owner.id,
+    projectionOrigins: [{ source: owner.id, target: owner.id }],
+    projectionRoot: infrastructureId,
+    operator: "->",
+    type: "Wire",
+    sourceIdentity: owner.sourceIdentity,
+    attributes: {},
+    projected: true,
   };
 }
 
@@ -178,6 +256,7 @@ function orderDeploymentParticipations(
   flows: readonly LinkedFlow[],
   edges: readonly LinkedEdge[],
   elementsById: ReadonlyMap<string, LinkedElement>,
+  deploymentTraversalStarts: ReadonlyMap<string, string>,
 ): Map<string, FlowDeploymentParticipation[]> {
   const edgesById = new Map(edges.map((edge, index) => [edge.id, { edge, index }]));
   const interactionsById = new Map(flows.flatMap((flow) =>
@@ -201,7 +280,7 @@ function orderDeploymentParticipations(
         - (edgesById.get(right.deploymentEdgeId)?.index ?? Number.MAX_SAFE_INTEGER)
     );
     let current = physicalTraversalEndpoint(
-      interaction.traversalSource,
+      deploymentTraversalStarts.get(`${interaction.id}\0${values[0]!.environment ?? ""}`) ?? interaction.traversalSource,
       remaining.flatMap(({ deploymentEdgeId }) => {
         const edge = edgesById.get(deploymentEdgeId)?.edge;
         return edge === undefined ? [] : [edge];
@@ -237,6 +316,10 @@ function orderDeploymentParticipations(
     }
   }
   return result;
+}
+
+function deploymentUseEdgeKey(ownerId: string, infrastructureId: string): string {
+  return `${ownerId}\0${infrastructureId}`;
 }
 
 function physicalTraversalEndpoint(
@@ -438,7 +521,7 @@ function compareBase(left: FlowEdgeParticipation, right: FlowEdgeParticipation):
 function compareDeploymentParticipation(left: FlowDeploymentParticipation, right: FlowDeploymentParticipation): number {
   return compareBase(left, right)
     || (left.environment ?? "").localeCompare(right.environment ?? "")
-    || left.logicalEdgeId.localeCompare(right.logicalEdgeId);
+    || (left.logicalEdgeId ?? "").localeCompare(right.logicalEdgeId ?? "");
 }
 
 function compareExposure(left: FlowInfrastructureExposure, right: FlowInfrastructureExposure): number {

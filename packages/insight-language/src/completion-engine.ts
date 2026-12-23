@@ -223,6 +223,8 @@ function flowItems(
   typeSystem: TypeSystem,
   context: CompletionScope,
 ): CompletionItem[] {
+  const bindingItems = flowBindingItems(line, context);
+  if (bindingItems !== undefined) return bindingItems;
   if (line.hasOnlyIndentBeforeCursor && isFlowConditionBranchPosition(line, syntax)) {
     return [keyword("if = "), keyword("elseIf = "), keyword("else\n")];
   }
@@ -244,6 +246,7 @@ function flowItems(
   if (words.length === 0) {
     return uniqueByInsertText([
       keyword("import "),
+      keyword("bind "),
       ...flowBodyItems(context),
       ...typeSystem.constructorsForExpectedType("Element")
         .filter((constructor) => typeSystem.typeHasCapability(constructor.ownerType, TYPE_CAPABILITIES.flowParticipant))
@@ -262,6 +265,30 @@ function flowItems(
   if (words.length === 2) {
     const normalizedOperator = normalizeFlowOperator(words[1]!);
     return flowOperatorTargets(typeSystem, context, source.type, normalizedOperator);
+  }
+  return [];
+}
+
+function flowBindingItems(line: LineContext, context: CompletionScope): CompletionItem[] | undefined {
+  const content = line.contentBeforeCursor.trimStart();
+  if (!content.startsWith("bind") || (content.length > 4 && !/\s/.test(content[4]!))) return undefined;
+  const words = content.trim().split(/\s+/).filter(Boolean);
+  const trailingSpace = /\s$/.test(content);
+  const providers = [...context.visibleIdentifiers.values()]
+    .filter((identifier) => identifier.imported === true && (identifier.deploymentUseNames?.length ?? 0) > 0);
+  const selectorItems = () => uniqueByInsertText(providers.flatMap((provider) =>
+    provider.deploymentUseNames!.map((label) => identifierItem({ label }))));
+  if (words.length === 1 || (words.length === 2 && !trailingSpace)) return selectorItems();
+  if (words.length === 2) return [keyword("from ")];
+  if (words.length === 3 && words[2] === "from") {
+    return uniqueByInsertText(providers
+      .filter((provider) => provider.deploymentUseNames!.includes(words[1]!))
+      .map(identifierItem));
+  }
+  if (words.length === 4 && words[2] === "from") {
+    return trailingSpace ? [keyword("as ")] : uniqueByInsertText(providers
+      .filter((provider) => provider.deploymentUseNames!.includes(words[1]!))
+      .map(identifierItem));
   }
   return [];
 }

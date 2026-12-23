@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   buildLanguageSnapshotResultFromSources,
   coreLanguageSnapshot,
+  flowSequenceDiagram,
   flowInfrastructureImpactMetadata,
   linkProject,
   projectFlowsOntoRenderGraph,
@@ -46,6 +47,7 @@ system platform
         name = API
         deployment:
             uses regional
+            uses cache as project_database
         component api_controller
             name = API controller
         links:
@@ -96,6 +98,19 @@ api_controller <- worker_handler
     call = process
 `),
   source("reporting-flow.ai", reportingFlowSource),
+  source("persistence-flow.ai", `
+flow persistence
+
+import api_controller from context application
+import api from context application
+
+bind cache from api as project_database
+
+api_controller -> project_database
+    description = Persists the source
+api_controller <- project_database
+    description = Confirms the write
+`),
 ];
 
 const snapshot = buildLanguageSnapshotResultFromSources(sources, [coreLanguageSnapshot]);
@@ -109,12 +124,37 @@ const deploymentContainerQuery = readFileSync(
 
 const checkout = result.flows.find(({ id }) => id === "checkout");
 const reporting = result.flows.find(({ id }) => id === "reporting");
+const persistence = result.flows.find(({ id }) => id === "persistence");
 assert(checkout);
 assert(reporting);
+assert(persistence);
+assert(flowSequenceDiagram(result, "persistence")?.participants.some(({ localId, kind }) =>
+  localId === "project_database" && kind === "deployment-use"
+));
+assert.equal(persistence.participants.find(({ localId }) => localId === "project_database")?.kind, "deployment-use");
+assert.deepEqual(persistence.interactions.map(({ conformance }) => conformance), ["deployment", "deployment"]);
+assert(persistence.interactions.every(({ id }) =>
+  !Object.values(result.flowParticipationsByEdge).flat().some(({ interactionId }) => interactionId === id)
+), "bound deployment uses must not create or participate in logical C edges");
+for (const [index, interaction] of persistence.interactions.entries()) {
+  const physical = Object.entries(result.flowParticipationsByDeploymentEdge).flatMap(([edgeId, values]) =>
+    values.filter(({ interactionId }) => interactionId === interaction.id).map((value) => ({ edgeId, ...value }))
+  );
+  assert.deepEqual(new Set(physical.map(({ environment }) => environment)), new Set(["eu", "us"]));
+  assert(physical.every(({ logicalEdgeId }) => logicalEdgeId === undefined));
+  assert.deepEqual(new Set(physical.map(({ physicalTraversalDirection }) => physicalTraversalDirection)),
+    new Set([index === 0 ? "forward" : "reverse"]));
+}
+for (const environmentId of ["eu", "us"]) {
+  assert(result.flowExposuresByInfrastructure[`${environmentId}/redis`]?.some(({ flowId, kind }) =>
+    flowId === "persistence" && kind === "use"
+  ));
+}
 const impactMetadata = flowInfrastructureImpactMetadata(result);
 assert.deepEqual(impactMetadata["eu/redis"].map(({ flowId, environment, kinds }) => [flowId, environment, kinds]), [
-  ["checkout", "eu", ["route"]],
-  ["reporting", "eu", ["route"]],
+  ["checkout", "eu", ["route", "use"]],
+  ["persistence", "eu", ["use"]],
+  ["reporting", "eu", ["route", "use"]],
 ]);
 
 const checkoutMapped = checkout.interactions[0];
@@ -141,6 +181,24 @@ const euGraph = selectGraph(
   { context: "application", tab: "application.ai", view: "deployment-container", environment: "eu" },
   deploymentContainerQuery,
 );
+for (const view of ["deployment-container", "deployment"]) {
+  const query = readFileSync(
+    new URL(`../../../src/main/resources/com/github/lonelylockley/insight/builtin-views/${view}.aiq`, import.meta.url),
+    "utf8",
+  );
+  const graph = selectGraph(result, { context: "application", tab: "application.ai", view, environment: "eu" }, query);
+  const persistenceEdges = graph.edges.filter(({ flowParticipations }) =>
+    flowParticipations?.some(({ flowId }) => flowId === "persistence") === true
+  );
+  assert.equal(persistenceEdges.length, view === "deployment" ? 2 : 1,
+    `${view} must materialize one flow-only deployment-use hop per visible environment`);
+  for (const edge of persistenceEdges) {
+    assert(edge.target.includes("/redis"));
+    assert.deepEqual(new Set(edge.flowParticipations
+      .filter(({ flowId }) => flowId === "persistence")
+      .map(({ traversalDirection }) => traversalDirection)), new Set(["forward", "reverse"]));
+  }
+}
 assert(euGraph.edges.some(({ edge, flowParticipations }) =>
   result.flowParticipationsByDeploymentEdge[edge.id]?.length > 0
     && flowParticipations?.some(({ flowId }) => flowId === "checkout") === true
@@ -280,14 +338,83 @@ const incrementallyUpdated = state.replaceSource({
 for (const environmentId of ["eu", "us"]) {
   assert.equal(
     (incrementallyUpdated.flowExposuresByInfrastructure[`${environmentId}/redis`] ?? [])
-      .some(({ flowId }) => flowId === "reporting"),
+      .some(({ flowId, kind }) => flowId === "reporting" && kind === "route"),
     false,
-    "incremental flow relinking must remove stale infrastructure impact",
+    "incremental flow relinking must remove stale routed infrastructure impact",
   );
 }
 assert(incrementallyUpdated.flowRealizationsByFlow.reporting.every(({ status, reason }) =>
   status === "unmapped" && reason === "missing-wire"
 ));
+
+const bindingState = new ProjectLinkerState({ snapshot: snapshot.snapshot, sources }, result);
+const stablePersistence = bindingState.result().flows.find(({ id }) => id === "persistence");
+const removedUse = bindingState.replaceSource({
+  sourceName: "application.ai",
+  source: sources.find(({ sourceName }) => sourceName === "application.ai").source
+    .replace("            uses cache as project_database\n", ""),
+});
+assert.strictEqual(removedUse.result.flows.find(({ id }) => id === "persistence"), stablePersistence,
+  "deployment use edits must not reparse or relink an unchanged flow");
+assert.equal(removedUse.relinkedSources.has("persistence-flow.ai"), false);
+assert(removedUse.result.diagnostics.some(({ code, sourceName }) =>
+  code === "FLOW_BINDING_MISSING" && sourceName === "persistence-flow.ai"
+));
+assert.equal(Object.values(removedUse.result.flowParticipationsByDeploymentEdge).flat()
+  .some(({ flowId }) => flowId === "persistence"), false);
+
+const replaceSource = (inputs, sourceName, transform) => inputs.map((item) =>
+  item.sourceName === sourceName ? { ...item, source: transform(item.source) } : item
+);
+const missingBinding = linkProject({
+  snapshot: snapshot.snapshot,
+  sources: replaceSource(sources, "persistence-flow.ai", (text) => text.replace("bind cache", "bind missing")),
+});
+assert.deepEqual(missingBinding.diagnostics.filter(({ code }) => code === "FLOW_BINDING_MISSING").map(({ sourceName, line }) =>
+  [sourceName, line]), [["persistence-flow.ai", 6]]);
+
+const missingOwner = linkProject({
+  snapshot: snapshot.snapshot,
+  sources: replaceSource(sources, "persistence-flow.ai", (text) => text.replace("import api from context application\n", "")),
+});
+assert(missingOwner.diagnostics.some(({ code, line }) => code === "FLOW_BIND_OWNER_NOT_IMPORTED" && line === 5));
+
+const ambiguousSources = sources.map((item) => item.sourceName === "definitions.ai"
+  ? { ...item, source: item.source.replace("Storage cache", "List of Storage cache") }
+  : item.sourceName === "eu.ai" || item.sourceName === "us.ai"
+    ? { ...item, source: item.source.replace(
+      "        storage redis\n            name = Redis\n            runsOn:\n                compute",
+      "        storage redis\n            name = Redis\n            runsOn:\n                compute\n        storage redis_replica\n            name = Redis replica\n            runsOn:\n                compute",
+    ) }
+    : item);
+const ambiguousSnapshot = buildLanguageSnapshotResultFromSources(ambiguousSources, [coreLanguageSnapshot]);
+const ambiguousBinding = linkProject({ snapshot: ambiguousSnapshot.snapshot, sources: ambiguousSources });
+assert(ambiguousBinding.diagnostics.some(({ code }) => code === "FLOW_BINDING_AMBIGUOUS"));
+
+const lateImport = linkProject({
+  snapshot: snapshot.snapshot,
+  sources: [...sources.filter(({ sourceName }) => sourceName !== "persistence-flow.ai"), source("persistence-flow.ai", `
+flow persistence
+
+actor user
+import api from context application
+bind cache from api
+`)],
+});
+assert(lateImport.diagnostics.some(({ code, line }) => code === "FLOW_IMPORT_ORDER" && line === 4));
+
+const forbiddenNestedBind = linkProject({
+  snapshot: snapshot.snapshot,
+  sources: [...sources.filter(({ sourceName }) => sourceName !== "persistence-flow.ai"), source("persistence-flow.ai", `
+flow persistence
+
+import api from context application
+
+group = invalid
+    bind cache from api
+`)],
+});
+assert(forbiddenNestedBind.diagnostics.some(({ sourceName, line }) => sourceName === "persistence-flow.ai" && line === 6));
 
 console.log("flow deployment index contracts passed");
 

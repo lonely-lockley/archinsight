@@ -31,7 +31,7 @@ export interface FlowSequenceParticipant {
   readonly id: string;
   readonly localId: string;
   readonly label: string;
-  readonly kind: "imported" | "local" | "unresolved";
+  readonly kind: "imported" | "local" | "deployment-use" | "unresolved";
   readonly type: string;
   readonly elementId?: string;
   readonly declaration?: SourceLocation;

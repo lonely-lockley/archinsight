@@ -304,6 +304,7 @@ export type {
   LanguageSnapshot,
   LinkedAnnotation,
   LinkedContext,
+  LinkedDeploymentUse,
   LinkedEdge,
   LinkedEdgeId,
   LinkedElement,

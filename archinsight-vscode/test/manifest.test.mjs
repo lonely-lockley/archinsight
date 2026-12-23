@@ -132,7 +132,7 @@ test('technology icon annotation is highlighted and has a supported picker comma
 test('flow roots, structural controls, and reverse flow operators are highlighted', () => {
   const grammar = json('syntaxes/insight.tmLanguage.json');
   const keywords = grammar.repository.keywords.patterns.map(({ match }) => match).join('\n');
-  for (const keyword of ['flow', 'group', 'loop', 'condition', 'if', 'elseIf', 'else', 'ref']) {
+  for (const keyword of ['flow', 'bind', 'group', 'loop', 'condition', 'if', 'elseIf', 'else', 'ref']) {
     assert(keywords.includes(keyword), `${keyword} must be highlighted`);
   }
   assert(grammar.repository.operators.patterns.some(({ match }) => match.includes('<~')));

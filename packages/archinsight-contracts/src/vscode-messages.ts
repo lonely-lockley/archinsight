@@ -379,7 +379,7 @@ function flowSequenceDiagrams(value: unknown): readonly FlowSequenceDiagram[] {
         const participantLabel = `${label}.participants[${participantIndex}]`;
         const value = record(participant, participantLabel);
         const kind = string(value.kind, `${participantLabel}.kind`);
-        if (kind !== 'imported' && kind !== 'local' && kind !== 'unresolved') {
+        if (kind !== 'imported' && kind !== 'local' && kind !== 'deployment-use' && kind !== 'unresolved') {
           throw new ContractValidationError(`${participantLabel}.kind is invalid`);
         }
         return {
@@ -402,6 +402,7 @@ function flowSequenceDiagrams(value: unknown): readonly FlowSequenceDiagram[] {
           throw new ContractValidationError(`${stepLabel}.traversalDirection is invalid`);
         }
         if (conformance !== 'matched' && conformance !== 'ambiguous' && conformance !== 'missing'
+          && conformance !== 'deployment'
           && conformance !== 'local' && conformance !== 'unresolved') {
           throw new ContractValidationError(`${stepLabel}.conformance is invalid`);
         }

@@ -354,6 +354,16 @@ function processFlowItem(
   ruleNames: readonly string[],
 ): void {
   if (!startsBefore(item, cursorOffset)) return;
+  const binding = firstChildByRule(item, "flowBindingDeclaration", ruleNames);
+  if (binding !== undefined) {
+    const selector = firstChildByRule(binding, "flowBindingSelector", ruleNames);
+    const alias = firstChildByRule(binding, "flowBindingAlias", ruleNames);
+    const localId = textOf(alias ?? selector ?? binding);
+    if (localId.length > 0) {
+      state.visibleIdentifiers.set(localId, { label: localId, type: "Element", imported: false });
+    }
+    return;
+  }
   const annotated = firstChildByRule(item, "annotatedObjectDeclaration", ruleNames);
   const object = annotated === undefined ? undefined : firstChildByRule(annotated, "objectDeclaration", ruleNames);
   if (object !== undefined) {

@@ -23,6 +23,7 @@ flowFile
 
 flowTopLevelItem
     : namedImportDeclaration
+    | flowBindingDeclaration
     | flowBodyItem
     | annotatedObjectDeclaration
     | trivia
@@ -81,6 +82,22 @@ architectureTopLevelItem
 
 namedImportDeclaration
     : IMPORT identifierReference FROM importScopeReference (AS importAlias)? EOL
+    ;
+
+flowBindingDeclaration
+    : BIND flowBindingSelector FROM flowBindingOwner (AS flowBindingAlias)? EOL
+    ;
+
+flowBindingSelector
+    : identifierReference
+    ;
+
+flowBindingOwner
+    : identifierReference
+    ;
+
+flowBindingAlias
+    : identifierDeclaration
     ;
 
 importScopeReference

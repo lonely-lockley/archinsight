@@ -14,6 +14,7 @@ const cases = [
   highlightsContextDeclarationWhileTyping,
   highlightsEnvironmentDeclarationAndImports,
   highlightsFlowDeclarationAndInteractions,
+  highlightsFlowDeploymentBindings,
   highlightsNestedFlowControls,
   highlightsControlNamedAttributesAsPropertiesOutsideFlows,
   highlightsAbstractTypeModifier,
@@ -172,6 +173,18 @@ condition
   for (const label of ["Session exists", "Load project", "For each source", "Session expired"]) {
     assertToken(tokens, label, "string");
   }
+}
+
+function highlightsFlowDeploymentBindings() {
+  const tokens = tokensByText(`flow persistence
+
+import api from context application
+bind cache from api as project_database
+`);
+  assertToken(tokens, "bind", "keyword");
+  assertToken(tokens, "cache", "variable");
+  assertToken(tokens, "api", "variable");
+  assertToken(tokens, "project_database", "variable", ["declaration"]);
 }
 
 function highlightsControlNamedAttributesAsPropertiesOutsideFlows() {

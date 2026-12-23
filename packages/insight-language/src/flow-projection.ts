@@ -28,7 +28,7 @@ export function projectFlowsOntoRenderGraph(
   options: FlowProjectionOptions = {},
 ): RenderGraph {
   const flows = result.flows ?? [];
-  if (flows.length === 0 || (graph.edges.length === 0 && options.includeObservedOnly !== true)) {
+  if (flows.length === 0) {
     return graph;
   }
   const elementsById = new Map(result.elements.map((element) => [element.id, element]));
@@ -47,6 +47,39 @@ export function projectFlowsOntoRenderGraph(
   }
   const observedByKey = new Map<string, number>();
 
+  for (const edge of Object.values(result.flowDeploymentEdges ?? {})) {
+    const sources = visibleOccurrences(edge.source, elementsById, visibleByCanonicalId);
+    const targets = visibleOccurrences(edge.target, elementsById, visibleByCanonicalId);
+    for (const item of result.flowParticipationsByDeploymentEdge?.[edge.id] ?? []) {
+      const flow = flowsById.get(item.flowId);
+      const interaction = interactionsById.get(item.interactionId);
+      if (flow === undefined || interaction === undefined) continue;
+      const participation = renderParticipation(flow.sourceIdentity, interaction, item);
+      for (const source of sources) {
+        for (const target of targets) {
+          if (source === target
+              || !occurrenceMatchesEnvironment(source, item.environment, graph.context, elementsById)
+              || !occurrenceMatchesEnvironment(target, item.environment, graph.context, elementsById)) continue;
+          const key = ["deployment-use", edge.id, source, target].join("\0");
+          const existing = observedByKey.get(key);
+          if (existing !== undefined) {
+            edges[existing] = withFlowParticipation(edges[existing]!, participation);
+            continue;
+          }
+          const next: RenderGraphEdge = {
+            edge,
+            source,
+            target,
+            derived: true,
+            projected: true,
+            flowParticipations: [participation],
+          };
+          observedByKey.set(key, edges.length);
+          edges.push(next);
+        }
+      }
+    }
+  }
   for (const [index, edge] of edges.entries()) {
     for (const item of result.flowParticipationsByDeploymentEdge?.[edge.edge.id] ?? []) {
       const flow = flowsById.get(item.flowId);
@@ -58,7 +91,9 @@ export function projectFlowsOntoRenderGraph(
 
   for (const flow of flows) {
     for (const interaction of flow.interactions) {
-      if (interaction.conformance === "local" || interaction.conformance === "unresolved") continue;
+      if (interaction.conformance === "local"
+        || interaction.conformance === "deployment"
+        || interaction.conformance === "unresolved") continue;
       const participation = renderParticipation(flow.sourceIdentity, interaction, {
         flowId: flow.id,
         interactionId: interaction.id,
@@ -110,6 +145,23 @@ export function projectFlowsOntoRenderGraph(
   return { ...graph, elements, externalElements: [...externalElements], edges: sequencedEdges.map((edge) => edge.flowParticipations === undefined
     ? edge
     : { ...edge, flowParticipations: [...edge.flowParticipations].sort(compareParticipation) }) };
+}
+
+function occurrenceMatchesEnvironment(
+  occurrenceId: string,
+  environment: string | undefined,
+  graphContext: string,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): boolean {
+  if (environment === undefined) return true;
+  const occurrence = parseDiagramOccurrenceId(occurrenceId);
+  const qualifier = occurrence.qualifier === undefined ? undefined : elementsById.get(occurrence.qualifier);
+  const canonical = elementsById.get(occurrence.canonicalId);
+  const candidate = qualifier?.infrastructureEnvironment
+    ?? qualifier?.context
+    ?? canonical?.infrastructureEnvironment
+    ?? canonical?.context;
+  return candidate === undefined || candidate === graphContext || candidate === environment;
 }
 
 function renderParticipation(

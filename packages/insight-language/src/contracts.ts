@@ -208,6 +208,7 @@ export interface LinkedContext {
 export interface LinkedElement {
   readonly sharedInfrastructureOwners?: readonly string[];
   readonly deploymentUseNames?: readonly string[];
+  readonly deploymentUses?: readonly LinkedDeploymentUse[];
   readonly id: string;
   readonly context: string;
   readonly localId: string;
@@ -235,6 +236,13 @@ export interface LinkedElement {
   readonly annotations?: readonly LinkedAnnotation[];
 }
 
+export interface LinkedDeploymentUse {
+  readonly names: readonly string[];
+  readonly infrastructureId: string;
+  readonly deploymentId?: string;
+  readonly environment?: string;
+}
+
 export interface LinkedImport {
   readonly sourceIdentity: string;
   readonly alias: string;
@@ -247,8 +255,13 @@ export interface LinkedImport {
 export interface LinkedFlowParticipant {
   readonly id: string;
   readonly localId: string;
-  readonly kind: "imported" | "local";
+  readonly kind: "imported" | "local" | "deployment-use";
   readonly elementId?: string;
+  readonly deploymentUse?: {
+    readonly ownerElementId: string;
+    readonly selector: string;
+    readonly selectorDeclaration?: SourceLocation;
+  };
   readonly type: string;
   readonly constructor: string;
   readonly sourceIdentity: string;
@@ -275,7 +288,7 @@ export interface LinkedFlowInteraction {
   readonly declaration?: SourceLocation;
   readonly attributes: Readonly<Record<string, readonly string[]>>;
   readonly matchedEdgeIds: readonly LinkedEdgeId[];
-  readonly conformance: "matched" | "missing" | "ambiguous" | "local" | "unresolved";
+  readonly conformance: "matched" | "missing" | "ambiguous" | "local" | "deployment" | "unresolved";
 }
 
 export type LinkedFlowBodyItem =
@@ -348,7 +361,7 @@ export interface FlowEdgeParticipation {
 }
 
 export interface FlowDeploymentParticipation extends FlowEdgeParticipation {
-  readonly logicalEdgeId: LinkedEdgeId;
+  readonly logicalEdgeId?: LinkedEdgeId;
   readonly deploymentEdgeId: LinkedEdgeId;
   readonly environment?: string;
   readonly physicalOrder: number;
@@ -533,6 +546,7 @@ export interface LinkProjectResult {
   readonly edges: readonly LinkedEdge[];
   readonly flows: readonly LinkedFlow[];
   readonly flowParticipationsByEdge: Readonly<Record<LinkedEdgeId, readonly FlowEdgeParticipation[]>>;
+  readonly flowDeploymentEdges: Readonly<Record<LinkedEdgeId, LinkedEdge>>;
   readonly flowParticipationsByDeploymentEdge: Readonly<Record<LinkedEdgeId, readonly FlowDeploymentParticipation[]>>;
   readonly flowExposuresByInfrastructure: Readonly<Record<string, readonly FlowInfrastructureExposure[]>>;
   readonly flowRealizationsByFlow: Readonly<Record<string, readonly FlowInteractionRealization[]>>;

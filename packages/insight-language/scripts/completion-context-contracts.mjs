@@ -18,6 +18,7 @@ const cases = [
   typeCompletionDescribesCompatibleConstructors,
   topLevelCompletionSuggestsEnvironmentKeyword,
   flowCompletionSuggestsParticipantsConstructorsAndImportsAtTopLevel,
+  flowCompletionUnderstandsDeploymentBindings,
   flowCompletionSuggestsForwardAndReverseWireOperators,
   flowCompletionFiltersTargetsUsingCustomWireTypes,
   flowCompletionSuggestsOnlyTheSelectedWireAttributes,
@@ -238,12 +239,35 @@ function flowCompletionSuggestsParticipantsConstructorsAndImportsAtTopLevel() {
   });
   const labels = itemLabels(result);
 
-  for (const expected of ["import", "actor", "system", "service", "component", "payments"]) {
+  for (const expected of ["import", "bind", "actor", "system", "service", "component", "payments"]) {
     assert(labels.has(expected), `${expected} missing from ${[...labels].join(", ")}`);
   }
   for (const forbidden of ["context", "environment", "flow", "->", "name"] ) {
     assert(!labels.has(forbidden), `${forbidden} leaked into ${[...labels].join(", ")}`);
   }
+}
+
+function flowCompletionUnderstandsDeploymentBindings() {
+  const indexedIdentifiers = new Map([
+    ["api", { label: "api", type: "Service", imported: true, deploymentUseNames: ["cache", "project_database"] }],
+    ["worker", { label: "worker", type: "Service", imported: true, deploymentUseNames: ["queue"] }],
+  ]);
+  assert.deepEqual([...itemLabels(completeAtMarker("flow persistence\n\nbind __CURSOR__", { indexedIdentifiers }))].sort(),
+    ["cache", "project_database", "queue"]);
+  assert(itemLabels(completeAtMarker("flow persistence\n\nbind cache __CURSOR__", { indexedIdentifiers })).has("from"));
+  assert.deepEqual([...itemLabels(completeAtMarker("flow persistence\n\nbind cache from __CURSOR__", { indexedIdentifiers }))], ["api"]);
+  assert(itemLabels(completeAtMarker("flow persistence\n\nbind cache from api __CURSOR__", { indexedIdentifiers })).has("as"));
+  assert(itemLabels(completeAtMarker(`flow persistence
+
+import api from context app
+bind cache from api as project_database
+
+project_database __CURSOR__`, { indexedIdentifiers })).has("->"));
+  const nested = itemLabels(completeAtMarker(`flow persistence
+
+group = invalid
+    __CURSOR__`, { indexedIdentifiers }));
+  assert(!nested.has("bind"), "bind must only be suggested at flow top level");
 }
 
 function flowCompletionSuggestsForwardAndReverseWireOperators() {

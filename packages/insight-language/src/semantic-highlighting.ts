@@ -75,6 +75,7 @@ const keywordTokens = new Set([
   "CONSTRUCTOR",
   "REQUIRED",
   "IMPORT",
+  "BIND",
   "FROM",
   "IN",
   "AS",
@@ -175,6 +176,11 @@ function classifyTree(
       markFirstChildRule(tree, "contextReference", ruleNames, classifications, "variable");
       markFirstChildRule(tree, "environmentReference", ruleNames, classifications, "variable");
       markFirstChildRule(tree, "importAlias", ruleNames, classifications, "variable", ["declaration"]);
+      break;
+    case "flowBindingDeclaration":
+      markFirstChildRule(tree, "flowBindingSelector", ruleNames, classifications, "variable");
+      markFirstChildRule(tree, "flowBindingOwner", ruleNames, classifications, "variable");
+      markFirstChildRule(tree, "flowBindingAlias", ruleNames, classifications, "variable", ["declaration"]);
       break;
     case "objectDeclaration":
       classifyObjectDeclaration(tree, ruleNames, typeSystem, classifications);

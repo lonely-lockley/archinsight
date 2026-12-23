@@ -57,6 +57,14 @@ system orders
             uses database as audit
                 name = ABC
 ` };
+const persistenceFlow = { sourceName: "persistence-flow.ai", source: `flow shared_persistence
+
+import worker from context shop
+
+bind orderLedger from worker as database
+
+worker -> database
+` };
 const sources = [definitions, ...regions, profile, consumer, provider];
 const session = ProjectAnalysisSession.create(sources);
 function check(result) {
@@ -75,6 +83,13 @@ function check(result) {
   return shared;
 }
 const shared = check(session.analysis().result);
+const sharedFlowResult = ProjectAnalysisSession.create([...sources, persistenceFlow]).analysis().result;
+const sharedFlow = sharedFlowResult.flows.find(({ id }) => id === "shared_persistence");
+assert(sharedFlow);
+assert.equal(sharedFlow.interactions[0]?.conformance, "deployment");
+assert.deepEqual(new Set(Object.values(sharedFlowResult.flowParticipationsByDeploymentEdge).flat()
+  .filter(({ flowId }) => flowId === "shared_persistence")
+  .map(({ environment }) => environment)), new Set(["eu", "sa"]));
 
 for (const view of ["deployment-container", "deployment-system", "deployment", "c2"]) {
   const query = readFileSync(new URL(`../../../src/main/resources/com/github/lonelylockley/insight/builtin-views/${view}.aiq`, import.meta.url), "utf8");

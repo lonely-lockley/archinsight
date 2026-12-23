@@ -282,7 +282,7 @@ function step(
   codeSource: string | undefined,
   description: string | undefined,
   asynchronous: boolean,
-  conformance: 'matched' | 'missing' | 'ambiguous' | 'local' | 'unresolved',
+  conformance: 'matched' | 'missing' | 'ambiguous' | 'local' | 'deployment' | 'unresolved',
   authoredOperator: '->' | '<-' | '~>' | '<~' = asynchronous ? '<~' : '->'
 ) {
   return {

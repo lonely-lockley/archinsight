@@ -1,7 +1,10 @@
 import type { GraphRelation, GraphUpdateImpact, IndexedGraph } from "./indexed-graph.js";
 import type {
   DuplicateLinkedEdgeGroup,
+  LanguageDiagnostic,
   LinkedEdge,
+  LinkedElement,
+  LinkedFlow,
   LinkProjectRequest,
   LinkProjectResult,
   ProjectSource,
@@ -149,7 +152,10 @@ export class ProjectLinkerState {
       item.source !== undefined && !existingSources.has(item.sourceName)
     );
     const removedNodes = new Set(impacts.flatMap((impact) => [...impact.removedNodes]));
-    const dependentSources = new Set(impacts.flatMap((impact) => [...impact.dependentSources]));
+    const flowSources = new Set(previous.flows.map((flow) => flow.sourceIdentity));
+    const dependentSources = new Set(impacts
+      .flatMap((impact) => [...impact.dependentSources])
+      .filter((source) => !flowSources.has(source)));
     if (derivedGraphSurfaceChanged) {
       for (const source of resultDependentSources(previous, removedNodes)) {
         dependentSources.add(source);
@@ -353,11 +359,6 @@ function resultDependentSources(
     return new Set();
   }
   const dependent = new Set<string>();
-  for (const flow of result.flows) {
-    if (flow.participants.some((participant) => participant.elementId !== undefined && targets.has(participant.elementId))) {
-      dependent.add(flow.sourceIdentity);
-    }
-  }
   for (const element of result.elements) {
     if (element.sharedInfrastructureOwners?.some((id) => targets.has(id)) || referencesAny(element.referenceAttributes, element.attributes, targets)) {
       dependent.add(element.sourceIdentity);
@@ -519,12 +520,30 @@ function mergeResults(
   const deploymentFlowIndexes = rebuildFlowIndexes
     ? buildFlowDeploymentIndexes(contexts, elements, edges, flows)
     : {
+      deploymentEdges: previous.flowDeploymentEdges,
       participationsByDeploymentEdge: previous.flowParticipationsByDeploymentEdge,
       exposuresByInfrastructure: previous.flowExposuresByInfrastructure,
       realizationsByFlow: previous.flowRealizationsByFlow,
     };
+  const mergedDiagnostics = replaceBySource(
+    previous.diagnostics,
+    partial.diagnostics,
+    relinkedSources,
+    (diagnostic) => diagnostic.sourceName,
+  );
+  const stableFlowSources = new Set(flows
+    .map((flow) => flow.sourceIdentity)
+    .filter((source) => !relinkedSources.has(source)));
+  const diagnostics = rebuildFlowIndexes
+    ? [
+        ...mergedDiagnostics.filter((diagnostic) =>
+          !stableFlowSources.has(diagnostic.sourceName) || !isDynamicFlowBindingDiagnostic(diagnostic.code)
+        ),
+        ...flowBindingDiagnostics(flows, elements, stableFlowSources),
+      ]
+    : mergedDiagnostics;
   return {
-    diagnostics: replaceBySource(previous.diagnostics, partial.diagnostics, relinkedSources, (diagnostic) => diagnostic.sourceName),
+    diagnostics,
     graph,
     contexts,
     elements,
@@ -532,6 +551,7 @@ function mergeResults(
     edges,
     flows,
     flowParticipationsByEdge,
+    flowDeploymentEdges: deploymentFlowIndexes.deploymentEdges,
     flowParticipationsByDeploymentEdge: deploymentFlowIndexes.participationsByDeploymentEdge,
     flowExposuresByInfrastructure: deploymentFlowIndexes.exposuresByInfrastructure,
     flowRealizationsByFlow: deploymentFlowIndexes.realizationsByFlow,
@@ -540,6 +560,60 @@ function mergeResults(
     presentations: partial.presentations,
     ...(partial.querySchema && {querySchema: partial.querySchema}),
   };
+}
+
+function isDynamicFlowBindingDiagnostic(code: string): boolean {
+  return code === "FLOW_BINDING_MISSING"
+    || code === "FLOW_BINDING_AMBIGUOUS"
+    || code === "FLOW_BIND_OWNER_NOT_IMPORTED";
+}
+
+function flowBindingDiagnostics(
+  flows: readonly LinkedFlow[],
+  elements: readonly LinkedElement[],
+  sources: ReadonlySet<string>,
+): readonly LanguageDiagnostic[] {
+  const elementsById = new Map(elements.map((element) => [element.id, element]));
+  const diagnostics: LanguageDiagnostic[] = [];
+  for (const flow of flows) {
+    if (!sources.has(flow.sourceIdentity)) continue;
+    for (const participant of flow.participants) {
+      const binding = participant.deploymentUse;
+      if (binding === undefined || participant.declaration === undefined) continue;
+      const declaration = binding.selectorDeclaration ?? participant.declaration;
+      const owner = elementsById.get(binding.ownerElementId);
+      if (owner === undefined) {
+        diagnostics.push({
+          code: "FLOW_BIND_OWNER_NOT_IMPORTED",
+          message: `Flow binding owner '${binding.ownerElementId}' is no longer available`,
+          ...declaration,
+        });
+        continue;
+      }
+      const matches = owner.deploymentUses?.filter((use) => use.names.includes(binding.selector)) ?? [];
+      if (matches.length === 0) {
+        diagnostics.push({
+          code: "FLOW_BINDING_MISSING",
+          message: `Imported element '${owner.localId}' has no effective deployment use '${binding.selector}'`,
+          ...declaration,
+        });
+        continue;
+      }
+      const counts = new Map<string, number>();
+      for (const use of matches) {
+        const scope = use.environment ?? use.deploymentId ?? "";
+        counts.set(scope, (counts.get(scope) ?? 0) + 1);
+      }
+      if ([...counts.values()].some((count) => count > 1)) {
+        diagnostics.push({
+          code: "FLOW_BINDING_AMBIGUOUS",
+          message: `Deployment use '${binding.selector}' on '${owner.localId}' is ambiguous within an environment`,
+          ...declaration,
+        });
+      }
+    }
+  }
+  return diagnostics;
 }
 
 function mergeTabRoots(
