@@ -1,0 +1,271 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+const root = mkdtempSync(path.join(os.tmpdir(), "archinsight-flow-cli-"));
+const cli = path.resolve("build/index.js");
+
+try {
+  write("model.ai", `
+context shop
+
+system storefront
+    name = Storefront
+
+    service api
+        name = API
+        links:
+            -> repository
+                call = load
+
+            -> unused
+                call = health
+
+    service repository
+        name = Repository
+
+    service unused
+        name = Unused provider
+`);
+  write("checkout.ai", `
+flow checkout
+    name = Checkout
+    description = Loads and returns an order
+
+import api from context shop
+import repository from context shop
+
+group = Load order
+    loop = Retry while the repository is temporarily unavailable
+        api -> repository
+            codeSource = src/CheckoutService.ts
+            codeSymbol = load
+            description = Loads the order
+
+    api <- repository
+        description = Returns the order
+`);
+  write("refresh.ai", `
+flow refresh
+    name = Refresh checkout
+
+import api from context shop
+import repository from context shop
+
+api -> repository
+    codeSource = src/RefreshService.ts
+    codeSymbol = refresh
+    description = Refreshes the order
+`);
+  write("local-flow.ai", `
+flow local_ping
+    name = Local ping
+
+actor caller
+    name = Caller
+
+actor receiver
+    name = Receiver
+
+caller -> receiver
+    description = Sends a local ping
+`);
+  write("unmatched.ai", `
+flow unmatched
+    name = Unmatched interaction
+
+import repository from context shop
+import unused from context shop
+
+repository -> unused
+    description = Calls an undeclared relationship
+`);
+
+  const graph = JSON.parse(success("query", root, "--source", "model.ai", "--view", "c2", "--format", "json").stdout);
+  const used = graph.edges.find(({ edge }) => edge.source === "shop/api" && edge.target === "shop/repository");
+  const unused = graph.edges.find(({ edge }) => edge.source === "shop/api" && edge.target === "shop/unused");
+  assert(used, "the fixture must expose the used logical edge");
+  assert(unused, "the fixture must expose the unused logical edge");
+
+  const exact = JSON.parse(successCovered("flow", "list", root, "--edge", used.edge.id, "--format", "json").stdout);
+  assert.equal(exact.schemaVersion, "flow-edge-participation.v1");
+  assert.equal(exact.edge.kind, "logical");
+  assert.deepEqual(exact.flows.map(({ id }) => id), ["checkout", "refresh"]);
+  assert.deepEqual(exact.flows[0].interactions.map(({ ordinal, traversalDirection }) => [ordinal, traversalDirection]), [
+    [1, "forward"],
+    [2, "reverse"],
+  ]);
+  assert.deepEqual(exact.flows[1].interactions.map(({ ordinal }) => ordinal), [1]);
+
+  const scoped = JSON.parse(successCovered(
+    "flow", "list", root, "--edge", used.edge.id,
+    "--source", "model.ai", "--view", "c2", "--format", "json",
+  ).stdout);
+  assert.equal(scoped.edge.kind, "rendered");
+  assert.deepEqual(scoped.flows.map(({ id }) => id), ["checkout", "refresh"]);
+  assert.equal(scoped.occurrences.length, 1);
+  assert.equal(scoped.occurrences[0].source, "shop/api");
+
+  const empty = JSON.parse(successCovered("flow", "list", root, "--edge", unused.edge.id, "--format", "json").stdout);
+  assert.deepEqual(empty.flows, []);
+  failure("flow", "list", root, "--format", "json", /Flow list requires --edge <id>/);
+  failure("flow", "list", root, "--edge", "edge-does-not-exist", "--format", "json", /EDGE_NOT_FOUND|not declared/);
+  failure(
+    "flow", "list", root, "--edge", used.edge.id,
+    "--source", "model.ai", "--view", "c1", "--format", "json",
+    /EDGE_OUTSIDE_SCOPE|outside the selected diagram scope/,
+  );
+
+  const textList = successCovered("flow", "list", root, "--edge", used.edge.id, "--format", "text");
+  assert.match(textList.stdout, /^edge\t/);
+  assert.match(textList.stdout, /flow\tcheckout\tCheckout\t1\tforward/);
+  assert.match(textList.stdout, /flow\tcheckout\tCheckout\t2\treverse/);
+
+  const svg = successCovered("render", root, "--source", "checkout.ai", "--format", "svg", "--theme", "dark");
+  assert.match(svg.stdout, /^<svg/);
+  assert.match(svg.stdout, /Checkout/);
+  assert.match(svg.stdout, /flow-sequence-frame-group/);
+  assert.match(svg.stdout, /flow-sequence-frame-loop/);
+  assert.match(svg.stdout, /flow-sequence-step-reply/);
+  assert.match(svg.stderr, /RENDER_FINISHED/);
+
+  const lightSvg = success("render", root, "--source", "checkout.ai", "--format", "svg", "--theme", "light");
+  assert.match(lightSvg.stdout, /fill="#f4f4f4" stroke="none"/);
+  assert.notEqual(lightSvg.stdout, svg.stdout);
+
+  const unmatchedSvg = success("render", root, "--source", "unmatched.ai", "--format", "svg");
+  assert.match(unmatchedSvg.stdout, /flow-sequence-step-missing/);
+  assert.match(unmatchedSvg.stderr, /FLOW_WIRE_MISSING/);
+
+  const json = JSON.parse(success("render", root, "--source", "checkout.ai", "--format", "json").stdout);
+  assert.equal(json.schemaVersion, "flow-sequence-diagram.v1");
+  assert.equal(json.diagram.id, "checkout");
+  assert.equal(json.diagram.steps.length, 2);
+
+  const text = success("render", root, "--source", "checkout.ai", "--format", "text");
+  assert.match(text.stdout, /^flow\tcheckout\tCheckout\tcheckout\.ai/m);
+  assert.match(text.stdout, /step\t2\tshop\/repository\t<-\tshop\/api\tmatched/);
+
+  const png = path.join(root, "checkout.png");
+  success("render", root, "--source", "checkout.ai", "--format", "png", "--out", png);
+  const pngBytes = readFileSync(png);
+  assert.deepEqual([...pngBytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  const svgWidth = Number(/<svg\b[^>]*\bwidth="([^"]+)"/.exec(svg.stdout)?.[1]);
+  assert(Math.abs(pngBytes.readUInt32BE(16) - Math.ceil(svgWidth * 200 / 96)) <= 1);
+
+  const single = success("render", path.join(root, "local-flow.ai"), "--format", "svg");
+  assert.match(single.stdout, /Local ping/);
+  assert.match(single.stdout, /Sends a local ping/);
+
+  failure("render", root, "--source", "checkout.ai", "--format", "dot", /DOT output is not supported/);
+  failure(
+    "render", root, "--source", "checkout.ai", "--view", "c2", "--format", "svg",
+    /Flow sources do not accept graph scope options: --view/,
+  );
+
+  const exampleProject = path.resolve("../examples/archinsight");
+  const boundFlow = success(
+    "render", exampleProject, "--source", "flows/open-project.ai",
+    "--format", "svg", "--theme", "dark", "--no-cache",
+  );
+  assert.match(boundFlow.stdout, /flow-sequence-participant-icon/);
+  assert.match(boundFlow.stdout, /flow-sequence-participant-deployment-use/);
+  const d2Graph = JSON.parse(success(
+    "query", exampleProject,
+    "--source", "components/frontend_components.ai",
+    "--view", "deployment-container",
+    "--environment", "sa",
+    "--format", "json", "--no-cache",
+  ).stdout);
+  const d2Edge = d2Graph.edges.find(({ flowParticipations }) =>
+    flowParticipations?.some(({ physicalOrder, traversalDirection }) =>
+      physicalOrder !== undefined && traversalDirection === "reverse"
+    )
+  );
+  assert(d2Edge, "the deployment fixture must expose a reverse physical flow hop");
+  const exactDeployment = JSON.parse(successCovered(
+    "flow", "list", exampleProject, "--edge", d2Edge.edge.id, "--format", "json", "--no-cache",
+  ).stdout);
+  assert.equal(exactDeployment.edge.kind, "deployment");
+  assert(exactDeployment.flows.some(({ interactions }) => interactions.some((interaction) =>
+    interaction.environment === "sa"
+      && interaction.physicalOrder !== undefined
+      && interaction.physicalTraversalDirection === "reverse"
+  )));
+  const scopedDeployment = JSON.parse(successCovered(
+    "flow", "list", exampleProject,
+    "--edge", d2Edge.edge.id,
+    "--source", "components/frontend_components.ai",
+    "--view", "deployment-container",
+    "--environment", "sa",
+    "--format", "json", "--no-cache",
+  ).stdout);
+  assert.equal(scopedDeployment.edge.kind, "deployment");
+  assert(scopedDeployment.occurrences.some(({ environments }) => environments.includes("sa")));
+  assert.deepEqual(scopedDeployment.flows.map(({ id }) => id), exactDeployment.flows.map(({ id }) => id));
+  const unusedDeploymentEdge = d2Graph.edges.find(({ edge, flowParticipations }) =>
+    edge.projected === true && (flowParticipations?.length ?? 0) === 0
+  );
+  assert(unusedDeploymentEdge, "the deployment fixture must expose a known edge without flow participation");
+  const emptyDeployment = JSON.parse(successCovered(
+    "flow", "list", exampleProject, "--edge", unusedDeploymentEdge.edge.id,
+    "--format", "json", "--no-cache",
+  ).stdout);
+  assert.equal(emptyDeployment.edge.kind, "deployment");
+  assert.deepEqual(emptyDeployment.flows, []);
+
+  const d1Graph = JSON.parse(success(
+    "query", exampleProject,
+    "--source", "components/frontend_components.ai",
+    "--view", "deployment-system",
+    "--format", "json", "--no-cache",
+  ).stdout);
+  const d1Edge = d1Graph.edges.find(({ flowParticipations }) => (flowParticipations?.length ?? 0) > 0);
+  assert(d1Edge, "the deployment fixture must expose a D1 edge with flow participation");
+  const scopedD1 = JSON.parse(success(
+    "flow", "list", exampleProject,
+    "--edge", d1Edge.edge.id,
+    "--source", "components/frontend_components.ai",
+    "--view", "deployment-system",
+    "--format", "json", "--no-cache",
+  ).stdout);
+  assert(scopedD1.flows.length > 0);
+
+  console.log("CLI flow rendering and edge participation contracts passed");
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}
+
+function write(name, content) {
+  const file = path.join(root, name);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, content.trimStart());
+}
+
+function run(instrumentCoverage, ...args) {
+  const env = instrumentCoverage ? process.env : { ...process.env };
+  if (!instrumentCoverage) delete env.NODE_V8_COVERAGE;
+  return spawnSync(process.execPath, [cli, ...args], { cwd: path.resolve(".."), encoding: "utf8", env });
+}
+
+function success(...args) {
+  const result = run(false, ...args);
+  assert.equal(result.status, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+  return result;
+}
+
+function successCovered(...args) {
+  const result = run(true, ...args);
+  assert.equal(result.status, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+  return result;
+}
+
+function failure(...args) {
+  const expected = args.pop();
+  const result = run(false, ...args);
+  assert.equal(result.status, 1, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+  assert.match(result.stderr, expected);
+  return result;
+}

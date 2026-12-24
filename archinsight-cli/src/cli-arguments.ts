@@ -11,7 +11,7 @@ import { version } from "./version.js";
 
 export type Command = "link" | "render" | "diff" | "query" | "structure" | "environments" | "icons" | "quick-action" | "skill" | "flow";
 type SkillAction = "init";
-type FlowAction = "roots";
+type FlowAction = "roots" | "list";
 export type QuickAction = "drill-down" | "isolate" | "deployment" | "find-path" | "declaration";
 export type OutputFormat = "text" | "json";
 export type QueryOutputFormat = OutputFormat | "csv";
@@ -37,6 +37,7 @@ export interface ParsedArgs {
   readonly theme?: ThemeOption;
   readonly target?: string;
   readonly element?: string;
+  readonly edge?: string;
   readonly from?: string;
   readonly to?: string;
   readonly parameters?: readonly string[];
@@ -108,6 +109,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     theme: themeOption(options.theme),
     target: stringOption(options.target),
     element: stringOption(options.element),
+    edge: stringOption(options.edge),
     from: stringOption(options.from),
     to: stringOption(options.to),
     parameters,
@@ -159,6 +161,7 @@ function optionKey(arg: string): string | undefined {
     "-t": "theme",
     "--target": "target",
     "--element": "element",
+    "--edge": "edge",
     "--from": "from",
     "--to": "to",
     "--param": "param",
@@ -185,7 +188,7 @@ function command(value: string | undefined): Command | undefined {
 
 function flowAction(commandValue: string | undefined, value: string | undefined): FlowAction | undefined {
   if (commandValue !== "flow") return undefined;
-  if (value === "roots") return value;
+  if (value === "roots" || value === "list") return value;
   if (value === undefined) return undefined;
   throw new CliError(`Unknown flow command '${value}'`);
 }
@@ -315,6 +318,7 @@ Usage:
   archinsight quick-action find-path [project-dir] --from <id> --to <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
   archinsight quick-action declaration [project-dir] --element <id> [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
   archinsight flow roots [project-dir] [--format text|json] [--out file]
+  archinsight flow list [project-dir] --edge <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [--format text|json] [--out file]
   archinsight skill init [project-dir] [--target generic|codex|claude] [--out dir] [--force]
 
 Options:
@@ -337,6 +341,7 @@ Options:
   -o, --out <file>         Write output to file instead of stdout; for skill init, write the guide directory.
   -t, --theme <theme>      Render theme: system, light, or dark; default: system.
       --element <id>       Canonical element id for drill-down, isolate, deployment, or declaration.
+      --edge <id>          Linked edge id for flow participation lookup.
       --from <value>       Source element for find-path, or earlier git revision for diff.
       --to <value>         Target element for find-path, or later git revision for diff.
       --target <target>    Skill target: generic, codex, or claude.

@@ -59,6 +59,31 @@ only after those explanations have been ruled out.
 7. Inspect graph-query JSON only when required nesting cannot be flattened faithfully in AIQ, or when diagnosing an unexpected result.
 8. State the scope, parameters, depth bounds, and whether derived relationships were included. Keep the query available, but include it in the response only when the user asks.
 
+## Flows Using a Relationship
+
+When the question asks which scenarios use a relationship, resolve the exact
+edge before interpreting flow participation:
+
+1. Validate the project.
+2. Select the relevant logical or deployment view with `query --format json`.
+3. Identify the edge by its linked `edge.id`, not by its rendered label or SVG
+   geometry.
+4. Run `archinsight flow list . --edge <id> --format json` for the exact linked
+   wire, or repeat the source, view, and environment options to reproduce the
+   flows visible on that rendered edge.
+5. Report flow id and name, interaction ordinal and direction, and environment
+   and physical order when the result is a deployment realization.
+6. Render a returned flow with `archinsight render . --source <flow-source.ai>
+   --format svg` when visual verification or an artifact is useful.
+
+An empty scoped result says only that the edge has no flow participation in
+that diagram. It does not prove that the relationship is unused globally.
+Keep direct logical participation distinct from derived physical hops.
+
+Never derive this answer by grepping flow sources, matching endpoint names,
+following every `ref`, or scraping SVG classes. The linked flow indexes are the
+authority.
+
 ## Interpretation cues for core constructs
 
 Use these meanings as starting points for built-in constructs. They are neither

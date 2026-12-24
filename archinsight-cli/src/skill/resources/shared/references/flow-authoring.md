@@ -400,3 +400,12 @@ Before reporting completion:
   it;
 - run `archinsight link . --format text` and fix the first real error before
   adding more content.
+
+For visual verification or delivery, render the linked flow source directly:
+
+```shell
+archinsight render . --source flows/<flow-source>.ai --format svg --out flow.svg
+```
+
+Inspect `--format json` when the semantic participant, step, nesting, or
+reference structure is in doubt. Flow rendering does not use DOT.

@@ -87,6 +87,7 @@ archinsight render . --source models/storefront.ai --view c2 \
 | `diff` | Compare the same semantic diagram between two Git revisions. |
 | `icons` | List or search the technology-icon catalog. |
 | `flow roots` | Inventory supported technical entry points and report which ones are associated with flows. |
+| `flow list` | List the flows and ordered interactions associated with one linked or rendered edge. |
 | `skill init` | Generate an Archinsight skill package for an AI agent. |
 
 The [query documentation](graph-queries.md) describes built-in and custom
@@ -128,12 +129,55 @@ to a file. Without `--out`, payload output is written to standard output.
 | Result | Formats |
 | --- | --- |
 | Diagnostics, structure, environments, icons, flow-root inventory | `text`, `json` |
+| Flow participation lookup | `text`, `json` |
 | Graph query | `text`, `json` |
 | Table query | `text`, `json`, `csv` |
 | Diagram, diff, quick action | `text`, `json`, `dot`, `svg`, `png` |
 
 Rendering follows the operating-system light or dark preference by default.
 Use `--theme light` or `--theme dark` when output must be reproducible.
+
+### Render a flow sequence
+
+Select a flow source with the ordinary `render` command:
+
+```shell
+archinsight render . --source flows/open-project.ai \
+  --format svg --out open-project.svg
+```
+
+Flow sources render through the dedicated sequence renderer and support text,
+JSON, SVG, and PNG. PNG uses the same 200 DPI sequence export target as the
+workbench. DOT is not available for sequence diagrams. A flow source does not
+accept graph scope options such as `--view`, `--context`, `--environment`, or
+`--query`.
+
+### Find the flows using an edge
+
+First resolve the exact edge id from graph-query JSON, then inspect its linked
+participations:
+
+```shell
+archinsight query . --source models/storefront.ai --view c2 --format json
+archinsight flow list . --edge edge-... --format json
+```
+
+The result groups ordered interactions under each flow and preserves traversal
+direction. Deployment edges also include environment, logical and physical
+edge identities, physical order, physical direction, and continuity.
+
+To reproduce the flow picker for one rendered diagram, pass the same scope:
+
+```shell
+archinsight flow list . --edge edge-... \
+  --source models/storefront.ai --view deployment-container \
+  --environment production --format json
+```
+
+An unscoped lookup reads the exact linker indexes. A scoped lookup uses the
+ordinary graph-selection and flow-projection pipeline. A known edge with no
+participating flow is a successful empty result; an unknown edge id or an edge
+outside the selected diagram is an error.
 
 Diagnostics and progress remain on standard error so JSON, CSV, SVG, PNG, and
 other payloads can be redirected or consumed by automation. A command exits
