@@ -13,6 +13,9 @@ const result = await build({
   configFile: false,
   root: webRoot,
   plugins: [svelte()],
+  define: {
+    'process.env.NODE_ENV': JSON.stringify('production'),
+  },
   resolve: {
     alias: {
       '@insight/language/diagram-viewer-runtime': path.join(repositoryRoot, 'packages/insight-language/src/diagram-viewer-runtime.ts'),
@@ -46,6 +49,9 @@ const bundleOutput = Array.isArray(result) ? result.flatMap((item) => item.outpu
 const runtime = bundleOutput.find((item) => item.type === 'chunk' && item.isEntry)?.code;
 const css = bundleOutput.find((item) => item.type === 'asset' && item.fileName.endsWith('.css'))?.source;
 if (runtime === undefined || typeof css !== 'string') throw new Error('Vite did not produce the HTML viewer runtime and CSS');
+if (runtime.includes('process.env.NODE_ENV')) {
+  throw new Error('HTML viewer runtime contains an unresolved Node environment reference');
+}
 if (Buffer.byteLength(runtime, 'utf8') > 8 * 1024 * 1024) {
   throw new Error('HTML viewer runtime exceeds 8 MiB; check for accidental application-level imports');
 }

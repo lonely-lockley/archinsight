@@ -47,6 +47,7 @@ describe('self-contained HTML diagram bundle', () => {
     const runtime = /<script>([\s\S]*?)<\/script>\s*<\/body>/u.exec(first)?.[1];
     const cspHash = /script-src 'sha256-([^']+)'/u.exec(first)?.[1];
     expect(runtime).toBeDefined();
+    expect(runtime).not.toContain('process.env.NODE_ENV');
     expect(cspHash).toBe(createHash('sha256').update(runtime!).digest('base64'));
   });
 
