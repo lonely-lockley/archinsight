@@ -48,8 +48,8 @@ Choose one mode before acting:
 - **Generate a diagram or subdiagram:** read `references/quick-actions.md` and
   `references/cli.md`. Use a deterministic quick action when it matches the
   requested slice; otherwise render a built-in or project-owned graph view.
-  Export directly as the user's requested `text`, `json`, `dot`, `svg`, or
-  `png` format. Do not modify the model merely to generate an artifact.
+  Export directly in the requested format. Use `html` for a self-contained
+  interactive diagram. Do not modify the model merely to generate an artifact.
 - **Repair:** reproduce the defect first. For a visual defect, inspect
   `archinsight query ... --format json` before treating the image as evidence
   that the model is wrong. Request the current image or rendered output when it

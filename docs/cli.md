@@ -193,12 +193,13 @@ archinsight render . --source models/storefront.ai --view c2 \
   --format html --out storefront.html
 ```
 
-The file opens directly through `file://` or from a static web server. It
-contains the current sanitized SVG, selected theme, diagram scope, and only the
-flow sequences reachable from the exported diagram. Its offline viewer supports
-pan, zoom, fit, selection, flow lookup and playback, and bundled sequence
-navigation; it does not require the CLI, an Archinsight server, the source
-repository, or a network connection.
+Choose a model source to share an interactive view of the project. The source
+and view set the starting diagram. The file embeds the full linked model so
+readers can switch C/D views, use diagram quick actions, and find and play flows
+on participating edges.
+
+Open the file directly in a browser or serve it from a static web server. The
+viewer runs offline without an Archinsight server or source checkout.
 
 ## Project analysis cache
 

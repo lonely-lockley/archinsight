@@ -45,7 +45,7 @@ project by concatenating sources or parsing imports yourself.
 | `link` | Validate parsing, types, imports, references, operators, and linking before reporting success. |
 | `structure` | Discover contexts, sources, types, canonical element ids, and relationships from the linked project. |
 | `query` | Inspect a built-in view or execute a project `.aiq` graph/table query. |
-| `render` | Produce text, JSON, DOT, SVG, or PNG from a graph-returning view. |
+| `render` | Export a graph-returning view or flow sequence, including as interactive HTML. |
 | `environments` | Discover all deployment environments or those relevant to one source. |
 | `quick-action` | Run Drill down, Isolate, Deployment, Find path, or declaration lookup without inventing an AIQ query. |
 | `diff` | Compare one semantic diagram scope between two Git revisions. |
@@ -94,9 +94,9 @@ as the workbench. Flow sequences accept `text`, `json`, `svg`, `png`, and
 They do not accept DOT because sequence layout does not use Graphviz. Do not
 pass `--context`, `--view`, `--environment`, or `--query` with a flow source.
 
-Use JSON when semantic inspection matters and SVG or PNG when the user requests
-an artifact or visual verification. The JSON schema is
-`flow-sequence-diagram.v1`.
+Use JSON for semantic inspection (`flow-sequence-diagram.v1`) and SVG or PNG
+for a static image. For offline architecture exploration with flow playback,
+export a model graph as HTML.
 
 ## Find Flows for an Edge
 
@@ -235,8 +235,8 @@ skills only at startup.
 For a one-off element neighborhood, deployment projection, directed path, or
 declaration lookup, use `archinsight quick-action` instead of writing a custom
 AIQ filter. Read `references/quick-actions.md` for the exact commands and output
-contract. JSON uses schema `diagram-quick-action.v1`; every action can also
-produce text, DOT, SVG, or PNG output for subdiagram delivery.
+contract. JSON uses schema `diagram-quick-action.v1`. Every action also supports
+text, DOT, SVG, PNG, and HTML.
 
 Resolve `--element`, `--from`, and `--to` as canonical ids through `structure`
 or query JSON. When the user requests an artifact, write the requested format
@@ -274,16 +274,18 @@ Use the model source as the normal diagram entry point:
 archinsight query . -s <source.ai> -v c2 --format json
 archinsight render . -s <source.ai> -v c2 -f svg -o diagram.svg
 archinsight render . -s <source.ai> -v c2 -f png -o diagram.png
+archinsight render . -s <source.ai> -v c2 -f html -o diagram.html
 ```
 
 `render` follows the operating-system light/dark preference by default. Pass
 `--theme light` or `--theme dark` for reproducible output in CI or agent runs;
 `--theme system` explicitly restores automatic selection. If the system
 preference cannot be read, rendering uses the light theme without failing.
-Every diagram render accepts `text`, `json`, `dot`, `svg`, `png`, or `html`,
-including custom graph-returning `.aiq` queries. Use `--format html --out
-diagram.html` when the result must remain interactive and work offline without
-Archinsight, the source repository, or network access.
+Graph renders, including custom graph-returning `.aiq` queries, accept `text`,
+`json`, `dot`, `svg`, `png`, and `html`. Use `--format html --out diagram.html`
+for an interactive file that opens offline. The selected view sets the starting
+diagram. Graph HTML contains the full linked model for C/D views, quick actions,
+and flow playback on participating edges.
 
 The selected source supplies `$tab` and determines `$context`. C2, C3, C4,
 D1 (`deployment-system`), D2 (`deployment-container`), and the legacy

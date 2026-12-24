@@ -134,7 +134,7 @@ authored source coordinates.
 ## Output
 
 JSON is the default and uses schema `diagram-quick-action.v1`. Every action
-also supports `--format text|dot|svg|png`. Use `--out <file>` for images and
+also supports `--format text|dot|svg|png|html`. Use `--out <file>` for images and
 other saved artifacts:
 
 ```shell
@@ -147,7 +147,7 @@ PNG export rasterizes the same deterministic graph as JSON/SVG and enforces
 dimension, pixel-count, and output-size limits.
 
 The ordinary `archinsight render` command uses the same
-`text|json|dot|svg|png` diagram formats for built-in views and custom
+`text|json|dot|svg|png|html` diagram formats for built-in views and custom
 graph-returning `.aiq` views. Use it when the requested diagram is not one of
 the five fixed quick-action slices.
 

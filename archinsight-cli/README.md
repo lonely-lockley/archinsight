@@ -111,12 +111,10 @@ SVG, PNG, and HTML; DOT is unavailable because sequence layout does not use
 Graphviz. Do not combine a flow source with `--context`, `--view`,
 `--environment`, or `--query`.
 
-HTML output is a single portable offline viewer. It embeds the sanitized
-current SVG, selected theme, scope metadata, and only the flow sequences used
-by that diagram (including explicit `ref` targets). The viewer supports pan,
-zoom, fit, selection, searchable flow lookup, playback, and sequence
-navigation without an API, repository checkout, authentication, CDN, or other
-remote assets.
+HTML output opens as a single interactive file in a browser. Graph exports
+embed the linked model for C/D views, diagram quick actions, and flow playback
+where flows participate. See the [interactive export guide](https://github.com/lonely-lockley/archinsight/blob/master/docs/cli.md#export-a-portable-interactive-diagram)
+for the CLI command and how to select the starting view.
 
 Resolve an edge id from `query --format json`, then list the behavioral
 scenarios using that exact linked edge:
