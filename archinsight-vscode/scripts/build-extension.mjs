@@ -25,6 +25,7 @@ const shared = {
     // Package-local file dependencies otherwise give each workspace package
     // its own copy of the complete language runtime in the extension bundle.
     '@insight/language/diagram-runtime': path.resolve('../packages/insight-language/src/diagram-runtime.ts'),
+    '@insight/language/diagram-viewer-runtime': path.resolve('../packages/insight-language/src/diagram-viewer-runtime.ts'),
     '@insight/language/flow-render-identity': path.resolve('../packages/insight-language/src/flow-render-identity.ts'),
     '@insight/language/indexed-graph-runtime': path.resolve('../packages/insight-language/src/indexed-graph-runtime.ts'),
     '@insight/language': path.resolve('../packages/insight-language/src/index.ts'),

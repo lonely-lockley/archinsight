@@ -70,6 +70,28 @@
   function diagramModeForDefinition(definition: BuiltinViewDefinition): DiagramMode {
     return definition.id === 'no-filter' ? 'default' : definition.id;
   }
+
+  function positionEnvironmentPicker(picker: HTMLDivElement) {
+    const anchor = picker.parentElement!;
+    const margin = 8;
+    const gap = 6;
+    const viewport = document.documentElement;
+
+    function updatePosition(): void {
+      const { right, bottom } = anchor.getBoundingClientRect();
+      const { width } = picker.getBoundingClientRect();
+      const left = Math.max(margin, Math.min(right, viewport.clientWidth - margin) - width);
+      const top = Math.max(margin, bottom + gap);
+
+      picker.style.left = `${left}px`;
+      picker.style.top = `${top}px`;
+      picker.style.setProperty('--archinsight-environment-picker-max-height', `${Math.max(0, viewport.clientHeight - top - margin)}px`);
+    }
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return { destroy: () => window.removeEventListener('resize', updatePosition) };
+  }
 </script>
 
 <header class="toolbar">
@@ -83,7 +105,7 @@
             <span aria-hidden="true">{control.definition.shortLabel}</span>
           </button>
           {#if deploymentPickerOpen && !diagramControlsDisabled}
-            <div class="environment-picker-position">
+            <div class="environment-picker-position" use:positionEnvironmentPicker>
               <DeploymentEnvironmentPicker
                 environments={deploymentEnvironments}
                 selectedEnvironment={deploymentEnvironment}
@@ -202,7 +224,7 @@
   .deployment-picker-host { position: relative; align-self: stretch; border-left: 1px solid var(--archinsight-border, #3a3a3a); }
   .deployment-picker-host > button { height: 26px; border-radius: 0 3px 3px 0; }
   .diagram-modes.has-custom-views .deployment-picker-host > button { border-radius: 0; }
-  .environment-picker-position { position: absolute; top: calc(100% + 6px); right: 0; z-index: 80; }
+  .environment-picker-position { position: fixed; width: min(var(--archinsight-picker-width, 280px), calc(100vw - 16px)); z-index: 80; }
   .query-icon { position: relative; display: block; width: 14px; height: 14px; }
   .query-icon::before { position: absolute; top: 2px; left: 1px; width: 10px; height: 11px; border: 1.25px solid currentColor; border-radius: 50% / 18%; content: ""; }
   .query-icon::after { position: absolute; right: -1px; bottom: 1px; width: 9px; height: 7px; background: currentColor; clip-path: polygon(0 0, 100% 0, 62% 45%, 62% 100%, 38% 100%, 38% 45%); content: ""; }

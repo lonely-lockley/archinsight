@@ -39,9 +39,19 @@ describe('QueryEditorPanel built-in views', () => {
     target.remove();
   });
 
-  it('renders the deployment picker inside its toolbar host', async () => {
+  it('keeps the D2 picker inside the viewport when the toolbar is near either edge', async () => {
     const target = document.createElement('div');
     document.body.append(target);
+    let anchor = new DOMRect(202, 5, 32, 26);
+    let viewportWidth = 640;
+    const width = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockImplementation(() => viewportWidth);
+    const height = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(200);
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('deployment-picker-host')) return anchor;
+      if (this.classList.contains('environment-picker-position')) return new DOMRect(0, 0, Math.min(280, viewportWidth - 16), 0);
+      return new DOMRect();
+    });
+    const onSelectDeploymentEnvironment = vi.fn();
     const component = mount(QueryEditorPanel, {
       target,
       props: {
@@ -49,22 +59,38 @@ describe('QueryEditorPanel built-in views', () => {
         query: '',
         deploymentEnvironments: [{ id: 'eu' }, { id: 'us' }],
         deploymentPickerOpen: true,
+        onSelectDeploymentEnvironment,
         onSelectDiagramMode: vi.fn(),
         onToggleQuery: vi.fn(),
         onQueryChange: vi.fn(),
         onQueryPanelHeightChange: vi.fn()
       }
     });
-    await tick();
+    try {
+      await tick();
+      const picker = target.querySelector<HTMLElement>('[aria-label="Select deployment environment"]')!;
+      const position = picker.parentElement!;
+      expect(position.parentElement?.classList.contains('deployment-picker-host')).toBe(true);
+      expect(position.style.left).toBe('8px');
+      expect(position.style.top).toBe('37px');
+      expect(position.style.getPropertyValue('--archinsight-environment-picker-max-height')).toBe('155px');
 
-    const picker = target.querySelector<HTMLElement>('[aria-label="Select deployment environment"]');
-    const pickerPosition = picker?.parentElement;
-    expect(pickerPosition?.classList.contains('environment-picker-position')).toBe(true);
-    expect(pickerPosition?.parentElement?.classList.contains('deployment-picker-host')).toBe(true);
-    expect(picker?.style.position).toBe('');
+      anchor = new DOMRect(608, 5, 32, 26);
+      window.dispatchEvent(new Event('resize'));
+      expect(position.style.left).toBe('352px');
 
-    await unmount(component);
-    target.remove();
+      viewportWidth = 250;
+      window.dispatchEvent(new Event('resize'));
+      expect(position.style.left).toBe('8px');
+      picker.querySelector<HTMLButtonElement>('[role="option"]')!.click();
+      expect(onSelectDeploymentEnvironment).toHaveBeenCalledWith('eu');
+    } finally {
+      await unmount(component);
+      target.remove();
+      bounds.mockRestore();
+      height.mockRestore();
+      width.mockRestore();
+    }
   });
 });
 
