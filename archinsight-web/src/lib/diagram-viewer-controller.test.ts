@@ -40,10 +40,6 @@ describe('diagram viewer controller', () => {
       frame: { view: 'c1', scope: { context: 'shop', tab: 'architecture.ai', view: 'c1' } },
       canBack: false,
     });
-    const c1Query = controller.stableViews().find(({ id }) => id === 'c1')!.query;
-    await expect(controller.selectQuery(c1Query)).resolves.toEqual({ kind: 'rendered' });
-    expect(controller.snapshot().frame.view).toBeUndefined();
-    await expect(controller.selectQuery('not a valid query')).resolves.toEqual({ kind: 'ignored' });
 
     const api = analysis.elements.find(({ localId }) => localId === 'api')!;
     const database = analysis.elements.find(({ localId }) => localId === 'database')!;

@@ -9,6 +9,7 @@ import { parseFlowClassToken } from '@insight/language/flow-render-identity';
 import { htmlViewerCss, htmlViewerRuntime, htmlViewerRuntimeSha256 } from './generated/html-viewer-runtime.js';
 import { portableHtmlDiagramModel } from './html-diagram-model.js';
 import {
+  encodeHtmlViewerPayload,
   htmlBundleSchemaVersion,
   type HtmlDiagramBundlePayload,
 } from './html-viewer-payload.js';
@@ -32,11 +33,7 @@ export interface HtmlDiagramBundleInput {
 export async function createHtmlDiagramBundle(input: HtmlDiagramBundleInput): Promise<string> {
   const diagramSvg = normalizeBundledSvg(input.svg);
   assertSafeBundledSvg(diagramSvg);
-  const flows = bundledFlows(input);
-  const [renderedFlows, bundledIcons] = await Promise.all([
-    flows.length === 0 ? [] : renderBundledFlows(flows, input.theme),
-    bundledTechnologyIconAssets(input.analysis),
-  ]);
+  const bundledIcons = await bundledTechnologyIconAssets(input.analysis);
   const scope = Object.fromEntries(Object.entries(input.scope ?? {})
     .filter((entry): entry is [string, string | number | boolean | null] => entry[1] !== undefined));
   const payload: HtmlDiagramBundlePayload = {
@@ -50,20 +47,14 @@ export async function createHtmlDiagramBundle(input: HtmlDiagramBundleInput): Pr
       ...(Object.keys(scope).length === 0 ? {} : { scope }),
       ...(input.activeFlowId === undefined ? {} : { activeFlowId: input.activeFlowId }),
     },
-    flows: renderedFlows,
+    flows: bundledFlows(input),
     iconIdsByElement: bundledIcons.byElement,
     iconAssets: bundledIcons.assets,
     ...(input.analysis === undefined || input.queryScope === undefined
       ? {}
       : { model: portableHtmlDiagramModel(input.analysis, input.queryScope) }),
   };
-  const serializedPayload = JSON.stringify(payload).replace(/[<>&\u2028\u2029]/g, (character) => ({
-    '<': '\\u003c',
-    '>': '\\u003e',
-    '&': '\\u0026',
-    '\u2028': '\\u2028',
-    '\u2029': '\\u2029',
-  })[character]!);
+  const compressedPayload = await encodeHtmlViewerPayload(payload);
   const title = escapeHtml(input.title);
   const theme = input.theme === 'light' ? 'light' : 'dark';
   return `<!doctype html>
@@ -78,7 +69,7 @@ export async function createHtmlDiagramBundle(input: HtmlDiagramBundleInput): Pr
 </head>
 <body>
   <main id="archinsight-viewer"></main>
-  <script id="archinsight-bundle-payload" type="application/json">${serializedPayload}</script>
+  <script id="archinsight-bundle-payload" type="application/octet-stream" data-encoding="gzip-base64">${compressedPayload}</script>
   <script>${htmlViewerRuntime}</script>
 </body>
 </html>
@@ -110,19 +101,6 @@ async function bundledTechnologyIconAssets(
     return [iconId, asset] as const;
   })));
   return { byElement, assets };
-}
-
-async function renderBundledFlows(
-  flows: readonly FlowSequenceDiagram[],
-  theme: RenderTheme,
-): Promise<HtmlDiagramBundlePayload['flows']> {
-  const { createFlowSequenceRenderer } = await import('./flow-sequence-renderer.js');
-  const renderer = await createFlowSequenceRenderer({ theme });
-  return Promise.all(flows.map(async (diagram, index) => {
-    const { svg } = await renderer.render({ diagram, renderId: `html-flow-${index + 1}` });
-    assertSafeBundledSvg(svg);
-    return { diagram, svg };
-  }));
 }
 
 export function assertSafeBundledSvg(svg: string): void {

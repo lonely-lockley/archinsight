@@ -19,7 +19,6 @@ const result = await build({
   resolve: {
     alias: {
       '@insight/language/diagram-viewer-runtime': path.join(repositoryRoot, 'packages/insight-language/src/diagram-viewer-runtime.ts'),
-      '@insight/language/query-editor-runtime': path.join(repositoryRoot, 'packages/insight-language/src/query-editor-runtime.ts'),
       '@insight/language/diagram-runtime': path.join(repositoryRoot, 'packages/insight-language/src/diagram-runtime.ts'),
       '@insight/language/flow-render-identity': path.join(repositoryRoot, 'packages/insight-language/src/flow-render-identity.ts'),
       '@insight/language/indexed-graph-runtime': path.join(repositoryRoot, 'packages/insight-language/src/indexed-graph-runtime.ts'),
@@ -46,9 +45,13 @@ const result = await build({
   },
 });
 const bundleOutput = Array.isArray(result) ? result.flatMap((item) => item.output) : result.output;
-const runtime = bundleOutput.find((item) => item.type === 'chunk' && item.isEntry)?.code;
+const runtimeChunk = bundleOutput.find((item) => item.type === 'chunk' && item.isEntry);
+const runtime = runtimeChunk?.code;
 const css = bundleOutput.find((item) => item.type === 'asset' && item.fileName.endsWith('.css'))?.source;
 if (runtime === undefined || typeof css !== 'string') throw new Error('Vite did not produce the HTML viewer runtime and CSS');
+if (Object.keys(runtimeChunk.modules).some((id) => id.includes('/monaco-editor/'))) {
+  throw new Error('HTML viewer runtime must use the preset toolbar without Monaco');
+}
 if (runtime.includes('process.env.NODE_ENV')) {
   throw new Error('HTML viewer runtime contains an unresolved Node environment reference');
 }

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { htmlPayload } from "./html-export-test-payload.mjs";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "archinsight-flow-cli-"));
 const cli = path.resolve("build/index.js");
@@ -137,14 +138,17 @@ repository -> unused
 
   const flowHtml = success("render", root, "--source", "checkout.ai", "--format", "html", "--theme", "dark");
   assert.match(flowHtml.stdout, /^<!doctype html>/);
-  assert.match(flowHtml.stdout, /archinsight-html-bundle\.v1/);
-  assert.equal(htmlPayload(flowHtml.stdout).diagram.kind, "flow-sequence");
-  assert.equal(htmlPayload(flowHtml.stdout).diagram.activeFlowId, "checkout");
+  const sequencePayload = htmlPayload(flowHtml.stdout);
+  assert.equal(sequencePayload.diagram.kind, "flow-sequence");
+  assert.equal(sequencePayload.diagram.activeFlowId, "checkout");
+  assert.match(sequencePayload.diagram.svg, /flow-sequence-step-reply/);
   assert.doesNotMatch(flowHtml.stdout, /<(?:script|link)[^>]+src=/i);
 
   const graphHtml = success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark");
   assert.match(graphHtml.stdout, /^<!doctype html>/);
-  assert.deepEqual(htmlPayload(graphHtml.stdout).flows.map(({ diagram }) => diagram.id), ["checkout", "refresh", "unmatched"]);
+  const graphPayload = htmlPayload(graphHtml.stdout);
+  assert.deepEqual(graphPayload.flows.map(({ id }) => id), ["checkout", "refresh", "unmatched"]);
+  assert(graphPayload.flows.every((flow) => !Object.hasOwn(flow, "svg")));
   assert.equal(
     success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark").stdout,
     graphHtml.stdout,
@@ -257,12 +261,6 @@ function write(name, content) {
   const file = path.join(root, name);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, content.trimStart());
-}
-
-function htmlPayload(html) {
-  const serialized = /<script id="archinsight-bundle-payload" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
-  assert(serialized, "HTML export must contain an embedded payload");
-  return JSON.parse(serialized);
 }
 
 function run(instrumentCoverage, ...args) {

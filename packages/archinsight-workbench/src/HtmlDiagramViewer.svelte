@@ -1,16 +1,14 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import {
-    BUILTIN_VIEW_DEFINITIONS,
     renderGraphvizArtifactWithIconIds,
     flowInfrastructureImpactMetadata,
     type BuiltinDiagramView,
-    type QueryParameterValue,
     type RenderGraph,
   } from '@insight/language/diagram-viewer-runtime';
   import DiagramActions from './DiagramActions.svelte';
   import FindPathActions from './FindPathActions.svelte';
-  import QueryEditorPanel from './QueryEditorPanel.svelte';
+  import DiagramToolbar from './DiagramToolbar.svelte';
   import SvgPreviewPanel from './SvgPreviewPanel.svelte';
   import WorkspaceTheme from './WorkspaceTheme.svelte';
   import {
@@ -53,17 +51,12 @@
   let diagramScale = 1;
   let visibleScale = 1;
   let diagramFit = true;
-  let query = initialQuery();
-  let queryParameters: Readonly<Record<string, QueryParameterValue>> = {};
-  let queryVisible = false;
-  let queryPanelHeight = 118;
-  let queryRenderHandle: ReturnType<typeof setTimeout> | undefined;
   let flowPlayback: FlowPlaybackState = payload.diagram.activeFlowId === undefined
     ? idleFlowPlayback
     : updateFlowPlayback(idleFlowPlayback, { type: 'select', flowId: payload.diagram.activeFlowId });
   let flowPlaybackController: FlowPlaybackController | undefined;
   let sequenceFlow = payload.diagram.kind === 'flow-sequence'
-    ? payload.flows.find(({ diagram }) => diagram.id === payload.diagram.activeFlowId)?.diagram
+    ? payload.flows.find(({ id }) => id === payload.diagram.activeFlowId)
     : undefined;
   let sequenceSvg = sequenceFlow === undefined ? undefined : payload.diagram.svg;
 
@@ -88,7 +81,6 @@
   onDestroy(() => {
     releaseController?.();
     flowPlaybackController?.close();
-    if (queryRenderHandle !== undefined) clearTimeout(queryRenderHandle);
   });
 
   $: frame = controllerSnapshot?.frame;
@@ -100,7 +92,7 @@
   $: isolateMode = controllerSnapshot?.isolateMode ?? { status: 'idle' } as const;
   $: deploymentMode = controllerSnapshot?.deploymentMode ?? { status: 'idle' } as const;
   $: quickActionMetadata = controller?.quickActionMetadata() ?? {};
-  $: flowDiagrams = payload.flows.map(({ diagram }) => diagram);
+  $: flowDiagrams = payload.flows;
   $: playbackFlow = flowDiagrams.find(({ id }) => id === flowPlayback.flowId);
 
   function requestTransition(transition: DiagramTransition | undefined): void {
@@ -116,8 +108,6 @@
     }
     requestTransition(diagramModeTransition(diagramMode, mode));
     await controller?.selectView(view, view === 'deployment-container' ? deploymentEnvironments[0]?.id : undefined);
-    query = BUILTIN_VIEW_DEFINITIONS.find(({ id }) => id === view)?.query ?? query;
-    queryParameters = {};
   }
 
   async function selectDeploymentEnvironment(environment: string): Promise<void> {
@@ -131,8 +121,6 @@
     }
     requestTransition(diagramModeTransition(diagramMode, 'deployment-container'));
     await controller?.selectView('deployment-container', environment);
-    query = BUILTIN_VIEW_DEFINITIONS.find(({ id }) => id === 'deployment-container')?.query ?? query;
-    queryParameters = {};
   }
 
   function closeDeploymentPicker(): void {
@@ -222,33 +210,6 @@
     diagramFit = false;
   }
 
-  function updateQuery(value: string): void {
-    query = value;
-    scheduleQueryRender();
-  }
-
-  function updateQueryParameter(name: string, value: QueryParameterValue | undefined): void {
-    const next = { ...queryParameters };
-    if (value === undefined) delete next[name];
-    else next[name] = value;
-    queryParameters = next;
-    scheduleQueryRender();
-  }
-
-  function scheduleQueryRender(): void {
-    if (queryRenderHandle !== undefined) clearTimeout(queryRenderHandle);
-    queryRenderHandle = setTimeout(() => {
-      queryRenderHandle = undefined;
-      void controller?.selectQuery(query, queryParameters);
-    }, 180);
-  }
-
-  function initialQuery(): string {
-    if (hydratedModel === undefined) return '';
-    const view = hydratedModel.scope.view;
-    return BUILTIN_VIEW_DEFINITIONS.find(({ id }) => id === view)?.query ?? '';
-  }
-
   async function renderModelGraph(graph: RenderGraph): Promise<string> {
     if (hydratedModel === undefined) throw new Error('The exported diagram has no linked model');
     const artifact = renderGraphvizArtifactWithIconIds(
@@ -272,25 +233,16 @@
 
 <WorkspaceTheme theme={payload.theme}>
 <section class="html-diagram-viewer">
-  <QueryEditorPanel
+  <DiagramToolbar
     {diagramMode}
-    {query}
-    {queryParameters}
-    {queryVisible}
-    queryDocument={false}
-    queryEditingAvailable={true}
+    queryEditingAvailable={false}
     diagramControlsDisabled={sequenceFlow !== undefined || controller === undefined}
-    {queryPanelHeight}
     {deploymentEnvironments}
     {deploymentEnvironment}
     deploymentPickerOpen={deploymentPickerOpen && deploymentPickerAnchor === undefined}
     onSelectDiagramMode={(mode) => void selectDiagramMode(mode)}
     onSelectDeploymentEnvironment={(environment) => void selectDeploymentEnvironment(environment)}
     onCloseDeploymentPicker={closeDeploymentPicker}
-    onToggleQuery={() => queryVisible = !queryVisible}
-    onQueryChange={updateQuery}
-    onQueryParameterChange={updateQueryParameter}
-    onQueryPanelHeightChange={(height) => queryPanelHeight = height}
   >
     <svelte:fragment slot="leading-actions">
       {#if sequenceFlow !== undefined}
@@ -323,7 +275,7 @@
       onBackFlowPlayback={closeFlowPlayback}
       onCloseFlowPlayback={closeFlowPlaybackStack}
     />
-  </QueryEditorPanel>
+  </DiagramToolbar>
   <SvgPreviewPanel
     svg={displayedSvg}
     diagramIdentity={sequenceFlow?.id ?? `${diagramMode}:${deploymentEnvironment ?? ''}`}

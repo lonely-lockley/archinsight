@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { htmlPayload } from "./html-export-test-payload.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -209,8 +210,7 @@ external system google
   assert.match(success("declaration", "--element", "sample/backend", "--format", "svg").stdout, /<svg\b/);
   const html = success("isolate", "--element", "sample/frontend", "--format", "html").stdout;
   assert.match(html, /^<!doctype html>/);
-  assert.match(html, /archinsight-html-bundle\.v1/);
-  assert.match(html, /"action":"isolate"|"action":\s*"isolate"/);
+  assert.equal(htmlPayload(html).diagram.scope.action, "isolate");
 
   const declarationPng = path.join(temporaryRoot, "declaration.png");
   success("declaration", "--element", "sample/backend", "--format", "png", "--out", declarationPng);

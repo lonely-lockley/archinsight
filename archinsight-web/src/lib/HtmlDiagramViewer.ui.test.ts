@@ -3,6 +3,7 @@
 import { mount, tick, unmount } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import HtmlDiagramViewer from '@archinsight/workbench/html-diagram-viewer';
+import { htmlBundleSchemaVersion } from '@archinsight/workbench/html-viewer-payload';
 import { buildLanguageSnapshotResultFromSources, coreLanguageSnapshot, linkProject, renderIdentity } from '@insight/language';
 
 describe('HTML diagram viewer', () => {
@@ -13,7 +14,7 @@ describe('HTML diagram viewer', () => {
       target,
       props: {
         payload: {
-          schemaVersion: 'archinsight-html-bundle.v1',
+          schemaVersion: htmlBundleSchemaVersion,
           title: 'Architecture',
           theme: 'dark',
           diagram: {
@@ -35,7 +36,7 @@ describe('HTML diagram viewer', () => {
     expect(target.querySelector('[aria-label="C2 Containers view"]')).not.toBeNull();
     expect(target.querySelector('[aria-label="Diagram actions"]')).not.toBeNull();
     expect(target.querySelector('button[aria-label="Refresh"]')).toBeNull();
-    expect(target.querySelector('[aria-label="Edit query"]')).not.toBeNull();
+    expect(target.querySelector('[aria-label="Edit query"]')).toBeNull();
     expect(target.querySelector('[aria-label="Editor view mode"]')).toBeNull();
     expect(target.querySelector('[aria-label^="Go to declaration"]')).toBeNull();
 
@@ -76,7 +77,7 @@ system storefront
       target,
       props: {
         payload: {
-          schemaVersion: 'archinsight-html-bundle.v1',
+          schemaVersion: htmlBundleSchemaVersion,
           title: 'Shop',
           theme: 'dark',
           diagram: {

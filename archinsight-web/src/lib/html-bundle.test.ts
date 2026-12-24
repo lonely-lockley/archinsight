@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { InsightLanguageService, flowClassToken, type FlowSequenceDiagram } from '@insight/language';
-import { createHtmlDiagramBundle } from '@archinsight/workbench/html-bundle';
+import { createHtmlDiagramBundle, type HtmlDiagramBundlePayload } from '@archinsight/workbench/html-bundle';
+import { decodeHtmlViewerPayload } from '@archinsight/workbench/html-viewer-payload';
 
 const emptyFlow = (
   id: string,
@@ -15,16 +17,20 @@ const emptyFlow = (
   ...(body === undefined ? {} : { body }),
 });
 
-function payload(html: string): Record<string, any> {
-  const serialized = /<script id="archinsight-bundle-payload" type="application\/json">([\s\S]*?)<\/script>/u.exec(html)?.[1];
-  if (serialized === undefined) throw new Error('Missing HTML bundle payload');
-  return JSON.parse(serialized) as Record<string, any>;
+function compressedPayload(html: string): string {
+  const encoded = /<script id="archinsight-bundle-payload" type="application\/octet-stream" data-encoding="gzip-base64">([A-Za-z0-9+/=]+)<\/script>/u.exec(html)?.[1];
+  if (encoded === undefined) throw new Error('Missing compressed HTML bundle payload');
+  return encoded;
+}
+
+function payload(html: string): HtmlDiagramBundlePayload {
+  return JSON.parse(gunzipSync(Buffer.from(compressedPayload(html), 'base64')).toString('utf8'));
 }
 
 describe('self-contained HTML diagram bundle', () => {
   it('is deterministic, self-contained, versioned, and binds CSP to its static runtime', async () => {
     const input = {
-      title: 'Architecture </script><script>alert(1)</script>',
+      title: 'Архитектура 🧭 </script><script>alert(1)</script>',
       svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>Safe</title></svg>',
       theme: 'dark' as const,
       sourceIdentity: 'architecture.ai',
@@ -36,19 +42,27 @@ describe('self-contained HTML diagram bundle', () => {
 
     expect(first).toBe(second);
     expect(first).toMatch(/^<!doctype html>/u);
-    expect(first).toContain('archinsight-html-bundle.v1');
     expect(first).not.toContain('<script>alert(1)</script>');
     expect(first).not.toMatch(/<(?:script|link)[^>]+src=/iu);
     expect(first).toContain("connect-src 'none'");
-    expect(payload(first).diagram).toMatchObject({
-      kind: 'graph', sourceIdentity: 'architecture.ai', scope: { view: 'c2' },
+    expect(payload(first)).toMatchObject({
+      schemaVersion: 'archinsight-html-bundle.v2',
+      title: input.title,
+      diagram: { kind: 'graph', sourceIdentity: 'architecture.ai', scope: { view: 'c2' } },
     });
+    await expect(decodeHtmlViewerPayload(compressedPayload(first))).resolves.toEqual(payload(first));
 
     const runtime = /<script>([\s\S]*?)<\/script>\s*<\/body>/u.exec(first)?.[1];
     const cspHash = /script-src 'sha256-([^']+)'/u.exec(first)?.[1];
     expect(runtime).toBeDefined();
     expect(runtime).not.toContain('process.env.NODE_ENV');
     expect(cspHash).toBe(createHash('sha256').update(runtime!).digest('base64'));
+  });
+
+  it('rejects invalid gzip data and unsupported decoded payload versions', async () => {
+    await expect(decodeHtmlViewerPayload(btoa('not gzip data'))).rejects.toThrow();
+    const obsolete = gzipSync(JSON.stringify({ schemaVersion: 'archinsight-html-bundle.v1' })).toString('base64');
+    await expect(decodeHtmlViewerPayload(obsolete)).rejects.toThrow('Unsupported Archinsight HTML bundle schema');
   });
 
   it('embeds the linked model for the same C/D views and quick actions as the editor', async () => {
@@ -74,13 +88,15 @@ system database
       queryScope: { context: 'shop', tab: 'architecture.ai', view: 'c1' },
     });
 
-    expect(payload(html).model).toMatchObject({
+    const decoded = payload(html);
+    expect(compressedPayload(html).length).toBeLessThan(JSON.stringify(decoded).length);
+    expect(decoded.model).toMatchObject({
       scope: { context: 'shop', tab: 'architecture.ai', view: 'c1' },
       result: { graph: { nodes: expect.any(Array), relations: expect.any(Array) } },
     });
-    expect(Object.keys(payload(html).iconAssets)).toEqual(['postgresql']);
-    expect(payload(html).iconIdsByElement).toEqual({ 'shop/database': 'postgresql' });
-    expect(payload(html).iconAssets.postgresql).toMatch(/^<svg\b/u);
+    expect(Object.keys(decoded.iconAssets)).toEqual(['postgresql']);
+    expect(decoded.iconIdsByElement).toEqual({ 'shop/database': 'postgresql' });
+    expect(decoded.iconAssets.postgresql).toMatch(/^<svg\b/u);
     expect(html).not.toContain('"aarch64"');
     expect(html).toContain('id="archinsight-viewer"');
     expect(html).not.toContain('id="archinsight-view-controls"');
@@ -90,7 +106,7 @@ system database
     expect(html).not.toContain('id="archinsight-info"');
   });
 
-  it('bundles only flows visible on the graph plus their explicit reference closure', async () => {
+  it('bundles flow playback data and referenced flows without rendering sequence SVGs', async () => {
     const referenced = emptyFlow('referenced');
     const visible = emptyFlow('visible', [{
       kind: 'reference', id: 'ref-1', targetFlowId: referenced.id,
@@ -104,8 +120,7 @@ system database
       flowDiagrams: [unrelated, referenced, visible],
     });
 
-    expect(payload(html).flows.map((entry: any) => entry.diagram.id)).toEqual(['referenced', 'visible']);
-    expect(html).not.toContain('flows/unrelated.ai');
+    expect(payload(html).flows).toEqual([referenced, visible]);
   });
 
   it('bundles an active standalone sequence even without a graph edge', async () => {
@@ -120,9 +135,9 @@ system database
     });
 
     expect(payload(html)).toMatchObject({
-      diagram: { kind: 'flow-sequence', activeFlowId: 'active' },
-      flows: [{ diagram: { id: 'active' } }],
+      diagram: { kind: 'flow-sequence', activeFlowId: 'active', svg: expect.stringContaining('<title>Sequence</title>') },
     });
+    expect(payload(html).flows).toEqual([active]);
   });
 
   it.each([

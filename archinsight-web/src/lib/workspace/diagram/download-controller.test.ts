@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { decodeHtmlViewerPayload } from '@archinsight/workbench/html-viewer-payload';
 import type { WorkspaceTab } from '@archinsight/workbench/types';
 import {
   createDownloadController,
@@ -126,8 +127,9 @@ describe('download controller', () => {
     expect(fileName).toBe('Architecture.html');
     expect(type).toBe('text/html;charset=utf-8');
     expect(html).toContain('<!doctype html>');
-    expect(html).toContain('archinsight-html-bundle.v1');
-    expect(html).toContain('\\u003csvg\\u003esafe\\u003c/svg\\u003e');
+    const encoded = /data-encoding="gzip-base64">([A-Za-z0-9+/=]+)<\/script>/u.exec(html)?.[1];
+    expect(encoded).toBeDefined();
+    await expect(decodeHtmlViewerPayload(encoded!)).resolves.toMatchObject({ diagram: { svg: '<svg>safe</svg>' } });
     expect(html).toContain("connect-src 'none'");
   });
 

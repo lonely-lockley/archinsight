@@ -7,7 +7,6 @@ import {
   type DeploymentEnvironment,
   type DiagramQuickActionMetadata,
   type LinkProjectResult,
-  type QueryParameterValue,
   type QueryScope,
   type RenderGraph,
 } from '@insight/language/diagram-viewer-runtime';
@@ -60,7 +59,6 @@ export interface DiagramViewerController {
   stableViews(): readonly typeof BUILTIN_VIEW_DEFINITIONS[number][];
   environmentsForView(view: BuiltinDiagramView): readonly DeploymentEnvironment[];
   selectView(view: BuiltinDiagramView, environment?: string): Promise<DiagramViewerOutcome>;
-  selectQuery(query: string, parameters?: Readonly<Record<string, QueryParameterValue>>): Promise<DiagramViewerOutcome>;
   quickActions(elementId: string): readonly DiagramQuickActionItem[];
   execute(action: DiagramQuickActionId, elementId: string, environment?: string): Promise<DiagramViewerOutcome>;
   selectPathTarget(elementId: string): Promise<DiagramViewerOutcome>;
@@ -148,15 +146,6 @@ export function createDiagramViewerController(options: {
     publish();
     return true;
   };
-  const replaceWithQuery = async (graph: RenderGraph, scope: QueryScope): Promise<boolean> => {
-    const svg = await render(graph);
-    if (svg === undefined) return false;
-    stack.clearFrames();
-    setResultMode(undefined);
-    frame = { svg, graph, scope };
-    publish();
-    return true;
-  };
   const outcome = (accepted: boolean): DiagramViewerOutcome => (
     accepted ? { kind: 'rendered' } : { kind: 'ignored' }
   );
@@ -192,15 +181,6 @@ export function createDiagramViewerController(options: {
       const result = executeQuery(options.result, scope, definition.query);
       if (result.kind !== 'graph') return { kind: 'ignored' };
       return outcome(await replaceWithView(result.graph, scope, view));
-    },
-    async selectQuery(query, parameters = {}) {
-      try {
-        const result = executeQuery(options.result, frame.scope, query, parameters);
-        if (result.kind !== 'graph') return { kind: 'ignored' };
-        return outcome(await replaceWithQuery(result.graph, frame.scope));
-      } catch {
-        return { kind: 'ignored' };
-      }
     },
     quickActions(elementId) {
       return quickActionItems(metadata, elementId, {
