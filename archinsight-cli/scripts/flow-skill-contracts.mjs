@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve('src/skill/resources');
+const reference = readFileSync(path.join(root, 'shared/references/flows.md'), 'utf8');
+const authoring = readFileSync(path.join(root, 'shared/references/flow-authoring.md'), 'utf8');
+
+assert.match(authoring, /ordered behavioral scenario over the logical architecture/i);
+assert.match(authoring, /one contiguous import block/i);
+assert.match(authoring, /api <- repository/);
+assert.match(authoring, /codeSource/);
+assert.match(authoring, /codeSymbol/);
+assert.match(authoring, /manual step ids or ordinals/i);
+assert.match(authoring, /elseIf/);
+assert.match(authoring, /bind storage from backend as project_database/);
+assert.match(authoring, /FLOW_WIRE_MISSING/);
+assert.match(authoring, /does not\s+authorize adding, removing, or rewriting logical relationships/i);
+assert.match(authoring, /Counterexample: implementation metadata in the flow header/);
+assert.match(authoring, /Do not wrap the entire flow or an entire condition branch/i);
+assert.match(authoring, /Do not replace an explicit transition with metadata such as `referencedBy`/i);
+assert.match(reference, /archinsight flow roots \. --format json/);
+assert.match(reference, /one untraced root at a time/i);
+assert.match(reference, /never invent/i);
+assert.match(reference, /never rewrite the curated model automatically/i);
+assert.match(reference, /codeSource/);
+assert.match(reference, /codeSymbol/);
+assert.match(reference, /codeCommit/);
+assert.match(reference, /structural exposure,\s*not a guaranteed outage/i);
+
+for (const entrypoint of ['targets/codex/SKILL.md', 'targets/claude/SKILL.md', 'targets/generic/archinsight.md']) {
+  const source = readFileSync(path.join(root, entrypoint), 'utf8');
+  assert.match(source, /references\/flow-authoring\.md/, `${entrypoint} must route flow authoring to the focused reference`);
+  assert.match(source, /references\/flows\.md/, `${entrypoint} must route flow generation to the focused reference`);
+}
+
+console.log('generated flow skill contracts passed');

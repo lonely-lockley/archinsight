@@ -6,23 +6,24 @@ export class LexerState {
   public constructor(
     public readonly textOpen = false,
     public readonly indentation = 0,
+    public readonly rootRole?: "flow" | "other",
   ) {
   }
 
   public openText(): LexerState {
-    return new LexerState(true, this.indentation);
+    return new LexerState(true, this.indentation, this.rootRole);
   }
 
   public closeText(): LexerState {
-    return new LexerState(false, this.indentation);
+    return new LexerState(false, this.indentation, this.rootRole);
   }
 
   public increaseIndentation(): LexerState {
-    return new LexerState(this.textOpen, this.indentation + 1);
+    return new LexerState(this.textOpen, this.indentation + 1, this.rootRole);
   }
 
   public decreaseIndentation(): LexerState {
-    return new LexerState(this.textOpen, this.indentation - 1);
+    return new LexerState(this.textOpen, this.indentation - 1, this.rootRole);
   }
 }
 
@@ -30,6 +31,7 @@ export class LayoutLexerHelper {
   private readonly pendingTokens: Token[] = [];
   private indentation = 0;
   private textOpen = false;
+  private singleLineValueOpen = false;
   private singleLineMode = false;
   private eofProcessed = false;
   private lineTerminated = true;
@@ -68,6 +70,21 @@ export class LayoutLexerHelper {
     this.pendingTokens.push(this.createToken(this.tokenType("WRAP"), "<WRAP>", 0, 0, -this.lexer.text.length));
   }
 
+  public selectRoot(role: "flow" | "other"): void {
+    if (this.state.rootRole === undefined) {
+      this.state = new LexerState(this.state.textOpen, this.state.indentation, role);
+    }
+  }
+
+  public isFlowFile(): boolean {
+    return this.state.rootRole === "flow";
+  }
+
+  public wrapSingleLineValue(): void {
+    this.singleLineValueOpen = true;
+    this.wrapValue();
+  }
+
   public unwrapValue(): void {
     const matchedText = this.lexer.text;
     const newlineCount = countNewlines(matchedText);
@@ -90,16 +107,32 @@ export class LayoutLexerHelper {
     this.reportIndentationError(desiredIndentation * INDENT_LENGTH);
   }
 
+  public unwrapSingleLineValue(): void {
+    const matchedText = this.lexer.text;
+    const newlineCount = countNewlines(matchedText);
+    const desiredIndentation = this.calculateIndentation(stripNewlines(matchedText));
+
+    this.lineTerminated = true;
+    if (this.textOpen) {
+      this.closeText(newlineCount, -matchedText.length);
+    }
+    this.singleLineValueOpen = false;
+    this.pendingTokens.push(this.createToken(this.tokenType("EOL"), "\n", 1, -newlineCount, -matchedText.length));
+    this.lexer.popMode();
+    this.adjustIndentation(desiredIndentation, newlineCount);
+  }
+
   public snapshotState(): LexerState {
-    return new LexerState(this.state.textOpen, this.state.indentation);
+    return new LexerState(this.state.textOpen, this.state.indentation, this.state.rootRole);
   }
 
   public restoreState(restoredState: LexerState): void {
     this.lexer.reset();
-    this.state = new LexerState(restoredState.textOpen, restoredState.indentation);
+    this.state = new LexerState(restoredState.textOpen, restoredState.indentation, restoredState.rootRole);
     this.indentation = this.state.indentation;
     this.textOpen = this.state.textOpen;
     this.pendingTokens.length = 0;
+    this.singleLineValueOpen = false;
     this.eofProcessed = false;
     this.lineTerminated = true;
 
@@ -131,6 +164,11 @@ export class LayoutLexerHelper {
   }
 
   private processEof(eof: Token): void {
+    if (this.singleLineMode && this.singleLineValueOpen) {
+      this.closeText(0, 0);
+      this.lexer.popMode();
+      this.singleLineValueOpen = false;
+    }
     if (!this.singleLineMode) {
       if (this.textOpen) {
         this.closeText(0, 0);

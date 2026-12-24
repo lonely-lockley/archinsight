@@ -14,6 +14,7 @@ import type {
 } from "./contracts.js";
 import type { GraphNode, GraphRelation } from "./indexed-graph.js";
 import { linkedElementIsExplicitlyExternal } from "./externality.js";
+import { projectFlowsOntoRenderGraph } from "./flow-projection.js";
 import {
   queryViewPipeline,
   type ViewBoundaryDefinition,
@@ -336,7 +337,7 @@ function selectGraphInternal(
     })).filter((group) => group.elements.length > 0),
     externalElements,
   };
-  return runQueryViewPipeline(result, scope, selectedGraph, {
+  const projected = runQueryViewPipeline(result, scope, selectedGraph, {
     applyBoundary: (_result, graph) => applyViewBoundary(execution, graph),
     filterDeploymentSeeds: removeDescendantProjectionsCapturedBySystemSeeds,
     materializeGroups: (graph, placements) => materializeGroupedView(
@@ -345,6 +346,29 @@ function selectGraphInternal(
     applyEnvironment: (_result, graph) => applyDeploymentEnvironmentScope(execution, graph),
     rollUpSystems: (_result, graph, _scope, rootType) => rollUpDeploymentSystems(execution, graph, rootType),
     simplifyInfrastructure: (_result, graph, rootType) => simplifyDeploymentSystemInfrastructure(execution, graph, rootType),
+  });
+  const includesDerivedRelationships = [...returnedRelationshipPatterns.values()]
+    .some((pattern) => pattern.selectors.has("withDerived"));
+  const flowBoundary = queryViewPipeline(scope.view, scope.pipeline).boundary;
+  const openedFlowBoundaries = flowBoundary === null
+    ? new Set<string>()
+    : openedViewBoundaries(execution, flowBoundary);
+  return projectFlowsOntoRenderGraph(result, projected, {
+    includeObservedOnly: includesDerivedRelationships,
+    ...(flowBoundary === null ? {} : {
+      projectEndpoint: (id: string) => {
+        const inside = elementInsideView(execution.elementsById.get(id), scope, flowBoundary, openedFlowBoundaries, execution.parentByChild);
+        const projectedId = inside
+          ? openViewEndpoint(id, flowBoundary, execution.elementsById, execution.parentByChild)
+          : closedViewBoundaryEndpoint(id, flowBoundary, execution.elementsById, execution.parentByChild);
+        if (projectedId === undefined) return [];
+        const element = execution.elementsById.get(projectedId);
+        return [{
+          id: projectedId,
+          ...(inside && element !== undefined && !explicitlyExternal(element) ? {} : { external: true }),
+        }];
+      },
+    }),
   });
 }
 

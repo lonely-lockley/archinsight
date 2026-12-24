@@ -246,7 +246,7 @@ export class ProjectAnalysisSession {
     }
 
     try {
-      const nextState = this.state.fork();
+      const nextState = this.state.forkForUpdate();
       const classifiedParseCount = this.state.sourceParseCount() - parseCountBeforeClassification;
       const update = nextState.replaceSources(orderedChanges(changes).map((change) => ({
         sourceName: change.sourceName,

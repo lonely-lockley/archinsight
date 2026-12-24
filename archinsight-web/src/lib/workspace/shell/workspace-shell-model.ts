@@ -1,4 +1,4 @@
-import type { DeploymentEnvironment } from '@insight/language';
+import { flowInfrastructureImpactMetadata, flowSequenceDiagrams, type DeploymentEnvironment, type FlowInfrastructureImpactMetadata, type FlowSequenceDiagram } from '@insight/language';
 import { routePath } from '$lib/api';
 import type { EmptyWorkspaceStrategy } from '@archinsight/workbench/empty-workspace';
 import type { ProjectSummary } from '$lib/storage';
@@ -33,6 +33,8 @@ export type WorkspaceShellView = {
   emptyStrategy: EmptyWorkspaceStrategy;
   canDownloadCurrentDiagram: boolean;
   quickActionMetadata: DiagramQuickActionMetadata;
+  flowDiagrams: readonly FlowSequenceDiagram[];
+  infrastructureFlowImpacts: FlowInfrastructureImpactMetadata;
   newTabState: ReturnType<WorkspaceActionController['newTabState']>;
   saveState: ReturnType<WorkspaceActionController['saveState']>;
   repositoryMenuActions: RepositoryActionStates;
@@ -73,6 +75,8 @@ export function createWorkspaceShellView(
     emptyStrategy: runtime.actionController.emptyStrategy(),
     canDownloadCurrentDiagram: canDownloadWorkspaceDiagram(state),
     quickActionMetadata: state.renderedQuickActionMetadata,
+    flowDiagrams: state.linkedAnalysis === undefined ? [] : flowSequenceDiagrams(state.linkedAnalysis),
+    infrastructureFlowImpacts: state.linkedAnalysis === undefined ? {} : flowInfrastructureImpactMetadata(state.linkedAnalysis),
     newTabState: runtime.actionController.newTabState(),
     saveState: runtime.actionController.saveState(),
     repositoryMenuActions: runtime.actionController.repositoryStates(),

@@ -19,6 +19,7 @@ export function projectionOriginKey(origin: ProjectionOrigin): string {
   return [
     origin.source,
     origin.target,
+    origin.logicalEdgeId ?? "",
     origin.sourceIdentity ?? "",
     declaration?.sourceName ?? "",
     declaration?.line ?? "",

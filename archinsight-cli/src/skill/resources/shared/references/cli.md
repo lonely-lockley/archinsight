@@ -51,6 +51,7 @@ project by concatenating sources or parsing imports yourself.
 | `diff` | Compare one semantic diagram scope between two Git revisions. |
 | `icons` | List or search valid technology-icon ids. |
 | `skill init` | Generate or deliberately replace an agent skill package. |
+| `flow roots` | Inventory supported technical activation roots and measure how many have a flow. |
 
 ```shell
 archinsight link [project-dir] [--format text|json] [--out file]
@@ -62,6 +63,7 @@ archinsight quick-action <drill-down|isolate|deployment|find-path|declaration> [
 archinsight diff [project-dir] --from revision --to revision [-s source.ai] [-c context] [-v view | -q query.aiq] [-e environment] [-f text|json|dot|svg|png] [-o file]
 archinsight icons [search] [--format text|json]
 archinsight skill init [project-dir] --target <codex|claude|generic> [--out dir] [--force]
+archinsight flow roots [project-dir] [--format text|json] [--out file]
 ```
 
 Current-project analysis commands also accept `--no-cache` or

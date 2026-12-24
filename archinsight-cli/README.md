@@ -3,8 +3,8 @@
 Command-line interface for local Insight projects.
 
 The CLI scans `.ai` files recursively, builds the project language snapshot,
-links the full model, and then runs link, structure, query, render, diff, or
-deterministic diagram quick-action commands.
+links the full project, and then runs link, structure, query, render, diff,
+`flow roots` inventory, or deterministic diagram quick-action commands.
 It embeds `@insight/language` directly and does not call the web app.
 
 See the [CLI guide](https://github.com/lonely-lockley/archinsight/blob/master/docs/cli.md)
@@ -25,6 +25,7 @@ archinsight quick-action isolate [project-dir] --element <id> [-v <view>] [-s <s
 archinsight quick-action deployment [project-dir] --element <id> [-e <environment>] [-f text|json|dot|svg|png] [-o file]
 archinsight quick-action find-path [project-dir] --from <id> --to <id> [-v <view>] [-s <source>] [-c <context>] [-e <environment>] [-f text|json|dot|svg|png] [-o file]
 archinsight quick-action declaration [project-dir] --element <id> [-f text|json|dot|svg|png] [-o file]
+archinsight flow roots [project-dir] [--format text|json] [--out file]
 archinsight skill init [project-dir] [--target generic|codex|claude] [--out dir] [--force]
 ```
 
@@ -88,7 +89,7 @@ Output formats follow the kind of result:
 
 | Commands | Formats |
 | --- | --- |
-| `link`, `structure`, `environments`, `icons` | `text`, `json` |
+| `link`, `structure`, `environments`, `icons`, `flow roots` | `text`, `json` |
 | `query` | `text`, `json`, `csv` for tables; `text`, `json` for graphs |
 | `render`, `diff`, every `quick-action` | `text`, `json`, `dot`, `svg`, `png` |
 

@@ -2,6 +2,8 @@ import type {
   CompletionDocumentation,
   LanguageSnapshot,
   LinkedElement,
+  LinkedFlow,
+  LinkedFlowParticipant,
   LinkedImport,
   LinkProjectResult,
   SourceLocation,
@@ -18,7 +20,7 @@ export interface ProjectStructureLocation {
 
 export interface ProjectStructureDeclaration extends ProjectStructureLocation {
   readonly id: string;
-  readonly kind: "context" | "element" | "import";
+  readonly kind: "context" | "flow" | "element" | "import";
   readonly constructor: string;
   readonly type?: string;
   readonly synthetic?: boolean;
@@ -31,6 +33,7 @@ export interface ProjectStructureDeclaration extends ProjectStructureLocation {
 export interface ProjectStructure {
   readonly schemaVersion: "project-structure.v1";
   readonly contexts: readonly ProjectStructureDeclaration[];
+  readonly flows?: readonly ProjectStructureDeclaration[];
 }
 
 export interface TypeHierarchyNode {
@@ -70,6 +73,7 @@ export function buildProjectStructure(result: LinkProjectResult): ProjectStructu
 
   return {
     schemaVersion: "project-structure.v1",
+    flows: result.flows.map((flow) => flowDeclaration(flow, elementsById, result.presentations)),
     contexts: result.contexts.map((context) => ({
       id: context.id,
       kind: "context",
@@ -179,6 +183,50 @@ function importDeclaration(
     constructor: "import",
     ...(imported === undefined ? {} : { type: imported.type, ...completionDeploymentEnvironments(imported) }),
     ...structureLocation(item.declaration, item.sourceIdentity),
+    ...(documentation === undefined ? {} : { documentation }),
+    children: [],
+  };
+}
+
+function flowDeclaration(
+  flow: LinkedFlow,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+  presentations: LinkProjectResult["presentations"],
+): ProjectStructureDeclaration {
+  const name = flow.attributes.name?.[0];
+  const description = flow.attributes.description?.[0];
+  return {
+    id: flow.id,
+    kind: "flow",
+    constructor: "flow",
+    type: "Flow",
+    ...structureLocation(flow.declaration, flow.sourceIdentity),
+    ...((name === undefined && description === undefined) ? {} : {
+      documentation: {
+        header: name ?? flow.id,
+        ...(description === undefined ? {} : { body: description }),
+      },
+    }),
+    children: flow.participants.map((participant) =>
+      flowParticipantDeclaration(participant, elementsById, presentations)),
+  };
+}
+
+function flowParticipantDeclaration(
+  participant: LinkedFlowParticipant,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+  presentations: LinkProjectResult["presentations"],
+): ProjectStructureDeclaration {
+  const imported = participant.elementId === undefined ? undefined : elementsById.get(participant.elementId);
+  const documentation = imported === undefined
+    ? undefined
+    : elementCompletionDocumentation(imported, presentations);
+  return {
+    id: participant.localId,
+    kind: participant.kind === "imported" ? "import" : "element",
+    constructor: participant.kind === "imported" ? "import" : participant.constructor,
+    type: participant.type,
+    ...structureLocation(participant.declaration, participant.sourceIdentity),
     ...(documentation === undefined ? {} : { documentation }),
     children: [],
   };

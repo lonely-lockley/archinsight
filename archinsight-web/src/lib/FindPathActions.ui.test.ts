@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import FindPathActions from '@archinsight/workbench/find-path-actions';
+import type { FlowSequenceDiagram } from '@insight/language';
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +10,53 @@ afterEach(() => {
 });
 
 describe('FindPathActions', () => {
+  it('renders flow playback as the top diagram mode layer', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const onPreviousFlowStep = vi.fn();
+    const onToggleFlowPlayback = vi.fn();
+    const onNextFlowStep = vi.fn();
+    const onBackFlowPlayback = vi.fn();
+    const onCloseFlowPlayback = vi.fn();
+    const flow: FlowSequenceDiagram = {
+      id: 'checkout', title: 'Checkout', sourceIdentity: 'checkout.ai', participants: [], steps: []
+    };
+    const component = mount(FindPathActions, {
+      target,
+      props: {
+        flow,
+        flowPlaybackState: { flowId: flow.id, status: 'paused', revision: 1 },
+        isolateMode: { status: 'showing-isolate', elementId: 'shop/api', elementTitle: 'API' },
+        onPreviousFlowStep,
+        onToggleFlowPlayback,
+        onNextFlowStep,
+        onBackFlowPlayback,
+        onCloseFlowPlayback,
+      }
+    });
+    await tick();
+
+    expect(target.querySelector('[aria-label="Flow playback mode"]')).not.toBeNull();
+    expect(target.textContent).toContain('Flow: Checkout');
+    expect(target.textContent).not.toContain('step 3');
+    expect(target.textContent).not.toContain('Isolated: API');
+    target.querySelector<HTMLButtonElement>('button[aria-label="Previous flow step"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Play flow"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Next flow step"]')?.click();
+    expect(onPreviousFlowStep).toHaveBeenCalledOnce();
+    expect(onToggleFlowPlayback).toHaveBeenCalledOnce();
+    expect(onNextFlowStep).toHaveBeenCalledOnce();
+
+    target.querySelector<HTMLButtonElement>('button[aria-label="Back to diagram"]')?.click();
+    expect(onBackFlowPlayback).toHaveBeenCalledOnce();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Exit to diagram"]')?.click();
+    expect(onCloseFlowPlayback).toHaveBeenCalledOnce();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(onBackFlowPlayback).toHaveBeenCalledTimes(2);
+
+    await unmount(component);
+  });
+
   it('shows a persistent source prompt in the toolbar and supports explicit cancellation', async () => {
     const target = document.createElement('div');
     document.body.append(target);

@@ -56,7 +56,7 @@ Each package also has one authoritative local command:
 | Insight language | `npm --prefix packages/insight-language run check` | typecheck, all runtime contracts, coverage gate |
 | CLI and generated skill | `npm --prefix archinsight-cli run check` | production build, all CLI/skill contracts, coverage gate |
 | Web | `npm --prefix archinsight-web run check` | Svelte/TypeScript checks, every Vitest test, coverage gate |
-| VSCode | `npm --prefix archinsight-vscode run check` | typecheck, extension/webview build, manifest contracts |
+| VS Code | `npm --prefix archinsight-vscode run check` | typecheck, extension/webview build, manifest contracts |
 | Renderer | `npm --prefix archinsight-renderer run check` | all service tests, coverage gate |
 
 The root `benchmark` task is intentionally separate from `check`: it is a
@@ -98,7 +98,7 @@ Omit `--measure` to run just the pass/fail gate.
 ## Coverage non-regression rule
 
 The measured baseline is stored in
-[`test-coverage-baseline.json`](test-coverage-baseline.json). Language, CLI,
+[`test-coverage-baseline.json`](../../test-coverage-baseline.json). Language, CLI,
 web, and renderer checks collect V8 coverage and compare the exact
 `covered / total` ratio for lines, branches, functions, and statements. No
 metric in an affected package may fall below its baseline after a change.
@@ -122,11 +122,11 @@ or denominator changed. Never lower or regenerate it merely to turn a failed
 gate green. Prefer adding a missing behavior test. New production modules must
 be included in coverage from their first change.
 
-VSCode currently enforces manifest smoke contracts but has no honest numeric
+VS Code currently enforces manifest smoke contracts but has no honest numeric
 runtime baseline: those tests inspect package contributions and registrations
 without executing the extension. Extracted pure modules must receive direct
 tests and coverage; extension lifecycle, editor events, messaging, and disposal
-need an extension-host or injected-adapter harness before VSCode coverage can be
+need an extension-host or injected-adapter harness before VS Code coverage can be
 gated. This limitation is recorded explicitly in the baseline rather than
 reporting a misleading percentage.
 
@@ -173,7 +173,7 @@ test file must not require editing a second manual manifest.
   globals declare `// @vitest-environment happy-dom`; the default remains Node
   for server tests.
 - Renderer tests use `test/*.test.mjs` and Node's test runner.
-- VSCode smoke/contract tests use `test/*.test.mjs`. Pure extracted modules
+- VS Code smoke/contract tests use `test/*.test.mjs`. Pure extracted modules
   should use the runner appropriate to their source language and join `check`.
 
 A test name should identify the condition and externally visible result. Avoid
@@ -239,11 +239,11 @@ number of browser smoke flows for editor-to-diagram integration. Sanitizer and
 renderer tests treat SVG/HTML as hostile input and assert forbidden content is
 absent.
 
-### VSCode
+### VS Code
 
 Manifest tests keep contributed commands, activation events, menus, views,
 languages, grammars, icons, and registrations consistent. Runtime tests should
-inject or host the VSCode API and cover activation/deactivation, command
+inject or host the VS Code API and cover activation/deactivation, command
 registration, workspace/document events, diagnostics, completion, webview
 message schemas, cancellation, and disposal. Shared webview behavior remains
 covered in the web package; extension-specific message wiring belongs here.

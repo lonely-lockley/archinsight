@@ -159,6 +159,35 @@ export {
   replaceDiagramOccurrenceCanonical,
 } from "./occurrence-identity.js";
 export type { DiagramOccurrenceIdentity } from "./occurrence-identity.js";
+export { projectFlowsOntoRenderGraph, type FlowProjectionOptions } from "./flow-projection.js";
+export { buildFlowDeploymentIndexes, type FlowDeploymentIndexes } from "./flow-deployment-index.js";
+export {
+  flowInfrastructureImpactMetadata,
+  type FlowInfrastructureImpact,
+  type FlowInfrastructureImpactMetadata,
+} from "./flow-infrastructure-impact.js";
+export {
+  flowSequenceDiagram,
+  flowSequenceDiagrams,
+  type FlowSequenceDiagram,
+  type FlowSequenceBodyItem,
+  type FlowSequenceGroup,
+  type FlowSequenceLoop,
+  type FlowSequenceCondition,
+  type FlowSequenceConditionBranch,
+  type FlowSequenceReference,
+  type FlowSequenceParticipantCard,
+  type FlowSequenceParticipantTheme,
+  type FlowSequenceParticipant,
+  type FlowSequenceStep,
+} from "./flow-sequence.js";
+export {
+  flowClassToken,
+  flowStepClassToken,
+  parseFlowClassToken,
+  parseFlowStepClassToken,
+  type FlowTraversalDirection,
+} from "./flow-render-identity.js";
 export {
   canonicalDiagramElementId,
   deploymentEnvironmentsForElement,
@@ -258,6 +287,11 @@ export type {
   ContextualIdentifier,
   ConstructorDefinition,
   DuplicateLinkedEdgeGroup,
+  FlowEdgeParticipation,
+  FlowDeploymentParticipation,
+  FlowInfrastructureExposure,
+  FlowInfrastructureExposureKind,
+  FlowInteractionRealization,
   DeclaredDeploymentEnvironment,
   DeploymentEnvironment,
   ElementFrame,
@@ -270,9 +304,21 @@ export type {
   LanguageSnapshot,
   LinkedAnnotation,
   LinkedContext,
+  LinkedDeploymentUse,
   LinkedEdge,
   LinkedEdgeId,
   LinkedElement,
+  LinkedFlow,
+  LinkedFlowBodyItem,
+  LinkedFlowCondition,
+  LinkedFlowConditionBranch,
+  LinkedFlowGroup,
+  LinkedFlowInteraction,
+  LinkedFlowInteractionId,
+  LinkedFlowInteractionItem,
+  LinkedFlowLoop,
+  LinkedFlowParticipant,
+  LinkedFlowReference,
   LinkedImport,
   LinkProjectRequest,
   LinkProjectResult,
@@ -292,6 +338,7 @@ export type {
   ProjectionTermDefinition,
   ProjectionTermKind,
   QueryScope,
+  FlowRenderParticipation,
   RenderGraph,
   RenderGraphEdge,
   RenderGraphGroup,

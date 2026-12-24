@@ -10,6 +10,7 @@ const GENERATOR_ID = "archinsight-link-scaling-v1";
 const DEFAULT_SERVICE_COUNT = 250;
 const ENVIRONMENT_COUNT = 15;
 const COMPONENTS_PER_CONTAINER = 8;
+const FLOWS_PER_SERVICE = 10;
 
 const options = parseArguments(process.argv.slice(2));
 const outputRoot = path.resolve(options.output ?? DEFAULT_OUTPUT);
@@ -40,12 +41,19 @@ for (const context of contexts) {
     await emit(`${serviceDirectory}/components/web.ai`, componentSource(service, context, "web"), service);
     await emit(`${serviceDirectory}/components/api.ai`, componentSource(service, context, "api"), service);
     await emit(`${serviceDirectory}/components/worker.ai`, componentSource(service, context, "worker"), service);
+    for (let flow = 1; flow <= FLOWS_PER_SERVICE; flow += 1) {
+      await emit(
+        `${serviceDirectory}/flows/scenario-${pad(flow, 2)}.ai`,
+        flowSource(service, context, flow),
+        service,
+      );
+    }
   }
 }
 
 const manifest = {
   generator: GENERATOR_ID,
-  schemaVersion: 4,
+  schemaVersion: 5,
   generatedAt: new Date().toISOString(),
   serviceCount,
   environmentCount: ENVIRONMENT_COUNT,
@@ -53,6 +61,8 @@ const manifest = {
   componentsPerService: COMPONENTS_PER_CONTAINER * 3,
   containersPerService: 3,
   deploymentProfilesPerService: 2,
+  flowsPerService: FLOWS_PER_SERVICE,
+  flowCount: serviceCount * FLOWS_PER_SERVICE,
   contexts: contexts.map((context) => ({
     id: context.id,
     name: context.name,
@@ -314,6 +324,123 @@ extend ${constructor} ${container}_${id}
 
 ${components}
 `;
+}
+
+function flowSource(service, context, scenario) {
+  const serviceId = pad(service, 3);
+  const scenarioId = pad(scenario, 2);
+  const participants = flowParticipants(service, scenario);
+  const imports = participants.map(({ element }, index) =>
+    `import ${element} from context ${context.id} as participant_${index + 1}`
+  ).join("\n");
+  const forward = participants.slice(0, -1).map((_, index) => flowInteraction(
+    `participant_${index + 1} -> participant_${index + 2}`,
+    serviceId,
+    scenarioId,
+    index + 1,
+  ));
+  const responses = [
+    flowInteraction("participant_4 <- participant_5", serviceId, scenarioId, 5, true),
+    flowInteraction("participant_3 <- participant_4", serviceId, scenarioId, 6, true),
+  ];
+  const body = structuredFlowBody(scenario, [...forward, ...responses], serviceId, scenarioId);
+
+  return `flow service_${serviceId}_scenario_${scenarioId}
+    name = Service ${serviceId} scenario ${scenarioId}
+    description = Synthetic business flow ${scenarioId} through service ${serviceId}
+
+${imports}
+
+${body}
+`;
+}
+
+function flowParticipants(service, scenario) {
+  const start = (scenario - 1) * 2;
+  return Array.from({ length: 5 }, (_, offset) => {
+    const position = start + offset;
+    const container = position < COMPONENTS_PER_CONTAINER
+      ? "web"
+      : position < COMPONENTS_PER_CONTAINER * 2
+        ? "api"
+        : "worker";
+    const component = position % COMPONENTS_PER_CONTAINER + 1;
+    return { element: `${container}_${pad(service, 3)}_component_${pad(component, 2)}` };
+  });
+}
+
+function flowInteraction(header, serviceId, scenarioId, step, response = false) {
+  const description = response
+    ? `Acknowledges synthetic step ${pad(step, 2)}`
+    : `Executes synthetic step ${pad(step, 2)}`;
+  const metadata = response
+    ? `    description = ${description}`
+    : `    codeSource = services/service-${serviceId}/scenarios/scenario-${scenarioId}.ts
+    codeSymbol = executeStep${pad(step, 2)}
+    description = ${description}`;
+  return `${header}\n${metadata}`;
+}
+
+function structuredFlowBody(scenario, interactions, serviceId, scenarioId) {
+  const [first, second, third, fourth, fifth, sixth] = interactions;
+  switch (scenario) {
+    case 1:
+      return interactions.join("\n");
+    case 2:
+      return `group = Process request\n${indent(interactions.join("\n"))}`;
+    case 3:
+      return `loop = For each work item\n${indent(interactions.join("\n"))}`;
+    case 4:
+      return `condition
+    if = Request is accepted
+${indent([first, second, third, fourth].join("\n"), 2)}
+    else
+${indent([fifth, sixth].join("\n"), 2)}`;
+    case 5:
+      return `condition
+    if = Cached data is current
+${indent([first, second].join("\n"), 2)}
+    elseIf = Cached data requires refresh
+${indent([third, fourth].join("\n"), 2)}
+    else
+${indent([fifth, sixth].join("\n"), 2)}`;
+    case 6:
+      return `group = Execute batch
+    loop = For each batch entry
+${indent(interactions.join("\n"), 2)}`;
+    case 7:
+      return `group = Validate and execute
+    condition
+        if = Validation succeeds
+${indent([first, second, third, fourth].join("\n"), 3)}
+        else
+${indent([fifth, sixth].join("\n"), 3)}`;
+    case 8:
+      return `condition
+    if = Work is available
+        group = Process available work
+${indent(interactions.join("\n"), 3)}
+    else
+        ref service_${serviceId}_scenario_${scenarioId}`;
+    case 9:
+      return `loop = Until processing completes
+    condition
+        if = Attempt succeeds
+${indent([first, second, third, fourth].join("\n"), 3)}
+        else
+${indent([fifth, sixth].join("\n"), 3)}`;
+    case 10:
+      return `group = Reuse primary scenario
+    ref service_${serviceId}_scenario_${scenarioId}
+${indent(interactions.join("\n"))}`;
+    default:
+      throw new Error(`Unsupported flow scenario ${scenario}`);
+  }
+}
+
+function indent(value, levels = 1) {
+  const prefix = "    ".repeat(levels);
+  return value.split("\n").map((line) => `${prefix}${line}`).join("\n");
 }
 
 function title(value) {

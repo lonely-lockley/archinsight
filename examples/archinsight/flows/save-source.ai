@@ -1,0 +1,53 @@
+flow save_source
+    name = Save an Insight source
+    description = Persists the active editor source and schedules a fresh diagram analysis
+
+import user from context archinsight
+import monaco_editor from context archinsight
+import api_resources from context archinsight
+import auth_filter from context archinsight
+import repository_service from context archinsight
+import repository_mapper from context archinsight
+import backend from context archinsight
+
+bind storage from backend as project_database
+
+user -> monaco_editor
+    description = Saves the active tab
+    codeSource = archinsight-web/src/lib/workspace/shell/WorkspaceShell.svelte
+    codeSymbol = onSave
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+monaco_editor -> api_resources
+    codeSource = archinsight-web/src/lib/api.ts
+    codeSymbol = saveFile
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+
+group = Authorize and persist the source
+    api_resources -> auth_filter
+        codeSource = archinsight-web/src/lib/server/repository/project-file-service.ts
+        codeSymbol = save
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    api_resources <- auth_filter
+        description = Returns the authenticated project principal
+    api_resources -> repository_service
+        codeSource = archinsight-web/src/lib/server/repository/project-file-service.ts
+        codeSymbol = save
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_service -> repository_mapper
+        codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
+        codeSymbol = save
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+    repository_mapper -> project_database
+        description = Persists the source and repository metadata
+    repository_mapper <- project_database
+        description = Confirms the persisted rows
+    repository_service <- repository_mapper
+        description = Returns the updated file node
+    api_resources <- repository_service
+        description = Returns the persisted source
+
+group = Refresh the editor
+    monaco_editor <- api_resources
+        description = Marks the tab as saved and schedules diagram analysis
+    user <- monaco_editor
+        description = Confirms that the active tab is saved

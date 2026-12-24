@@ -4,7 +4,8 @@
     canonicalDiagramElementId,
     diagramElementMetadata,
     parseRenderIdentity,
-    type DiagramQuickActionMetadata
+    type DiagramQuickActionMetadata,
+    type FlowSequenceDiagram
   } from '@insight/language';
   import {
     quickActionRadialOffsets,
@@ -18,6 +19,7 @@
   import DeploymentEnvironmentPicker from './DeploymentEnvironmentPicker.svelte';
   import DiagramDiffRevisionPicker from './DiagramDiffRevisionPicker.svelte';
   import type { DiagramDiffPickerState } from './versioned-diagram-diff';
+  import type { SourceLocation } from './workspace-types';
 
   type MenuAnchor = { x: number; y: number };
 
@@ -27,6 +29,7 @@
   export let previewPane: HTMLDivElement | undefined;
   export let svgHost: HTMLDivElement | undefined;
   export let metadata: DiagramQuickActionMetadata = {};
+  export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
   export let findPathMode: FindPathMode = { status: 'idle' };
   export let renderToken: string | undefined;
   export let deploymentEnvironments: readonly { readonly id: string; readonly name?: string }[] = [];
@@ -43,6 +46,7 @@
   export let onCompareDiff: () => void = () => {};
   export let onCloseDiffPicker: () => void = () => {};
   export let onAction: (action: DiagramQuickActionId, elementId: string, anchor?: DiagramQuickActionAnchor) => void = () => {};
+  export let onOpenDeclaration: (declaration: SourceLocation) => void = () => {};
 
   let overlayHost: HTMLDivElement;
   let overlayWidth = '0px';
@@ -58,6 +62,7 @@
   let observedSvg: SVGSVGElement | undefined;
   let scheduled = false;
   const triggerButtons = new Map<string, HTMLButtonElement>();
+  const sequenceSourceButtons = new Map<string, HTMLButtonElement>();
 
   $: openElement = openElementId === undefined ? undefined : diagramElementMetadata(metadata, openElementId);
   $: openItems = openElementId === undefined ? [] : quickActionItems(metadata, openElementId, {
@@ -71,7 +76,9 @@
     : quickActionRadialOffsets(openItems.length, menuAnchor, viewportBounds);
   $: {
     void metadata;
+    void sequenceFlow;
     void findPathMode;
+    void declarationNavigationAvailable;
     void renderToken;
     scheduleTriggerSync();
   }
@@ -138,6 +145,7 @@
   function syncTriggers(): void {
     mutationObserver?.disconnect();
     const retained = new Set<string>();
+    const retainedSequenceSources = new Set<string>();
 
     const svg = svgHost?.querySelector<SVGSVGElement>('svg');
     if (svg !== null && svg !== undefined) {
@@ -159,12 +167,35 @@
         }
         retained.add(elementId);
       }
+      const participantById = new Map((sequenceFlow?.participants ?? []).map((participant) => [participant.id, participant]));
+      for (const group of svg.querySelectorAll<SVGGElement>('g.flow-sequence-participant[data-flow-participant-id]')) {
+        const participantId = group.getAttribute('data-flow-participant-id');
+        const participant = participantId === null ? undefined : participantById.get(participantId);
+        if (participant === undefined || participant.declaration === undefined || !declarationNavigationAvailable) continue;
+        const key = group.id;
+        if (key.length === 0 || retainedSequenceSources.has(key)) continue;
+        const box = safeBBox(group);
+        if (box === undefined || box.width <= 0 || box.height <= 0) continue;
+        const existing = sequenceSourceButtons.get(key);
+        if (existing === undefined || !existing.isConnected || existing.closest('g') !== group) {
+          existing?.closest('[data-diagram-quick-action-host]')?.remove();
+          sequenceSourceButtons.set(key, createSequenceSourceTrigger(group, participant.id, participant.label, box));
+        } else {
+          updateSequenceSourceTrigger(existing, participant.label, box);
+        }
+        retainedSequenceSources.add(key);
+      }
     }
 
     for (const [elementId, button] of triggerButtons) {
       if (retained.has(elementId)) continue;
       button.closest('[data-diagram-quick-action-host]')?.remove();
       triggerButtons.delete(elementId);
+    }
+    for (const [key, button] of sequenceSourceButtons) {
+      if (retainedSequenceSources.has(key)) continue;
+      button.closest('[data-diagram-quick-action-host]')?.remove();
+      sequenceSourceButtons.delete(key);
     }
 
     if (openElementId !== undefined && !triggerButtons.has(openElementId)) closeMenu();
@@ -223,7 +254,59 @@
     );
   }
 
+  function createSequenceSourceTrigger(
+    group: SVGGElement,
+    participantId: string,
+    title: string,
+    box: DOMRect
+  ): HTMLButtonElement {
+    const host = document.createElementNS(svgNamespace, 'foreignObject');
+    host.classList.add('archinsight-quick-action-host');
+    host.setAttribute('data-diagram-quick-action-host', '');
+    host.setAttribute('x', String(box.x + box.width - triggerSize));
+    host.setAttribute('y', String(box.y));
+    host.setAttribute('width', String(triggerSize));
+    host.setAttribute('height', String(triggerSize));
+
+    const button = document.createElement('button');
+    button.className = 'archinsight-quick-action-trigger archinsight-flow-source-trigger';
+    button.type = 'button';
+    button.setAttribute('aria-label', `Go to ${title} source`);
+    button.setAttribute('data-flow-source-participant-id', participantId);
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '⌘';
+    const label = document.createElement('span');
+    label.className = 'archinsight-flow-source-label';
+    label.setAttribute('aria-hidden', 'true');
+    label.textContent = 'Go to declaration';
+    button.append(icon, label);
+    host.append(button);
+    group.append(host);
+    return button;
+  }
+
+  function updateSequenceSourceTrigger(button: HTMLButtonElement, title: string, box: DOMRect): void {
+    const host = button.closest('[data-diagram-quick-action-host]');
+    host?.setAttribute('x', String(box.x + box.width - triggerSize));
+    host?.setAttribute('y', String(box.y));
+    button.setAttribute('aria-label', `Go to ${title} source`);
+  }
+
   function handleTriggerClick(event: MouseEvent): void {
+    const sourceTarget = event.target instanceof Element
+      ? event.target.closest<HTMLButtonElement>('[data-flow-source-participant-id]')
+      : null;
+    const participantId = sourceTarget?.getAttribute('data-flow-source-participant-id');
+    if (sourceTarget !== null && participantId !== null && participantId !== undefined) {
+      event.preventDefault();
+      event.stopPropagation();
+      const declaration = sequenceFlow?.participants.find(({ id }) => id === participantId)?.declaration;
+      if (declaration !== undefined && declarationNavigationAvailable) {
+        onOpenDeclaration({ source: declaration.sourceName, line: declaration.line, column: declaration.column });
+      }
+      return;
+    }
     const target = event.target instanceof Element
       ? event.target.closest<HTMLButtonElement>('[data-diagram-element-id]')
       : null;
@@ -235,6 +318,7 @@
   function removeTriggers(): void {
     for (const host of svgHost?.querySelectorAll('[data-diagram-quick-action-host]') ?? []) host.remove();
     triggerButtons.clear();
+    sequenceSourceButtons.clear();
   }
 
   function toggleMenu(event: MouseEvent, elementId: string, button: HTMLButtonElement): void {
@@ -460,6 +544,10 @@
     color: #ffb74d;
   }
 
+  :global(.archinsight-flow-source-trigger) {
+    position: relative;
+  }
+
   .radial-menu {
     position: absolute;
     z-index: 7;
@@ -487,7 +575,8 @@
     cursor: not-allowed;
   }
 
-  .radial-label {
+  .radial-label,
+  :global(.archinsight-flow-source-label) {
     position: absolute;
     left: 50%;
     top: calc(100% + 3px);
@@ -505,7 +594,9 @@
   }
 
   .radial-item:hover .radial-label,
-  .radial-item:focus-visible .radial-label {
+  .radial-item:focus-visible .radial-label,
+  :global(.archinsight-flow-source-trigger:hover .archinsight-flow-source-label),
+  :global(.archinsight-flow-source-trigger:focus-visible .archinsight-flow-source-label) {
     opacity: 1;
   }
 </style>

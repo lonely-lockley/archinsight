@@ -51,6 +51,18 @@ system storefront
                 runtimeSummary = TypeScript
                 details = Handles requests
 `),
+  source("checkout-flow.ai", `
+flow checkout
+    name = Checkout
+    description = Checkout scenario
+
+import backend from context shop
+
+actor customer
+    name = Customer
+
+customer -> backend
+`),
 ];
 
 const snapshotBuild = buildLanguageSnapshotResultFromSources(sources, [coreLanguageSnapshot]);
@@ -60,6 +72,39 @@ assertNoErrors(result.diagnostics);
 
 const structure = buildProjectStructure(result);
 assert.equal(structure.schemaVersion, "project-structure.v1");
+assert.deepEqual(structure.flows, [{
+  id: "checkout",
+  kind: "flow",
+  constructor: "flow",
+  type: "Flow",
+  source: "checkout-flow.ai",
+  line: 1,
+  column: 1,
+  documentation: { header: "Checkout", body: "Checkout scenario" },
+  children: [
+    {
+      id: "backend",
+      kind: "import",
+      constructor: "import",
+      type: "Service",
+      source: "checkout-flow.ai",
+      line: 5,
+      column: 8,
+      documentation: { header: "Backend" },
+      children: [],
+    },
+    {
+      id: "customer",
+      kind: "element",
+      constructor: "actor",
+      type: "Actor",
+      source: "checkout-flow.ai",
+      line: 7,
+      column: 1,
+      children: [],
+    },
+  ],
+}]);
 assert(structure.contexts.some((context) => context.synthetic === true));
 
 const visibleStructure = filterProjectStructure(structure, { includeSyntheticContexts: false });

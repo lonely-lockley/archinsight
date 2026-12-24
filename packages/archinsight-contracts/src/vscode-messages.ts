@@ -4,6 +4,9 @@ import {
   type CompletionDocumentation,
   type CompletionKind,
   type DiagramQuickActionMetadata,
+  type FlowSequenceDiagram,
+  type FlowSequenceBodyItem,
+  type FlowInfrastructureImpactMetadata,
   type LanguageSnapshot,
   type QueryParameterValue,
   type QueryTableResult
@@ -66,6 +69,8 @@ export type WebviewPreviewState = {
   queryResult?: QueryTableResult;
   parameters?: Readonly<Record<string, QueryParameterValue>>;
   quickActionMetadata?: DiagramQuickActionMetadata;
+  flowDiagrams?: readonly FlowSequenceDiagram[];
+  infrastructureFlowImpacts?: FlowInfrastructureImpactMetadata;
   diagramNotice?: DiagramNotice;
 };
 
@@ -129,7 +134,11 @@ export type WorkbenchWebviewToHostMessage =
   | { command: 'render'; view: BuiltinDiagramView; query: string; parameters?: Readonly<Record<string, QueryParameterValue>> }
   | { command: 'selectDeploymentEnvironment' }
   | { command: 'refresh' }
-  | { command: 'download'; kind: 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json' }
+  | {
+    command: 'download';
+    kind: 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json';
+    diagram?: { fileName: string; svg: string };
+  }
   | { command: 'editQuery'; view: BuiltinDiagramView; query: string }
   | { command: 'png'; dataUrl: string }
   | { command: 'complete'; requestId: number; sourceName: string; source: string; cursorOffset: number }
@@ -216,7 +225,17 @@ export function parseWorkbenchWebviewToHostMessage(value: unknown): WorkbenchWeb
     case 'download': {
       const kind = string(input.kind, 'kind');
       if (!['source', 'svg', 'png', 'dot', 'csv', 'json'].includes(kind)) throw new ContractValidationError('download kind is invalid');
-      return { command: 'download', kind: kind as 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json' };
+      const diagram = input.diagram === undefined ? undefined : record(input.diagram, 'diagram');
+      return {
+        command: 'download',
+        kind: kind as 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json',
+        ...(diagram === undefined ? {} : {
+          diagram: {
+            fileName: string(diagram.fileName, 'diagram.fileName'),
+            svg: string(diagram.svg, 'diagram.svg')
+          }
+        })
+      };
     }
     case 'png': return { command: 'png', dataUrl: string(input.dataUrl, 'dataUrl') };
     case 'complete': return {
@@ -340,8 +359,174 @@ function previewState(value: unknown): WebviewPreviewState {
     ...(input.queryResult === undefined ? {} : { queryResult: queryTableResult(input.queryResult) }),
     ...(input.parameters === undefined ? {} : { parameters: queryParameters(input.parameters) }),
     ...(input.quickActionMetadata === undefined ? {} : { quickActionMetadata: quickActionMetadata(input.quickActionMetadata) }),
+    ...(input.flowDiagrams === undefined ? {} : { flowDiagrams: flowSequenceDiagrams(input.flowDiagrams) }),
+    ...(input.infrastructureFlowImpacts === undefined ? {} : { infrastructureFlowImpacts: flowInfrastructureImpacts(input.infrastructureFlowImpacts) }),
     ...(input.diagramNotice === undefined ? {} : { diagramNotice: diagramNotice(input.diagramNotice) })
   };
+}
+
+function flowSequenceDiagrams(value: unknown): readonly FlowSequenceDiagram[] {
+  return array(value, 'preview.flowDiagrams').map((item, index) => {
+    const label = `preview.flowDiagrams[${index}]`;
+    const input = record(item, label);
+    return {
+      id: string(input.id, `${label}.id`),
+      title: string(input.title, `${label}.title`),
+      ...(input.description === undefined ? {} : { description: string(input.description, `${label}.description`) }),
+      sourceIdentity: string(input.sourceIdentity, `${label}.sourceIdentity`),
+      ...(input.declaration === undefined ? {} : { declaration: sourceLocation(input.declaration, `${label}.declaration`) }),
+      participants: array(input.participants, `${label}.participants`).map((participant, participantIndex) => {
+        const participantLabel = `${label}.participants[${participantIndex}]`;
+        const value = record(participant, participantLabel);
+        const kind = string(value.kind, `${participantLabel}.kind`);
+        if (kind !== 'imported' && kind !== 'local' && kind !== 'deployment-use' && kind !== 'unresolved') {
+          throw new ContractValidationError(`${participantLabel}.kind is invalid`);
+        }
+        return {
+          id: string(value.id, `${participantLabel}.id`),
+          localId: string(value.localId, `${participantLabel}.localId`),
+          label: string(value.label, `${participantLabel}.label`),
+          kind,
+          type: string(value.type, `${participantLabel}.type`),
+          ...(value.elementId === undefined ? {} : { elementId: string(value.elementId, `${participantLabel}.elementId`) }),
+          ...(value.declaration === undefined ? {} : { declaration: sourceLocation(value.declaration, `${participantLabel}.declaration`) }),
+          attributes: stringArrayRecord(value.attributes, `${participantLabel}.attributes`),
+        };
+      }),
+      steps: array(input.steps, `${label}.steps`).map((step, stepIndex) => {
+        const stepLabel = `${label}.steps[${stepIndex}]`;
+        const value = record(step, stepLabel);
+        const traversalDirection = string(value.traversalDirection, `${stepLabel}.traversalDirection`);
+        const conformance = string(value.conformance, `${stepLabel}.conformance`);
+        if (traversalDirection !== 'forward' && traversalDirection !== 'reverse') {
+          throw new ContractValidationError(`${stepLabel}.traversalDirection is invalid`);
+        }
+        if (conformance !== 'matched' && conformance !== 'ambiguous' && conformance !== 'missing'
+          && conformance !== 'deployment'
+          && conformance !== 'local' && conformance !== 'unresolved') {
+          throw new ContractValidationError(`${stepLabel}.conformance is invalid`);
+        }
+        return {
+          id: string(value.id, `${stepLabel}.id`),
+          ordinal: number(value.ordinal, `${stepLabel}.ordinal`),
+          source: string(value.source, `${stepLabel}.source`),
+          target: string(value.target, `${stepLabel}.target`),
+          label: string(value.label, `${stepLabel}.label`),
+          ...(value.codeSymbol === undefined ? {} : { codeSymbol: string(value.codeSymbol, `${stepLabel}.codeSymbol`) }),
+          ...(value.codeSource === undefined ? {} : { codeSource: string(value.codeSource, `${stepLabel}.codeSource`) }),
+          ...(value.description === undefined ? {} : { description: string(value.description, `${stepLabel}.description`) }),
+          type: string(value.type, `${stepLabel}.type`),
+          operator: string(value.operator, `${stepLabel}.operator`),
+          authoredOperator: string(value.authoredOperator, `${stepLabel}.authoredOperator`),
+          traversalDirection,
+          asynchronous: boolean(value.asynchronous, `${stepLabel}.asynchronous`),
+          conformance,
+          matchedEdgeIds: array(value.matchedEdgeIds, `${stepLabel}.matchedEdgeIds`).map((edgeId, edgeIndex) => string(edgeId, `${stepLabel}.matchedEdgeIds[${edgeIndex}]`)),
+          ...(value.declaration === undefined ? {} : { declaration: sourceLocation(value.declaration, `${stepLabel}.declaration`) }),
+          attributes: stringArrayRecord(value.attributes, `${stepLabel}.attributes`),
+        };
+      }),
+      ...(input.body === undefined ? {} : { body: flowSequenceBody(input.body, `${label}.body`) }),
+    };
+  });
+}
+
+function flowSequenceBody(value: unknown, label: string): readonly FlowSequenceBodyItem[] {
+  return array(value, label).map((item, index): FlowSequenceBodyItem => {
+    const itemLabel = `${label}[${index}]`;
+    const input = record(item, itemLabel);
+    const kind = string(input.kind, `${itemLabel}.kind`);
+    if (kind === 'interaction') {
+      return { kind, stepId: string(input.stepId, `${itemLabel}.stepId`) };
+    }
+    if (kind === 'group' || kind === 'loop') {
+      return {
+        kind,
+        id: string(input.id, `${itemLabel}.id`),
+        label: string(input.label, `${itemLabel}.label`),
+        body: flowSequenceBody(input.body, `${itemLabel}.body`),
+      };
+    }
+    if (kind === 'condition') {
+      return {
+        kind,
+        id: string(input.id, `${itemLabel}.id`),
+        branches: array(input.branches, `${itemLabel}.branches`).map((branch, branchIndex) => {
+          const branchLabel = `${itemLabel}.branches[${branchIndex}]`;
+          const parsed = record(branch, branchLabel);
+          const branchKind = string(parsed.kind, `${branchLabel}.kind`);
+          if (branchKind !== 'if' && branchKind !== 'else-if' && branchKind !== 'else') {
+            throw new ContractValidationError(`${branchLabel}.kind is invalid`);
+          }
+          return {
+            kind: branchKind,
+            id: string(parsed.id, `${branchLabel}.id`),
+            label: string(parsed.label, `${branchLabel}.label`),
+            body: flowSequenceBody(parsed.body, `${branchLabel}.body`),
+          };
+        }),
+      };
+    }
+    if (kind === 'reference') {
+      return {
+        kind,
+        id: string(input.id, `${itemLabel}.id`),
+        targetFlowId: string(input.targetFlowId, `${itemLabel}.targetFlowId`),
+        title: string(input.title, `${itemLabel}.title`),
+        resolved: boolean(input.resolved, `${itemLabel}.resolved`),
+        ...(input.declaration === undefined ? {} : { declaration: sourceLocation(input.declaration, `${itemLabel}.declaration`) }),
+      };
+    }
+    throw new ContractValidationError(`${itemLabel}.kind is invalid`);
+  });
+}
+
+function sourceLocation(value: unknown, label: string): import('@insight/language').SourceLocation {
+  const input = record(value, label);
+  return {
+    sourceName: string(input.sourceName, `${label}.sourceName`),
+    line: number(input.line, `${label}.line`),
+    column: number(input.column, `${label}.column`),
+    ...(input.endLine === undefined ? {} : { endLine: number(input.endLine, `${label}.endLine`) }),
+    ...(input.endColumn === undefined ? {} : { endColumn: number(input.endColumn, `${label}.endColumn`) }),
+  };
+}
+
+function flowInfrastructureImpacts(value: unknown): FlowInfrastructureImpactMetadata {
+  const input = record(value, 'preview.infrastructureFlowImpacts');
+  return Object.fromEntries(Object.entries(input).map(([infrastructureId, impacts]) => [
+    infrastructureId,
+    array(impacts, `preview.infrastructureFlowImpacts.${infrastructureId}`).map((impact, index) => {
+      const label = `preview.infrastructureFlowImpacts.${infrastructureId}[${index}]`;
+      const item = record(impact, label);
+      return {
+        infrastructureId: string(item.infrastructureId, `${label}.infrastructureId`),
+        flowId: string(item.flowId, `${label}.flowId`),
+        title: string(item.title, `${label}.title`),
+        sourceIdentity: string(item.sourceIdentity, `${label}.sourceIdentity`),
+        ...(item.environment === undefined ? {} : { environment: string(item.environment, `${label}.environment`) }),
+        ordinals: array(item.ordinals, `${label}.ordinals`).map((ordinal, ordinalIndex) => number(ordinal, `${label}.ordinals[${ordinalIndex}]`)),
+        kinds: array(item.kinds, `${label}.kinds`).map((kind, kindIndex) => {
+          const parsed = string(kind, `${label}.kinds[${kindIndex}]`);
+          if (parsed !== 'placement' && parsed !== 'use' && parsed !== 'route') {
+            throw new ContractValidationError(`${label}.kinds[${kindIndex}] is invalid`);
+          }
+          return parsed;
+        }),
+        evidencePaths: array(item.evidencePaths, `${label}.evidencePaths`).map((path, pathIndex) =>
+          array(path, `${label}.evidencePaths[${pathIndex}]`).map((entry, entryIndex) => string(entry, `${label}.evidencePaths[${pathIndex}][${entryIndex}]`))
+        ),
+      };
+    }),
+  ]));
+}
+
+function stringArrayRecord(value: unknown, label: string): Readonly<Record<string, readonly string[]>> {
+  const input = record(value, label);
+  return Object.fromEntries(Object.entries(input).map(([key, item]) => [
+    key,
+    array(item, `${label}.${key}`).map((entry, index) => string(entry, `${label}.${key}[${index}]`)),
+  ]));
 }
 
 function diagramNotice(value: unknown): DiagramNotice {

@@ -301,7 +301,7 @@ Archinsight does not infer local-first, nearest-region, macro-region, or global-
 
 ### Asynchronous route
 
-`$from` always means the input of the current section, even when it appears on the right. This allows a consumer-owned asynchronous relationship to describe producer-to-broker-to-consumer flow:
+`$from` always means the input of the current section, even when it appears on the right. This allows a consumer-owned asynchronous relationship to describe producer-to-broker-to-consumer data movement:
 
 ```insight
 route events

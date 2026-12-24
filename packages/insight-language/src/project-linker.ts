@@ -4,8 +4,14 @@ import type {
   LinkedContext,
   LinkedEdge,
   LinkedElement,
+  LinkedDeploymentUse,
   LinkedAnnotation,
   LinkedImport,
+  LinkedFlow,
+  LinkedFlowBodyItem,
+  LinkedFlowInteraction,
+  LinkedFlowParticipant,
+  FlowEdgeParticipation,
   LinkProjectRequest,
   LinkProjectResult,
   ConstructorDefinition,
@@ -30,9 +36,11 @@ import {
 } from "./document-aggregate.js";
 import { IndexedGraph } from "./indexed-graph.js";
 import { linkedEdgeId } from "./linked-edge-id.js";
+import { linkedOpaqueId } from "./linked-edge-id.js";
 import { isOperatorInvocation, operatorInvocationDiagnostic, readOperatorInvocation } from "./operator-invocation.js";
 import { syntheticLinkedLocalId } from "./linked-identity.js";
 import { buildIndexedGraph } from "./linked-project-index.js";
+import { buildFlowDeploymentIndexes } from "./flow-deployment-index.js";
 import { buildPresentationIndex } from "./presentation-resolver.js";
 import {
   CORE_EDGE_IMPLEMENTATION,
@@ -86,6 +94,118 @@ export interface ParsedDocument {
   readonly edges: readonly ParsedEdge[];
   readonly extensions: readonly ParsedExtension[];
   readonly diagnostics: readonly LanguageDiagnostic[];
+  readonly flow?: ParsedFlow;
+}
+
+interface ParsedFlow {
+  readonly id: string;
+  readonly sourceName: string;
+  readonly scalarAttributes: Record<string, string>;
+  readonly scalarAttributePositions: Record<string, SourcePosition>;
+  readonly assignedScalarAttributes: Set<string>;
+  readonly participants: ParsedFlowParticipant[];
+  readonly bindings: ParsedFlowBinding[];
+  readonly interactions: ParsedFlowInteraction[];
+  readonly body: ParsedFlowBodyItem[];
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+}
+
+interface ParsedFlowBinding {
+  readonly selector: string;
+  readonly ownerAlias: string;
+  readonly localId: string;
+  readonly selectorPosition: SourcePosition;
+  readonly ownerPosition: SourcePosition;
+  readonly localPosition: SourcePosition;
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+}
+
+interface ParsedFlowParticipant {
+  readonly localId: string;
+  readonly type: string;
+  readonly constructor: string;
+  readonly scalarAttributes: Record<string, string>;
+  readonly scalarAttributePositions: Record<string, SourcePosition>;
+  readonly assignedScalarAttributes: Set<string>;
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+  readonly idLine: number;
+  readonly idColumn: number;
+  readonly idEndLine?: number;
+  readonly idEndColumn?: number;
+}
+
+interface ParsedFlowInteraction {
+  readonly leftId: string;
+  readonly rightId: string;
+  readonly operator: string;
+  readonly authoredOperator: string;
+  readonly traversalDirection: "forward" | "reverse";
+  readonly scalarAttributes: Record<string, string>;
+  readonly scalarAttributePositions: Record<string, SourcePosition>;
+  readonly assignedScalarAttributes: Set<string>;
+  readonly leftPosition: SourcePosition;
+  readonly rightPosition: SourcePosition;
+  readonly headerPosition: SourcePosition;
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+}
+
+type ParsedFlowBodyItem =
+  | { readonly kind: "interaction"; readonly interaction: ParsedFlowInteraction }
+  | ParsedFlowGroup
+  | ParsedFlowLoop
+  | ParsedFlowCondition
+  | ParsedFlowReference;
+
+interface ParsedFlowBlock {
+  readonly label: string;
+  readonly body: readonly ParsedFlowBodyItem[];
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+}
+
+interface ParsedFlowGroup extends ParsedFlowBlock {
+  readonly kind: "group";
+}
+
+interface ParsedFlowLoop extends ParsedFlowBlock {
+  readonly kind: "loop";
+}
+
+interface ParsedFlowConditionBranch extends ParsedFlowBlock {
+  readonly kind: "if" | "else-if" | "else";
+}
+
+interface ParsedFlowCondition {
+  readonly kind: "condition";
+  readonly branches: readonly ParsedFlowConditionBranch[];
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
+}
+
+interface ParsedFlowReference {
+  readonly kind: "reference";
+  readonly targetFlowId: string;
+  readonly targetPosition: SourcePosition;
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
 }
 
 interface ParsedContext {
@@ -122,6 +242,7 @@ export interface ParsedElement {
   readonly localId: string;
   sharedInfrastructureOwners?: string[];
   deploymentUseNames?: readonly string[];
+  deploymentUses?: readonly LinkedDeploymentUse[];
   slotName?: string;
   readonly type: string;
   readonly constructor: string;
@@ -253,6 +374,7 @@ interface MutableParsedDocument {
   readonly extensions: ParsedExtension[];
   readonly diagnostics: LanguageDiagnostic[];
   readonly operatorImplementations: OperatorImplementationRegistry;
+  flow?: ParsedFlow;
 }
 
 interface PendingListInvocation {
@@ -654,9 +776,6 @@ function resolveDeploymentStage(workspace: LinkingWorkspace): void {
     if (Object.keys(computedSemanticAttributeNames).length > 0) {
       computedElementSemanticAttributeNames.set(element.id, computedSemanticAttributeNames);
     }
-    if (application.uses.length) {
-      element.deploymentUseNames = shareableNames(deploymentContext.bindingsByOwner.get(element.id) ?? []);
-    }
     resolvedElementAttributes.set(
       element.id,
       mergeResolvedReferenceAttributes(resolvedElementAttributes.get(element.id) ?? {}, {
@@ -667,6 +786,12 @@ function resolveDeploymentStage(workspace: LinkingWorkspace): void {
     );
   }
   for (const { owner, action } of deploymentContext.pendingShares) resolveSharedUse(owner, action, workspace);
+  for (const element of elements) {
+    const bindings = deploymentContext.bindingsByOwner.get(element.id) ?? [];
+    if (bindings.length === 0) continue;
+    element.deploymentUseNames = shareableNames(bindings);
+    element.deploymentUses = bindings.map(linkedDeploymentUse);
+  }
 }
 
 // A system and its containers are alternative physical owners. Check the
@@ -716,6 +841,24 @@ function shareableNames(bindings: readonly DeploymentUse[]): string[] {
   return [...names].filter((name) => !ambiguous.has(name));
 }
 
+function deploymentUseNames(binding: DeploymentUse): readonly string[] {
+  const alias = binding.action.alias?.id;
+  return alias && alias !== binding.action.targetId
+    ? [alias, binding.action.targetId]
+    : [binding.action.targetId];
+}
+
+function linkedDeploymentUse(binding: DeploymentUse): LinkedDeploymentUse {
+  return {
+    names: deploymentUseNames(binding),
+    infrastructureId: binding.element.id,
+    ...(binding.deploymentId === undefined ? {} : { deploymentId: binding.deploymentId }),
+    ...(binding.element.infrastructureEnvironment === undefined
+      ? {}
+      : { environment: binding.element.infrastructureEnvironment }),
+  };
+}
+
 function shareDeployments(element: ParsedElement, context: DeploymentExpansionContext): readonly ParsedElement[] {
   const deployments = context.effectiveDeploymentsByElementId.get(element.id);
   if (deployments?.length) return deployments;
@@ -757,6 +900,7 @@ function resolveSharedUse(consumer: ParsedElement, action: ParsedDeploymentActio
   }
   const concrete = byPlacement.get(undefined) ?? [];
   const shared: ResolvedReferenceValue[] = [];
+  const sharedBindings: DeploymentUse[] = [];
   for (const placement of placements) {
     if (!providerPlacements.has(placement.id)) {
       report(`Owner '${reference.id}' is not deployed in '${placement.id}'`, true);
@@ -773,7 +917,9 @@ function resolveSharedUse(consumer: ParsedElement, action: ParsedDeploymentActio
       report(`Operator '${action.operator}' cannot share '${action.targetId}' of type '${use.element.type}'`);
       continue;
     }
-    shared.push(resolvedValueForDeploymentUse({ ...use, action, deploymentId: placement.id }));
+    const sharedUse = { ...use, action, deploymentId: placement.id };
+    shared.push(resolvedValueForDeploymentUse(sharedUse));
+    sharedBindings.push(sharedUse);
   }
   if (!shared.length) return;
   const capability = ATTRIBUTE_CAPABILITIES.infrastructureUses;
@@ -783,6 +929,9 @@ function resolveSharedUse(consumer: ParsedElement, action: ParsedDeploymentActio
   workspace.computedElementSemanticAttributeNames.set(consumer.id, {
     ...workspace.computedElementSemanticAttributeNames.get(consumer.id), [capability]: attribute });
   workspace.deployedElementIds.add(consumer.id);
+  const bindings = context.bindingsByOwner.get(consumer.id) ?? [];
+  bindings.push(...sharedBindings);
+  context.bindingsByOwner.set(consumer.id, bindings);
 }
 
 function materializeLogicalRelationshipsStage(workspace: LinkingWorkspace): void {
@@ -882,6 +1031,7 @@ function materializeLogicalRelationshipsStage(workspace: LinkingWorkspace): void
         projectionOrigin: {
           source: edge.source,
           target: target.id,
+          logicalEdgeId: materialized.edge.id,
           sourceIdentity: materialized.edge.sourceIdentity,
           ...(materialized.edge.declaration === undefined ? {} : { declaration: materialized.edge.declaration }),
         },
@@ -973,6 +1123,7 @@ function completeLinkingPipeline(
   );
   measureLinkPhase(profiler, "link.complete.resolve-context-attributes", () => {
     for (const document of documents) {
+      if (document.flow !== undefined) continue;
       resolveAttributes(
         { sourceName: document.sourceName, ...document.context },
         document.context.type,
@@ -990,7 +1141,7 @@ function completeLinkingPipeline(
     }
   });
   const contexts: LinkedContext[] = measureLinkPhase(profiler, "link.complete.context-snapshots", () =>
-    documents.map((document) => {
+    documents.filter((document) => document.flow === undefined).map((document) => {
       const root = document.documentRoot ?? document.context;
       return {
         id: document.context.id,
@@ -1025,6 +1176,12 @@ function completeLinkingPipeline(
       }),
     }))
   );
+  const { flows, participationsByEdge } = measureLinkPhase(profiler, "link.complete.flows", () =>
+    linkFlows(documents, linkedImports, linkedElements, linkedEdges, typeSystem, diagnostics)
+  );
+  const deploymentFlowIndexes = measureLinkPhase(profiler, "link.complete.flow-deployment-indexes", () =>
+    buildFlowDeploymentIndexes(contexts, linkedElements, linkedEdges, flows)
+  );
   return {
     diagnostics,
     graph,
@@ -1033,10 +1190,657 @@ function completeLinkingPipeline(
     elements: linkedElements,
     imports: linkedImports,
     edges: linkedEdges,
+    flows,
+    flowParticipationsByEdge: participationsByEdge,
+    flowDeploymentEdges: deploymentFlowIndexes.deploymentEdges,
+    flowParticipationsByDeploymentEdge: deploymentFlowIndexes.participationsByDeploymentEdge,
+    flowExposuresByInfrastructure: deploymentFlowIndexes.exposuresByInfrastructure,
+    flowRealizationsByFlow: deploymentFlowIndexes.realizationsByFlow,
     tabRoots,
     duplicateEdges,
     presentations,
   };
+}
+
+interface ResolvedFlowEndpoint {
+  readonly id: string;
+  readonly type: string;
+  readonly kind: "imported" | "local" | "deployment-use" | "unresolved";
+}
+
+function linkFlows(
+  documents: readonly ParsedDocument[],
+  imports: readonly LinkedImport[],
+  elements: readonly LinkedElement[],
+  edges: readonly LinkedEdge[],
+  typeSystem: TypeSystem,
+  diagnostics: LanguageDiagnostic[],
+): { readonly flows: readonly LinkedFlow[]; readonly participationsByEdge: Readonly<Record<string, readonly FlowEdgeParticipation[]>> } {
+  const elementsById = new Map(elements.map((element) => [element.id, element]));
+  const comparableElementIds = buildComparableElementIds(elementsById);
+  const flowEdgesByOperatorAndSource = buildFlowEdgeIndex(edges, typeSystem);
+  const importsBySource = new Map<string, LinkedImport[]>();
+  for (const item of imports) {
+    const sourceImports = importsBySource.get(item.sourceIdentity) ?? [];
+    sourceImports.push(item);
+    importsBySource.set(item.sourceIdentity, sourceImports);
+  }
+  const flowIds = new Map<string, ParsedFlow>();
+  const flows: LinkedFlow[] = [];
+  const participations = new Map<string, FlowEdgeParticipation[]>();
+  for (const document of documents) {
+    const parsed = document.flow;
+    if (parsed === undefined) continue;
+    const previous = flowIds.get(parsed.id);
+    if (previous !== undefined) {
+      diagnostics.push({
+        code: "FLOW_ALREADY_DECLARED",
+        message: `Flow '${parsed.id}' is already declared in '${previous.sourceName}'`,
+        sourceName: parsed.sourceName,
+        ...diagnosticPosition(parsed),
+      });
+    } else {
+      flowIds.set(parsed.id, parsed);
+    }
+  }
+  validateReciprocalFlowReferences(flowIds, diagnostics);
+  for (const document of documents) {
+    const parsed = document.flow;
+    if (parsed === undefined) continue;
+    const flowType = typeSystem.findConstructor("flow", NOTHING)?.ownerType ?? "Flow";
+    validateFlowScalarAttributes(parsed, flowType, parsed.scalarAttributes, typeSystem, diagnostics);
+    const participantMap = new Map<string, ResolvedFlowEndpoint>();
+    const participants: LinkedFlowParticipant[] = [];
+    for (const item of importsBySource.get(parsed.sourceName) ?? []) {
+      const element = elementsById.get(item.target);
+      if (participantMap.has(item.alias)) {
+        diagnostics.push({
+          code: "FLOW_PARTICIPANT_ALREADY_DECLARED",
+          message: `Flow participant '${item.alias}' is already declared`,
+          sourceName: parsed.sourceName,
+          ...diagnosticPosition(item.declaration ?? parsed),
+        });
+        continue;
+      }
+      const validParticipant = element !== undefined
+        && typeSystem.typeHasCapability(element.type, TYPE_CAPABILITIES.flowParticipant);
+      if (element !== undefined && !validParticipant) {
+        diagnostics.push({
+          code: "FLOW_PARTICIPANT_TYPE_INVALID",
+          message: `Imported element '${item.alias}' of type '${element.type}' is not a C1-C3 flow participant`,
+          sourceName: parsed.sourceName,
+          ...diagnosticPosition(item.declaration ?? parsed),
+        });
+      }
+      const endpoint: ResolvedFlowEndpoint = {
+        id: item.target,
+        type: element?.type ?? ELEMENT_TYPE,
+        kind: validParticipant ? "imported" : "unresolved",
+      };
+      participantMap.set(item.alias, endpoint);
+      participants.push({
+        id: item.target,
+        localId: item.alias,
+        kind: "imported",
+        elementId: item.target,
+        type: endpoint.type,
+        constructor: element?.constructor ?? "import",
+        sourceIdentity: parsed.sourceName,
+        ...(item.declaration === undefined ? {} : { declaration: item.declaration }),
+        attributes: element?.attributes ?? {},
+      });
+    }
+    for (const binding of parsed.bindings) {
+      if (participantMap.has(binding.localId)) {
+        diagnostics.push({
+          code: "FLOW_PARTICIPANT_ALREADY_DECLARED",
+          message: `Flow participant '${binding.localId}' is already declared`,
+          sourceName: parsed.sourceName,
+          ...binding.localPosition,
+        });
+        continue;
+      }
+      const ownerEndpoint = participantMap.get(binding.ownerAlias);
+      const owner = ownerEndpoint?.kind === "imported" ? elementsById.get(ownerEndpoint.id) : undefined;
+      if (owner === undefined) {
+        diagnostics.push({
+          code: "FLOW_BIND_OWNER_NOT_IMPORTED",
+          message: `Flow binding owner '${binding.ownerAlias}' must be an imported C element`,
+          sourceName: parsed.sourceName,
+          ...binding.ownerPosition,
+        });
+      }
+      const matchingUses = owner?.deploymentUses?.filter((use) => use.names.includes(binding.selector)) ?? [];
+      const ambiguousScopes = new Map<string, number>();
+      for (const use of matchingUses) {
+        const scope = use.environment ?? use.deploymentId ?? "";
+        ambiguousScopes.set(scope, (ambiguousScopes.get(scope) ?? 0) + 1);
+      }
+      const ambiguous = [...ambiguousScopes.values()].some((count) => count > 1);
+      if (owner !== undefined && matchingUses.length === 0) {
+        diagnostics.push({
+          code: "FLOW_BINDING_MISSING",
+          message: `Imported element '${binding.ownerAlias}' has no effective deployment use '${binding.selector}'`,
+          sourceName: parsed.sourceName,
+          ...binding.selectorPosition,
+        });
+      } else if (ambiguous) {
+        diagnostics.push({
+          code: "FLOW_BINDING_AMBIGUOUS",
+          message: `Deployment use '${binding.selector}' on '${binding.ownerAlias}' is ambiguous within an environment`,
+          sourceName: parsed.sourceName,
+          ...binding.selectorPosition,
+        });
+      }
+      const infrastructure = matchingUses
+        .map((use) => elementsById.get(use.infrastructureId))
+        .filter((element): element is LinkedElement => element !== undefined);
+      const types = unique(infrastructure.map((element) => element.type));
+      const endpointType = types.length === 1 ? types[0]! : ELEMENT_TYPE;
+      const id = linkedOpaqueId("flow-deployment-use", [parsed.sourceName, parsed.id, binding.localId]);
+      const valid = owner !== undefined && matchingUses.length > 0 && !ambiguous;
+      participantMap.set(binding.localId, {
+        id,
+        type: endpointType,
+        kind: valid ? "deployment-use" : "unresolved",
+      });
+      participants.push({
+        id,
+        localId: binding.localId,
+        kind: "deployment-use",
+        type: endpointType,
+        constructor: infrastructure.length === 1 ? infrastructure[0]!.constructor : "bind",
+        sourceIdentity: parsed.sourceName,
+        declaration: sourceLocation(parsed.sourceName, binding),
+        ...(owner === undefined ? {} : {
+          deploymentUse: {
+            ownerElementId: owner.id,
+            selector: binding.selector,
+            selectorDeclaration: sourceLocation(parsed.sourceName, binding.selectorPosition),
+          },
+        }),
+        attributes: infrastructure[0]?.attributes ?? { name: [binding.localId] },
+      });
+    }
+    for (const local of parsed.participants) {
+      if (participantMap.has(local.localId)) {
+        diagnostics.push({
+          code: "FLOW_PARTICIPANT_ALREADY_DECLARED",
+          message: `Flow participant '${local.localId}' conflicts with an import alias`,
+          sourceName: parsed.sourceName,
+          ...diagnosticPosition(local),
+        });
+        continue;
+      }
+      validateFlowScalarAttributes(
+        { ...local, sourceName: parsed.sourceName },
+        local.type,
+        local.scalarAttributes,
+        typeSystem,
+        diagnostics,
+      );
+      const id = linkedOpaqueId("flow-participant", [parsed.sourceName, parsed.id, local.localId]);
+      participantMap.set(local.localId, { id, type: local.type, kind: "local" });
+      participants.push({
+        id,
+        localId: local.localId,
+        kind: "local",
+        type: local.type,
+        constructor: local.constructor,
+        sourceIdentity: parsed.sourceName,
+        declaration: sourceLocation(parsed.sourceName, local),
+        attributes: scalarAttributeSnapshot(local.scalarAttributes),
+      });
+    }
+    const interactions: LinkedFlowInteraction[] = [];
+    const linkedInteractionByParsed = new Map<ParsedFlowInteraction, LinkedFlowInteraction>();
+    for (const [index, interaction] of parsed.interactions.entries()) {
+      const left = resolveFlowEndpoint(interaction.leftId, interaction.leftPosition, participantMap, parsed, diagnostics);
+      const right = resolveFlowEndpoint(interaction.rightId, interaction.rightPosition, participantMap, parsed, diagnostics);
+      const id = linkedOpaqueId("flow-interaction", [
+        "authored",
+        parsed.sourceName,
+        interaction.line,
+        interaction.column,
+        interaction.leftId,
+        interaction.authoredOperator,
+        interaction.rightId,
+      ]);
+      const logicalSource = left.id;
+      const logicalTarget = right.id;
+      const traversalSource = interaction.traversalDirection === "reverse" ? right.id : left.id;
+      const traversalTarget = interaction.traversalDirection === "reverse" ? left.id : right.id;
+      const local = left.kind === "local" || right.kind === "local";
+      const deployment = left.kind === "deployment-use" || right.kind === "deployment-use";
+      const unresolved = left.kind === "unresolved" || right.kind === "unresolved";
+      const operatorDefinition = deployment ? undefined : typeSystem.operatorConstructor(
+        interaction.operator,
+        left.type,
+        right.type,
+        "Wire",
+      );
+      if (!unresolved
+        && !deployment
+        && operatorDefinition === undefined
+        && typeSystem.hasOperatorConstructor(interaction.operator)) {
+        diagnostics.push({
+          code: "FLOW_OPERATOR_INCOMPATIBLE",
+          message: `Operator '${interaction.authoredOperator}' cannot connect '${left.type}' to '${right.type}' in a flow`,
+          sourceName: parsed.sourceName,
+          ...diagnosticPosition(interaction),
+        });
+      }
+      const interactionAttributes = {
+        ...(operatorDefinition?.defaults ?? {}),
+        ...interaction.scalarAttributes,
+      };
+      if (operatorDefinition !== undefined) {
+        validateFlowScalarAttributes(
+          { ...interaction, sourceName: parsed.sourceName },
+          operatorDefinition.ownerType,
+          interactionAttributes,
+          typeSystem,
+          diagnostics,
+        );
+      }
+      const candidateEdges = local || deployment || unresolved
+        ? []
+        : compatibleFlowEdges(
+          left.id,
+          right.id,
+          interaction,
+          flowEdgesByOperatorAndSource,
+          comparableElementIds,
+          elementsById,
+        );
+      const conformance = unresolved
+        ? "unresolved" as const
+        : deployment
+          ? "deployment" as const
+        : local
+          ? "local" as const
+          : candidateEdges.length === 0
+            ? "missing" as const
+            : "matched" as const;
+      if (deployment && left.kind === "deployment-use" && right.kind === "deployment-use") {
+        diagnostics.push({
+          code: "FLOW_BINDING_INTERACTION_INVALID",
+          message: "A flow interaction cannot connect two bound deployment uses",
+          sourceName: parsed.sourceName,
+          ...interaction.headerPosition,
+        });
+      } else if (conformance === "missing") {
+        diagnostics.push({
+          level: "WARNING",
+          code: "FLOW_WIRE_MISSING",
+          message: `Flow interaction '${interaction.leftId} ${interaction.authoredOperator} ${interaction.rightId}' has no compatible declared wire`,
+          sourceName: parsed.sourceName,
+          ...interaction.headerPosition,
+        });
+      }
+      const linked: LinkedFlowInteraction = {
+        id,
+        ordinal: index + 1,
+        left: left.id,
+        right: right.id,
+        authoredLeft: interaction.leftId,
+        authoredRight: interaction.rightId,
+        logicalSource,
+        logicalTarget,
+        traversalSource,
+        traversalTarget,
+        type: operatorDefinition?.ownerType ?? "Wire",
+        operator: interaction.operator,
+        authoredOperator: interaction.authoredOperator,
+        traversalDirection: interaction.traversalDirection,
+        sourceIdentity: parsed.sourceName,
+        declaration: sourceLocation(parsed.sourceName, interaction),
+        attributes: scalarAttributeSnapshot(interactionAttributes),
+        matchedEdgeIds: candidateEdges.map((edge) => edge.id),
+        conformance,
+      };
+      interactions.push(linked);
+      linkedInteractionByParsed.set(interaction, linked);
+      if (conformance === "matched") {
+        for (const edge of candidateEdges) {
+          const values = participations.get(edge.id) ?? [];
+          values.push({
+            flowId: parsed.id,
+            interactionId: id,
+            ordinal: linked.ordinal,
+            traversalDirection: linked.traversalDirection,
+          });
+          participations.set(edge.id, values);
+        }
+      }
+    }
+    flows.push({
+      id: parsed.id,
+      sourceIdentity: parsed.sourceName,
+      declaration: sourceLocation(parsed.sourceName, parsed),
+      attributes: scalarAttributeSnapshot(parsed.scalarAttributes),
+      participants,
+      interactions,
+      body: linkFlowBody(parsed.body, parsed, linkedInteractionByParsed, flowIds, diagnostics),
+    });
+  }
+  return {
+    flows,
+    participationsByEdge: Object.fromEntries([...participations].map(([edgeId, values]) => [edgeId, values])),
+  };
+}
+
+function validateReciprocalFlowReferences(
+  flowsById: ReadonlyMap<string, ParsedFlow>,
+  diagnostics: LanguageDiagnostic[],
+): void {
+  const referencesByFlow = new Map<string, ReadonlyMap<string, ParsedFlowReference>>();
+  for (const flow of flowsById.values()) {
+    const references = new Map<string, ParsedFlowReference>();
+    visitParsedFlowReferences(flow.body, (reference) => {
+      if (!references.has(reference.targetFlowId)) references.set(reference.targetFlowId, reference);
+    });
+    referencesByFlow.set(flow.id, references);
+  }
+  for (const [flowId, references] of referencesByFlow) {
+    for (const [targetFlowId, reference] of references) {
+      if (targetFlowId === flowId || !flowsById.has(targetFlowId)) continue;
+      if (referencesByFlow.get(targetFlowId)?.has(flowId) === true) continue;
+      diagnostics.push({
+        code: "FLOW_REFERENCE_RECIPROCAL_MISSING",
+        message: `Referenced flow '${targetFlowId}' must declare a reciprocal ref to '${flowId}'`,
+        sourceName: flowsById.get(flowId)!.sourceName,
+        ...reference.targetPosition,
+      });
+    }
+  }
+}
+
+function visitParsedFlowReferences(
+  body: readonly ParsedFlowBodyItem[],
+  visit: (reference: ParsedFlowReference) => void,
+): void {
+  for (const item of body) {
+    if (item.kind === "reference") {
+      visit(item);
+    } else if (item.kind === "group" || item.kind === "loop") {
+      visitParsedFlowReferences(item.body, visit);
+    } else if (item.kind === "condition") {
+      for (const branch of item.branches) visitParsedFlowReferences(branch.body, visit);
+    }
+  }
+}
+
+function linkFlowBody(
+  body: readonly ParsedFlowBodyItem[],
+  owner: ParsedFlow,
+  interactions: ReadonlyMap<ParsedFlowInteraction, LinkedFlowInteraction>,
+  flowsById: ReadonlyMap<string, ParsedFlow>,
+  diagnostics: LanguageDiagnostic[],
+): readonly LinkedFlowBodyItem[] {
+  return body.flatMap((item): readonly LinkedFlowBodyItem[] => {
+    if (item.kind === "interaction") {
+      const linked = interactions.get(item.interaction);
+      return linked === undefined ? [] : [{ kind: "interaction", interactionId: linked.id }];
+    }
+    if (item.kind === "group" || item.kind === "loop") {
+      return [{
+        kind: item.kind,
+        id: linkedOpaqueId(`flow-${item.kind}`, [owner.sourceName, item.line, item.column, item.label]),
+        label: item.label,
+        body: linkFlowBody(item.body, owner, interactions, flowsById, diagnostics),
+        declaration: sourceLocation(owner.sourceName, item),
+      }];
+    }
+    if (item.kind === "condition") {
+      validateFlowCondition(item, owner, diagnostics);
+      return [{
+        kind: "condition",
+        id: linkedOpaqueId("flow-condition", [owner.sourceName, item.line, item.column]),
+        branches: item.branches.map((branch) => ({
+          kind: branch.kind,
+          id: linkedOpaqueId("flow-condition-branch", [owner.sourceName, branch.line, branch.column, branch.kind, branch.label]),
+          label: branch.label,
+          body: linkFlowBody(branch.body, owner, interactions, flowsById, diagnostics),
+          declaration: sourceLocation(owner.sourceName, branch),
+        })),
+        declaration: sourceLocation(owner.sourceName, item),
+      }];
+    }
+    const target = flowsById.get(item.targetFlowId);
+    if (target === undefined) {
+      diagnostics.push({
+        code: "FLOW_REFERENCE_NOT_FOUND",
+        message: `Referenced flow '${item.targetFlowId}' is not declared`,
+        sourceName: owner.sourceName,
+        ...item.targetPosition,
+      });
+    }
+    return [{
+      kind: "reference",
+      id: linkedOpaqueId("flow-reference", [owner.sourceName, item.line, item.column, item.targetFlowId]),
+      targetFlowId: item.targetFlowId,
+      ...(target === undefined ? {} : { targetSourceIdentity: target.sourceName }),
+      resolved: target !== undefined,
+      declaration: sourceLocation(owner.sourceName, item),
+    }];
+  });
+}
+
+function validateFlowCondition(
+  condition: ParsedFlowCondition,
+  owner: ParsedFlow,
+  diagnostics: LanguageDiagnostic[],
+): void {
+  if (condition.branches[0]?.kind !== "if") {
+    diagnostics.push({
+      code: "FLOW_CONDITION_IF_REQUIRED",
+      message: "A condition must start with an if branch",
+      sourceName: owner.sourceName,
+      ...diagnosticPosition(condition),
+    });
+  }
+  const elseIndex = condition.branches.findIndex(({ kind }) => kind === "else");
+  if (elseIndex >= 0 && elseIndex !== condition.branches.length - 1) {
+    diagnostics.push({
+      code: "FLOW_CONDITION_ELSE_MUST_BE_LAST",
+      message: "The else branch must be the last branch of a condition",
+      sourceName: owner.sourceName,
+      ...diagnosticPosition(condition.branches[elseIndex]!),
+    });
+  }
+  if (condition.branches.filter(({ kind }) => kind === "else").length > 1) {
+    diagnostics.push({
+      code: "FLOW_CONDITION_ELSE_REPEATED",
+      message: "A condition may contain at most one else branch",
+      sourceName: owner.sourceName,
+      ...diagnosticPosition(condition),
+    });
+  }
+}
+
+function resolveFlowEndpoint(
+  reference: string,
+  referencePosition: SourcePosition,
+  participants: ReadonlyMap<string, ResolvedFlowEndpoint>,
+  flow: ParsedFlow,
+  diagnostics: LanguageDiagnostic[],
+): ResolvedFlowEndpoint {
+  const participant = participants.get(reference);
+  if (participant !== undefined) return participant;
+  diagnostics.push({
+    code: "FLOW_PARTICIPANT_NOT_DECLARED",
+    message: `Flow participant '${reference}' is neither imported nor declared locally`,
+    sourceName: flow.sourceName,
+    ...diagnosticPosition(referencePosition),
+  });
+  return {
+    id: linkedOpaqueId("flow-unresolved-participant", [flow.sourceName, flow.id, reference]),
+    type: ELEMENT_TYPE,
+    kind: "unresolved",
+  };
+}
+
+function compatibleFlowEdges(
+  leftId: string,
+  rightId: string,
+  interaction: ParsedFlowInteraction,
+  edgesByOperatorAndSource: ReadonlyMap<string, ReadonlyMap<string, readonly LinkedEdge[]>>,
+  comparableElementIds: ReadonlyMap<string, ReadonlySet<string>>,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): readonly LinkedEdge[] {
+  const edgesBySource = edgesByOperatorAndSource.get(interaction.operator);
+  const comparableSources = comparableElementIds.get(leftId) ?? new Set([leftId]);
+  const comparableTargets = comparableElementIds.get(rightId) ?? new Set([rightId]);
+  const candidates = [...comparableSources].flatMap((source) => edgesBySource?.get(source) ?? [])
+    .filter((edge) => comparableTargets.has(edge.target))
+    .map((edge) => ({
+      edge,
+      distance: endpointProjectionDistance(leftId, edge.source, elementsById)
+        + endpointProjectionDistance(rightId, edge.target, elementsById),
+    }))
+    .filter((candidate) => Number.isFinite(candidate.distance))
+    .filter(({ edge }) => flowDiscriminatorsMatch(interaction.scalarAttributes, edge.attributes));
+  const minimum = Math.min(...candidates.map((candidate) => candidate.distance));
+  return candidates.filter((candidate) => candidate.distance === minimum).map((candidate) => candidate.edge);
+}
+
+function buildFlowEdgeIndex(
+  edges: readonly LinkedEdge[],
+  typeSystem: TypeSystem,
+): ReadonlyMap<string, ReadonlyMap<string, readonly LinkedEdge[]>> {
+  const result = new Map<string, Map<string, LinkedEdge[]>>();
+  for (const edge of edges) {
+    if (edge.projected === true || !typeSystem.isAssignable(edge.type, "Wire")) continue;
+    let edgesBySource = result.get(edge.operator);
+    if (edgesBySource === undefined) {
+      edgesBySource = new Map();
+      result.set(edge.operator, edgesBySource);
+    }
+    const sourceEdges = edgesBySource.get(edge.source) ?? [];
+    sourceEdges.push(edge);
+    edgesBySource.set(edge.source, sourceEdges);
+  }
+  return result;
+}
+
+function buildComparableElementIds(
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const result = new Map<string, Set<string>>();
+  const values = [...elementsById.values()];
+  for (const element of values) result.set(element.id, new Set([element.id]));
+  for (const element of values) {
+    const visited = new Set<string>();
+    let ancestor = element.parent === undefined ? undefined : elementsById.get(element.parent);
+    while (ancestor !== undefined && !visited.has(ancestor.id)) {
+      visited.add(ancestor.id);
+      result.get(element.id)!.add(ancestor.id);
+      result.get(ancestor.id)!.add(element.id);
+      ancestor = ancestor.parent === undefined ? undefined : elementsById.get(ancestor.parent);
+    }
+  }
+  return result;
+}
+
+function endpointProjectionDistance(
+  flowEndpoint: string,
+  wireEndpoint: string,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): number {
+  const upward = ancestorDistance(flowEndpoint, wireEndpoint, elementsById);
+  if (Number.isFinite(upward)) return upward;
+  return ancestorDistance(wireEndpoint, flowEndpoint, elementsById);
+}
+
+function ancestorDistance(
+  descendantId: string,
+  ancestorId: string,
+  elementsById: ReadonlyMap<string, LinkedElement>,
+): number {
+  let current = elementsById.get(descendantId);
+  let distance = 0;
+  const visited = new Set<string>();
+  while (current !== undefined && !visited.has(current.id)) {
+    if (current.id === ancestorId) return distance;
+    visited.add(current.id);
+    current = current.parent === undefined ? undefined : elementsById.get(current.parent);
+    distance++;
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
+function flowDiscriminatorsMatch(
+  flowAttributes: Readonly<Record<string, string>>,
+  edgeAttributes: Readonly<Record<string, readonly string[]>>,
+): boolean {
+  for (const name of ["call", "via"] as const) {
+    const expected = flowAttributes[name];
+    if (expected !== undefined && !edgeAttributes[name]?.includes(expected)) return false;
+  }
+  return true;
+}
+
+function scalarAttributeSnapshot(values: Readonly<Record<string, string>>): Readonly<Record<string, readonly string[]>> {
+  return Object.fromEntries(Object.entries(values).map(([name, value]) => [name, [value]]));
+}
+
+function validateFlowScalarAttributes(
+  owner: {
+    readonly sourceName: string;
+    readonly line: number;
+    readonly column: number;
+    readonly endLine?: number;
+    readonly endColumn?: number;
+    readonly scalarAttributePositions: Readonly<Record<string, SourcePosition>>;
+  },
+  ownerType: string,
+  values: Readonly<Record<string, string>>,
+  typeSystem: TypeSystem,
+  diagnostics: LanguageDiagnostic[],
+): void {
+  for (const attribute of typeSystem.attributes(ownerType).values()) {
+    if (attribute.required === true && values[attribute.name] === undefined) {
+      diagnostics.push({
+        code: "REQUIRED_ATTRIBUTE_MISSING",
+        message: `Required attribute '${attribute.name}' is missing on type '${ownerType}'`,
+        sourceName: owner.sourceName,
+        ...diagnosticPosition(owner),
+      });
+    }
+  }
+  for (const [name, value] of Object.entries(values)) {
+    const attribute = typeSystem.attribute(ownerType, name);
+    const attributePosition = owner.scalarAttributePositions[name] ?? owner;
+    if (attribute === undefined) {
+      diagnostics.push({
+        code: "ATTRIBUTE_NOT_DECLARED",
+        message: `Attribute '${name}' is not declared on type '${ownerType}'`,
+        sourceName: owner.sourceName,
+        ...diagnosticPosition(attributePosition),
+      });
+      continue;
+    }
+    if (attribute.type === "Text") continue;
+    const enumValues = typeSystem.enumValues(attribute.type);
+    if (enumValues.length > 0) {
+      if (!enumValues.includes(value)) {
+        diagnostics.push({
+          code: "ENUM_VALUE_NOT_DECLARED",
+          message: `Enum value '${value}' is not declared for type '${attribute.type}'`,
+          sourceName: owner.sourceName,
+          ...diagnosticPosition(attributePosition),
+        });
+      }
+      continue;
+    }
+    diagnostics.push({
+      code: "TYPE_MISMATCH",
+      message: `Attribute '${name}' on type '${ownerType}' expects a slot`,
+      sourceName: owner.sourceName,
+      ...diagnosticPosition(attributePosition),
+    });
+  }
 }
 
 function validateIconAnnotations(
@@ -1135,6 +1939,7 @@ function linkedElementSnapshot(
     ...(element.synthetic ? { synthetic: true } : {}),
     ...(element.sharedInfrastructureOwners && { sharedInfrastructureOwners: element.sharedInfrastructureOwners }),
     ...(element.deploymentUseNames && { deploymentUseNames: element.deploymentUseNames }),
+    ...(element.deploymentUses && { deploymentUses: element.deploymentUses }),
     ...(element.binding && { binding: element.binding, bindingOwner: element.bindingOwner! }),
     ...(element.cloneOf === undefined ? {} : { cloneOf: element.cloneOf }),
     ...(element.infrastructureEnvironment && { infrastructureEnvironment: element.infrastructureEnvironment }),
@@ -1175,6 +1980,7 @@ function parseDocument(
   const { sourceName } = parsed;
   const diagnostics = [...parsed.diagnostics];
   const architecture = architectureForLinking(parsed);
+  const flowFile = parsed.syntax.firstDescendant<RuleNode>("flowFile");
   const contextDeclaration = architecture === undefined ? undefined : firstChild(architecture, "contextDeclaration");
   const environmentFile = architecture === undefined ? undefined : firstChild(architecture, "environmentFile");
   const environmentDeclaration = environmentFile === undefined ? undefined : firstChild(environmentFile, "environmentDeclaration");
@@ -1205,6 +2011,9 @@ function parseDocument(
   };
 
   if (architecture === undefined) {
+    if (flowFile !== undefined) {
+      collectFlowFile(flowFile, document, typeSystem);
+    }
     return document;
   }
 
@@ -1227,6 +2036,321 @@ function parseDocument(
     }
   }
   return document;
+}
+
+function collectFlowFile(
+  flowFile: RuleNode,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): void {
+  const declaration = firstChild(flowFile, "flowDeclaration");
+  const name = declaration === undefined ? undefined : firstChild(declaration, "flowDeclarationName");
+  const flow: ParsedFlow = {
+    id: name?.getText() ?? document.sourceName,
+    sourceName: document.sourceName,
+    scalarAttributes: { ...(typeSystem.findConstructor("flow", NOTHING)?.defaults ?? {}) },
+    scalarAttributePositions: {},
+    assignedScalarAttributes: new Set(),
+    participants: [],
+    bindings: [],
+    interactions: [],
+    body: [],
+    ...position(declaration, document.sourceName),
+  };
+  document.flow = flow;
+
+  const metadataBody = declaration === undefined ? undefined : firstChild(declaration, "flowMetadataBody");
+  if (metadataBody !== undefined) {
+    for (const assignment of children(metadataBody, "assignment")) {
+      assignScalarAttribute(flow, assignment, document.sourceName, document.diagnostics);
+    }
+  }
+
+  let importsClosed = false;
+  let bodyStarted = false;
+  for (const item of children(flowFile, "flowTopLevelItem")) {
+    const importDeclaration = firstChild(item, "namedImportDeclaration");
+    if (importDeclaration !== undefined) {
+      if (importsClosed) {
+        document.diagnostics.push({
+          code: "FLOW_IMPORT_ORDER",
+          message: "Flow imports must form one leading block before declarations and interactions",
+          sourceName: document.sourceName,
+          ...position(importDeclaration, document.sourceName),
+        });
+      }
+      collectImportDeclaration(importDeclaration, document);
+      continue;
+    }
+    const binding = firstChild(item, "flowBindingDeclaration");
+    if (binding !== undefined) {
+      importsClosed = true;
+      if (bodyStarted) {
+        document.diagnostics.push({
+          code: "FLOW_BIND_ORDER",
+          message: "Flow bindings must be declared before interactions, groups, loops, conditions, and references",
+          sourceName: document.sourceName,
+          ...position(binding, document.sourceName),
+        });
+      }
+      collectFlowBinding(binding, flow, document);
+      continue;
+    }
+    const annotatedObject = firstChild(item, "annotatedObjectDeclaration");
+    const object = annotatedObject === undefined ? undefined : firstChild(annotatedObject, "objectDeclaration");
+    if (object !== undefined) {
+      importsClosed = true;
+      if (bodyStarted) {
+        document.diagnostics.push({
+          code: "FLOW_PARTICIPANT_ORDER",
+          message: "Flow-local participants must be declared before the flow body",
+          sourceName: document.sourceName,
+          ...position(object, document.sourceName),
+        });
+      }
+      collectFlowParticipant(object, flow, document, typeSystem);
+      continue;
+    }
+    const bodyItem = firstChild(item, "flowBodyItem");
+    if (bodyItem !== undefined) {
+      importsClosed = true;
+      bodyStarted = true;
+      const parsedItem = collectFlowBodyItem(bodyItem, flow, document, typeSystem);
+      if (parsedItem !== undefined) flow.body.push(parsedItem);
+    }
+  }
+}
+
+function collectFlowBinding(
+  declaration: RuleNode,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+): void {
+  const selectorNode = firstChild(declaration, "flowBindingSelector");
+  const ownerNode = firstChild(declaration, "flowBindingOwner");
+  const aliasNode = firstChild(declaration, "flowBindingAlias");
+  const selector = selectorNode?.getText() ?? "";
+  const ownerAlias = ownerNode?.getText() ?? "";
+  const localId = aliasNode?.getText() || selector;
+  if (selector.length === 0 || ownerAlias.length === 0 || localId.length === 0) return;
+  flow.bindings.push({
+    selector,
+    ownerAlias,
+    localId,
+    selectorPosition: position(selectorNode, document.sourceName),
+    ownerPosition: position(ownerNode, document.sourceName),
+    localPosition: position(aliasNode ?? selectorNode, document.sourceName),
+    ...position(declaration, document.sourceName),
+  });
+}
+
+function collectFlowBodyItem(
+  item: RuleNode,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): ParsedFlowBodyItem | undefined {
+  const relation = firstChild(item, "relationInvocation");
+  if (relation !== undefined) {
+    const interaction = collectFlowInteraction(relation, flow, document, typeSystem);
+    return interaction === undefined ? undefined : { kind: "interaction", interaction };
+  }
+  const group = firstChild(item, "flowGroup");
+  if (group !== undefined) {
+    return {
+      kind: "group",
+      label: textValue(firstChild(group, "textValue")),
+      body: collectFlowBody(firstChild(group, "flowBody"), flow, document, typeSystem),
+      ...position(group, document.sourceName),
+    };
+  }
+  const loop = firstChild(item, "flowLoop");
+  if (loop !== undefined) {
+    return {
+      kind: "loop",
+      label: textValue(firstChild(loop, "textValue")),
+      body: collectFlowBody(firstChild(loop, "flowBody"), flow, document, typeSystem),
+      ...position(loop, document.sourceName),
+    };
+  }
+  const condition = firstChild(item, "flowCondition");
+  if (condition !== undefined) {
+    const conditionBody = firstChild(condition, "flowConditionBody");
+    return {
+      kind: "condition",
+      branches: conditionBody === undefined
+        ? []
+        : children(conditionBody, "flowConditionBranch").map((branch) => collectFlowConditionBranch(branch, flow, document, typeSystem)),
+      ...position(condition, document.sourceName),
+    };
+  }
+  const reference = firstChild(item, "flowReference");
+  if (reference !== undefined) {
+    const target = firstChild(reference, "flowDeclarationName");
+    return {
+      kind: "reference",
+      targetFlowId: target?.getText() ?? "",
+      targetPosition: position(target, document.sourceName),
+      ...position(reference, document.sourceName),
+    };
+  }
+  return undefined;
+}
+
+function collectFlowBody(
+  body: RuleNode | undefined,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): readonly ParsedFlowBodyItem[] {
+  if (body === undefined) return [];
+  return children(body, "flowBodyItem").flatMap((item) => {
+    const parsed = collectFlowBodyItem(item, flow, document, typeSystem);
+    return parsed === undefined ? [] : [parsed];
+  });
+}
+
+function collectFlowConditionBranch(
+  branch: RuleNode,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): ParsedFlowConditionBranch {
+  const hasElseIf = directTerminalTokens(branch).some((token) => tokenTypeOf(token) === InsightParser.ELSEIF_VALUE_START);
+  const hasIf = directTerminalTokens(branch).some((token) => tokenTypeOf(token) === InsightParser.IF_VALUE_START);
+  return {
+    kind: hasElseIf ? "else-if" : hasIf ? "if" : "else",
+    label: textValue(firstChild(branch, "textValue")),
+    body: collectFlowBody(firstChild(branch, "flowBody"), flow, document, typeSystem),
+    ...position(branch, document.sourceName),
+  };
+}
+
+function collectFlowParticipant(
+  object: RuleNode,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): void {
+  const constructorNode = firstChild(object, "elementConstructor");
+  const idNode = firstChild(object, "identifierDeclaration");
+  const constructor = constructorNode?.getText() ?? "";
+  const localId = idNode?.getText() ?? "";
+  const typeConstructor = typeSystem.findConstructor(constructor, ELEMENT_TYPE);
+  if (constructor.length === 0 || localId.length === 0) return;
+  if (localId === "_") {
+    document.diagnostics.push({
+      code: "FLOW_PARTICIPANT_NOT_REFERENCEABLE",
+      message: "Flow-local participants require a named identifier",
+      sourceName: document.sourceName,
+      ...position(idNode, document.sourceName),
+    });
+    return;
+  }
+  if (typeConstructor === undefined
+    || !typeSystem.typeHasCapability(typeConstructor.ownerType, TYPE_CAPABILITIES.flowParticipant)) {
+    document.diagnostics.push({
+      code: "FLOW_PARTICIPANT_TYPE_INVALID",
+      message: `Flow-local participant constructor '${constructor}' must create a C1-C3 flow participant`,
+      sourceName: document.sourceName,
+      ...position(constructorNode, document.sourceName),
+    });
+    return;
+  }
+  if (firstChild(object, "namedPrefixOperatorInvocation") !== undefined) {
+    document.diagnostics.push({
+      code: "FLOW_PARTICIPANT_PREFIX_NOT_SUPPORTED",
+      message: "Flow-local participants do not accept prefix operators",
+      sourceName: document.sourceName,
+      ...position(firstChild(object, "namedPrefixOperatorInvocation"), document.sourceName),
+    });
+    return;
+  }
+  const participant: ParsedFlowParticipant = {
+    localId,
+    type: typeConstructor.ownerType,
+    constructor,
+    scalarAttributes: { ...(typeConstructor.defaults ?? {}) },
+    scalarAttributePositions: {},
+    assignedScalarAttributes: new Set(),
+    ...position(object, document.sourceName),
+    ...prefixedPosition("id", idNode, document.sourceName),
+  };
+  if (flow.participants.some((item) => item.localId === localId)) {
+    document.diagnostics.push({
+      code: "FLOW_PARTICIPANT_ALREADY_DECLARED",
+      message: `Flow participant '${localId}' is already declared`,
+      sourceName: document.sourceName,
+      ...position(idNode, document.sourceName),
+    });
+  }
+  flow.participants.push(participant);
+  const body = firstChild(object, "objectBody");
+  if (body === undefined) return;
+  for (const item of children(body, "architectureBodyItem")) {
+    const assignment = firstChild(item, "assignment");
+    if (assignment !== undefined) {
+      assignScalarAttribute(participant, assignment, document.sourceName, document.diagnostics);
+      continue;
+    }
+    if (children(item, "trivia").length > 0) continue;
+    document.diagnostics.push({
+      code: "FLOW_PARTICIPANT_BODY_INVALID",
+      message: "Flow-local participant bodies accept scalar attributes only",
+      sourceName: document.sourceName,
+      ...position(item, document.sourceName),
+    });
+  }
+}
+
+function collectFlowInteraction(
+  relation: RuleNode,
+  flow: ParsedFlow,
+  document: MutableParsedDocument,
+  typeSystem: TypeSystem,
+): ParsedFlowInteraction | undefined {
+  const terms = children(relation, "relationTerm");
+  const left = terms[0] === undefined ? undefined : firstChild(terms[0], "relationReference");
+  const right = terms[1] === undefined ? undefined : firstChild(terms[1], "relationReference");
+  const operatorNode = firstChild(relation, "operatorIdentifier");
+  const authoredOperator = operatorNode?.getText() ?? "";
+  const reverse = authoredOperator === "<-" || authoredOperator === "<~";
+  const operator = authoredOperator === "<-" ? "->" : authoredOperator === "<~" ? "~>" : authoredOperator;
+  if (left === undefined || right === undefined || operator.length === 0) return undefined;
+  if (!typeSystem.hasOperatorConstructor(operator)) {
+    document.diagnostics.push({
+      code: "FLOW_OPERATOR_NOT_DECLARED",
+      message: `Unknown flow interaction operator '${authoredOperator}'`,
+      sourceName: document.sourceName,
+      ...position(operatorNode, document.sourceName),
+    });
+  }
+  const leftPosition = position(left, document.sourceName);
+  const rightPosition = position(right, document.sourceName);
+  const interaction: ParsedFlowInteraction = {
+    leftId: left.getText(),
+    rightId: right.getText(),
+    operator,
+    authoredOperator,
+    traversalDirection: reverse ? "reverse" : "forward",
+    scalarAttributes: {},
+    scalarAttributePositions: {},
+    assignedScalarAttributes: new Set(),
+    leftPosition,
+    rightPosition,
+    headerPosition: {
+      line: leftPosition.line,
+      column: leftPosition.column,
+      endLine: rightPosition.endLine ?? rightPosition.line,
+      endColumn: rightPosition.endColumn ?? rightPosition.column + right.getText().length,
+    },
+    ...position(relation, document.sourceName),
+  };
+  for (const assignment of children(relation, "assignment")) {
+    assignScalarAttribute(interaction, assignment, document.sourceName, document.diagnostics);
+  }
+  flow.interactions.push(interaction);
+  return interaction;
 }
 
 function anonymousLocalId(
@@ -1369,27 +2493,7 @@ function collectTopLevelItem(
 ): void {
   const importDeclaration = firstChild(item, "namedImportDeclaration");
   if (importDeclaration !== undefined) {
-	    const importedReference = firstChild(importDeclaration, "identifierReference");
-	    const contextReference = firstDescendant(importDeclaration, "contextReference") ?? firstDescendant(importDeclaration, "environmentReference");
-    const importedId = importedReference?.getText() ?? "";
-    const sourceContext = contextReference?.getText() ?? "";
-    const alias = firstChild(importDeclaration, "importAlias")?.getText() ?? importedId;
-    const importedPosition = position(importedReference, document.sourceName);
-    const contextPosition = position(contextReference, document.sourceName);
-    document.imports.push({
-      sourceName: document.sourceName,
-    importedId,
-    sourceContext,
-    alias,
-    importedLine: importedPosition.line,
-    importedColumn: importedPosition.column,
-    ...(importedPosition.endLine === undefined ? {} : { importedEndLine: importedPosition.endLine }),
-    ...(importedPosition.endColumn === undefined ? {} : { importedEndColumn: importedPosition.endColumn }),
-    contextLine: contextPosition.line,
-    contextColumn: contextPosition.column,
-    ...(contextPosition.endLine === undefined ? {} : { contextEndLine: contextPosition.endLine }),
-    ...(contextPosition.endColumn === undefined ? {} : { contextEndColumn: contextPosition.endColumn }),
-  });
+    collectImportDeclaration(importDeclaration, document);
     return;
   }
 
@@ -1413,6 +2517,34 @@ function collectTopLevelItem(
   if (extension !== undefined) {
     collectExtension(extension, document);
   }
+}
+
+function collectImportDeclaration(
+  importDeclaration: RuleNode,
+  document: MutableParsedDocument,
+): void {
+  const importedReference = firstChild(importDeclaration, "identifierReference");
+  const contextReference = firstDescendant(importDeclaration, "contextReference")
+    ?? firstDescendant(importDeclaration, "environmentReference");
+  const importedId = importedReference?.getText() ?? "";
+  const sourceContext = contextReference?.getText() ?? "";
+  const alias = firstChild(importDeclaration, "importAlias")?.getText() ?? importedId;
+  const importedPosition = position(importedReference, document.sourceName);
+  const contextPosition = position(contextReference, document.sourceName);
+  document.imports.push({
+    sourceName: document.sourceName,
+    importedId,
+    sourceContext,
+    alias,
+    importedLine: importedPosition.line,
+    importedColumn: importedPosition.column,
+    ...(importedPosition.endLine === undefined ? {} : { importedEndLine: importedPosition.endLine }),
+    ...(importedPosition.endColumn === undefined ? {} : { importedEndColumn: importedPosition.endColumn }),
+    contextLine: contextPosition.line,
+    contextColumn: contextPosition.column,
+    ...(contextPosition.endLine === undefined ? {} : { contextEndLine: contextPosition.endLine }),
+    ...(contextPosition.endColumn === undefined ? {} : { contextEndColumn: contextPosition.endColumn }),
+  });
 }
 
 function collectBodyItems(
@@ -3742,17 +4874,15 @@ function expandRouteProjection(workspace: LinkingWorkspace, projection: PendingP
   }
 
   let projected = false;
+  const missingRouteEnvironments = new Map<ParsedDeploymentAction, Set<string>>();
   for (const seed of seeds) {
     const action = selections.get(seed.context) ?? selections.get(undefined);
     if (action === undefined) continue;
     const route = routeImplementation(action.targetId, seed.context, workspace);
     if (route === undefined) {
-      workspace.diagnostics.push({
-        code: "ROUTE_NOT_DECLARED",
-        message: `Route '${action.targetId}' is not declared in environment '${seed.context}'`,
-        sourceName: action.sourceName,
-        ...diagnosticPosition(action),
-      });
+      const environments = missingRouteEnvironments.get(action) ?? new Set<string>();
+      environments.add(seed.context);
+      missingRouteEnvironments.set(action, environments);
       continue;
     }
     const rules = route.projectionRules.filter((rule) => rule.section !== "projection");
@@ -3811,6 +4941,18 @@ function expandRouteProjection(workspace: LinkingWorkspace, projection: PendingP
       materializeRouteEdge(workspace, projection, route, draft);
       projected = true;
     }
+  }
+  for (const [action, missingEnvironments] of missingRouteEnvironments) {
+    const environments = [...missingEnvironments].sort();
+    const scope = environments.length === 1
+      ? `environment '${environments[0]}'`
+      : `environments ${environments.map((environment) => `'${environment}'`).join(", ")}`;
+    workspace.diagnostics.push({
+      code: "ROUTE_NOT_DECLARED",
+      message: `Route '${action.targetId}' is not declared in ${scope}`,
+      sourceName: action.sourceName,
+      ...diagnosticPosition(action),
+    });
   }
   if (projected && projection.coverage !== undefined) projection.coverage.projected = true;
 }

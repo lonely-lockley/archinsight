@@ -1,0 +1,50 @@
+flow run_query
+    name = Run an architecture query
+    description = Resolves a query against cached linked analysis and presents either a table or a rendered graph
+
+import user from context archinsight
+import query_editor from context archinsight
+import diagram_preview from context archinsight
+
+component graph_query_engine
+    name = Browser graph query engine
+    technology = TypeScript, @insight/language
+
+component dot_renderer
+    name = Browser DOT renderer
+    technology = TypeScript, @insight/language
+
+component browser_graphviz_worker
+    name = Browser Graphviz worker
+    technology = Web Worker, viz-js
+
+user -> query_editor
+    description = Runs a saved, custom, or built-in query
+    codeSource = packages/archinsight-workbench/src/QueryEditorPanel.svelte
+    codeSymbol = onQueryChange
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+query_editor -> graph_query_engine
+    codeSource = archinsight-web/src/lib/workspace/analysis/analysis-runner.ts
+    codeSymbol = runCachedDiagram
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+
+condition
+    if = Query returns a table
+        diagram_preview <- graph_query_engine
+            description = Receives the query table
+    elseIf = Query returns a graph
+        graph_query_engine -> dot_renderer
+            codeSource = archinsight-web/src/lib/workspace/analysis/analysis-runner.ts
+            codeSymbol = runCachedDiagram
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        diagram_preview <- dot_renderer
+            description = Receives the DOT artifact
+        diagram_preview -> browser_graphviz_worker
+            codeSource = archinsight-web/src/lib/graphviz-renderer.ts
+            codeSymbol = render
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        diagram_preview <- browser_graphviz_worker
+            description = Displays the rendered query graph
+
+user <- diagram_preview
+    description = Shows the query table or rendered graph

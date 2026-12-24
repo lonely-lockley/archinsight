@@ -75,11 +75,23 @@ const keywordTokens = new Set([
   "CONSTRUCTOR",
   "REQUIRED",
   "IMPORT",
+  "BIND",
   "FROM",
   "IN",
   "AS",
   "CONTEXT",
   "ENVIRONMENT",
+  "FLOW",
+  "GROUP_VALUE_START",
+  "LOOP_VALUE_START",
+  "IF_VALUE_START",
+  "ELSEIF_VALUE_START",
+  "GROUP",
+  "LOOP",
+  "CONDITION",
+  "IF",
+  "ELSE",
+  "REF",
   "PROJECT",
   "IMPLEMENTATION",
 ]);
@@ -156,11 +168,19 @@ function classifyTree(
     case "environmentDeclaration":
       markFirstChildRule(tree, "environmentDeclarationName", ruleNames, classifications, "variable", ["declaration"]);
       break;
+    case "flowDeclaration":
+      markFirstChildRule(tree, "flowDeclarationName", ruleNames, classifications, "variable", ["declaration"]);
+      break;
     case "namedImportDeclaration":
       markFirstChildRule(tree, "identifierReference", ruleNames, classifications, "variable");
       markFirstChildRule(tree, "contextReference", ruleNames, classifications, "variable");
       markFirstChildRule(tree, "environmentReference", ruleNames, classifications, "variable");
       markFirstChildRule(tree, "importAlias", ruleNames, classifications, "variable", ["declaration"]);
+      break;
+    case "flowBindingDeclaration":
+      markFirstChildRule(tree, "flowBindingSelector", ruleNames, classifications, "variable");
+      markFirstChildRule(tree, "flowBindingOwner", ruleNames, classifications, "variable");
+      markFirstChildRule(tree, "flowBindingAlias", ruleNames, classifications, "variable", ["declaration"]);
       break;
     case "objectDeclaration":
       classifyObjectDeclaration(tree, ruleNames, typeSystem, classifications);

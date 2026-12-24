@@ -1,4 +1,4 @@
-import type { WorkspaceTab } from '@archinsight/workbench/types';
+import type { DisplayedDiagramArtifact, WorkspaceTab } from '@archinsight/workbench/types';
 import { formatQueryTableCsv } from '@insight/language';
 import { errorMessage } from '../messages/message-controller';
 import {
@@ -18,8 +18,8 @@ export type DownloadControllerPorts = {
 
 export type DownloadController = {
   source(): void;
-  svg(): void;
-  png(): Promise<void>;
+  svg(artifact?: DisplayedDiagramArtifact): void;
+  png(artifact?: DisplayedDiagramArtifact): Promise<void>;
   dot(): void;
   csv(): void;
   json(): void;
@@ -38,24 +38,26 @@ export function createDownloadController(ports: DownloadControllerPorts): Downlo
       }
     },
 
-    svg() {
+    svg(artifact) {
       const tab = ports.activeTab();
-      if (tab === undefined || !ports.canDownloadDiagram()) return;
-      const sanitized = ports.sanitizeSvg(tab.svg);
+      const svg = artifact === undefined ? tab?.svg : artifact.svg;
+      if (svg === undefined || (artifact === undefined && (tab === undefined || !ports.canDownloadDiagram()))) return;
+      const sanitized = ports.sanitizeSvg(svg);
       if (!sanitized) {
         ports.error('Download failed: SVG content is invalid');
         return;
       }
-      ports.downloadText(fileName(tab, '.svg'), sanitized, 'image/svg+xml;charset=utf-8');
+      ports.downloadText(fileNameWithExtension(artifact?.fileName ?? tab!.title, '.svg'), sanitized, 'image/svg+xml;charset=utf-8');
     },
 
-    async png() {
+    async png(artifact) {
       const tab = ports.activeTab();
-      if (tab === undefined || !ports.canDownloadDiagram()) return;
+      const svg = artifact === undefined ? tab?.svg : artifact.svg;
+      if (svg === undefined || (artifact === undefined && (tab === undefined || !ports.canDownloadDiagram()))) return;
       try {
-        const sanitized = ports.sanitizeSvg(tab.svg);
+        const sanitized = ports.sanitizeSvg(svg);
         if (!sanitized) throw new Error('SVG content is invalid');
-        ports.downloadBlob(fileName(tab, '.png'), await ports.svgToPngBlob(sanitized));
+        ports.downloadBlob(fileNameWithExtension(artifact?.fileName ?? tab!.title, '.png'), await ports.svgToPngBlob(sanitized));
       } catch (error) {
         ports.error(`Download failed: ${errorMessage(error)}`);
       }

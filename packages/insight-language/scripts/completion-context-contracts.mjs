@@ -17,6 +17,13 @@ const cases = [
   wireUsesCompletionMarksOnlyImportedIdentifiersAsImported,
   typeCompletionDescribesCompatibleConstructors,
   topLevelCompletionSuggestsEnvironmentKeyword,
+  flowCompletionSuggestsParticipantsConstructorsAndImportsAtTopLevel,
+  flowCompletionUnderstandsDeploymentBindings,
+  flowCompletionSuggestsForwardAndReverseWireOperators,
+  flowCompletionFiltersTargetsUsingCustomWireTypes,
+  flowCompletionSuggestsOnlyTheSelectedWireAttributes,
+  flowCompletionSuggestsUnassignedRootMetadata,
+  flowCompletionSuggestsRecursiveControlItems,
   contextBodySuggestsExternalPrefixOperatorAtLineStart,
   contextBodySuggestsObjectExtensionAtLineStart,
   annotationCompletionWorksAfterAtPrefix,
@@ -226,6 +233,147 @@ define type BatchDelivery of DeliveryTarget
   });
 }
 
+function flowCompletionSuggestsParticipantsConstructorsAndImportsAtTopLevel() {
+  const result = completeAtMarker("flow checkout\n\n__CURSOR__", {
+    indexedIdentifiers: new Map([["payments", { label: "payments", type: "Service", imported: true }]]),
+  });
+  const labels = itemLabels(result);
+
+  for (const expected of ["import", "bind", "actor", "system", "service", "component", "payments"]) {
+    assert(labels.has(expected), `${expected} missing from ${[...labels].join(", ")}`);
+  }
+  for (const forbidden of ["context", "environment", "flow", "->", "name"] ) {
+    assert(!labels.has(forbidden), `${forbidden} leaked into ${[...labels].join(", ")}`);
+  }
+}
+
+function flowCompletionUnderstandsDeploymentBindings() {
+  const indexedIdentifiers = new Map([
+    ["api", { label: "api", type: "Service", imported: true, deploymentUseNames: ["cache", "project_database"] }],
+    ["worker", { label: "worker", type: "Service", imported: true, deploymentUseNames: ["queue"] }],
+  ]);
+  assert.deepEqual([...itemLabels(completeAtMarker("flow persistence\n\nbind __CURSOR__", { indexedIdentifiers }))].sort(),
+    ["cache", "project_database", "queue"]);
+  assert(itemLabels(completeAtMarker("flow persistence\n\nbind cache __CURSOR__", { indexedIdentifiers })).has("from"));
+  assert.deepEqual([...itemLabels(completeAtMarker("flow persistence\n\nbind cache from __CURSOR__", { indexedIdentifiers }))], ["api"]);
+  assert(itemLabels(completeAtMarker("flow persistence\n\nbind cache from api __CURSOR__", { indexedIdentifiers })).has("as"));
+  assert(itemLabels(completeAtMarker(`flow persistence
+
+import api from context app
+bind cache from api as project_database
+
+project_database __CURSOR__`, { indexedIdentifiers })).has("->"));
+  const nested = itemLabels(completeAtMarker(`flow persistence
+
+group = invalid
+    __CURSOR__`, { indexedIdentifiers }));
+  assert(!nested.has("bind"), "bind must only be suggested at flow top level");
+}
+
+function flowCompletionSuggestsForwardAndReverseWireOperators() {
+  const indexedIdentifiers = new Map([
+    ["storefront", { label: "storefront", type: "Service", imported: true }],
+    ["payments", { label: "payments", type: "Service", imported: true }],
+  ]);
+  const operators = completeAtMarker("flow checkout\n\nstorefront __CURSOR__", { indexedIdentifiers });
+  assert.deepEqual([...itemLabels(operators)].sort(), ["->", "<-", "<~", "~>"].sort());
+
+  const targets = itemLabels(completeAtMarker("flow checkout\n\nstorefront <- __CURSOR__", { indexedIdentifiers }));
+  assert.deepEqual([...targets].sort(), ["payments", "storefront"]);
+}
+
+function flowCompletionSuggestsRecursiveControlItems() {
+  const topLevel = itemLabels(completeAtMarker(`flow checkout
+
+__CURSOR__`));
+  for (const expected of ["group =", "loop =", "condition", "ref"]) {
+    assert(topLevel.has(expected), `${expected} missing from top-level Flow items: ${[...topLevel].join(", ")}`);
+  }
+
+  const nested = itemLabels(completeAtMarker(`flow checkout
+
+condition
+    if = Session exists
+        group = Load project
+            loop = For each source
+                __CURSOR__`));
+  for (const expected of ["group =", "loop =", "condition", "ref"]) {
+    assert(nested.has(expected), `${expected} missing from ${[...nested].join(", ")}`);
+  }
+
+  const branches = itemLabels(completeAtMarker(`flow checkout
+
+condition
+    if = Session exists
+        ref login
+    __CURSOR__`));
+  for (const expected of ["if =", "elseIf =", "else"]) {
+    assert(branches.has(expected), `${expected} missing from ${[...branches].join(", ")}`);
+  }
+}
+
+function flowCompletionFiltersTargetsUsingCustomWireTypes() {
+  const snapshotResult = buildLanguageSnapshotResultFromSources([
+    source("flow_completion.ai", `
+define type Producer of Element
+    constructor producer
+    capability = "flow-participant"
+
+define type Consumer of Element
+    constructor consumer
+    capability = "flow-participant"
+
+define operator Delivery of Wire
+    constructor +> Consumer
+        on Producer
+`),
+  ], [coreLanguageSnapshot]);
+  assert.deepEqual(snapshotResult.diagnostics, []);
+  const indexedIdentifiers = new Map([
+    ["publisher", { label: "publisher", type: "Producer", imported: true }],
+    ["subscriber", { label: "subscriber", type: "Consumer", imported: true }],
+    ["other", { label: "other", type: "Producer", imported: true }],
+  ]);
+
+  const operators = itemLabels(completeAtMarker("flow delivery\n\npublisher __CURSOR__", {
+    snapshot: snapshotResult.snapshot,
+    indexedIdentifiers,
+  }));
+  assert(operators.has("+>"), [...operators].join(", "));
+
+  const targets = itemLabels(completeAtMarker("flow delivery\n\npublisher +> __CURSOR__", {
+    snapshot: snapshotResult.snapshot,
+    indexedIdentifiers,
+  }));
+  assert.deepEqual([...targets], ["subscriber"]);
+}
+
+function flowCompletionSuggestsOnlyTheSelectedWireAttributes() {
+  const indexedIdentifiers = new Map([
+    ["storefront", { label: "storefront", type: "Service", imported: true }],
+    ["payments", { label: "payments", type: "Service", imported: true }],
+  ]);
+  const labels = itemLabels(completeAtMarker(`flow checkout
+
+storefront -> payments
+    __CURSOR__`, { indexedIdentifiers }));
+
+  for (const expected of ["call", "technology", "description", "model", "deployment"]) {
+    assert(labels.has(expected), `${expected} missing from ${[...labels].join(", ")}`);
+  }
+  for (const forbidden of ["via", "name", "import", "actor"]) {
+    assert(!labels.has(forbidden), `${forbidden} leaked into ${[...labels].join(", ")}`);
+  }
+}
+
+function flowCompletionSuggestsUnassignedRootMetadata() {
+  const labels = itemLabels(completeAtMarker(`flow checkout
+    name = Checkout
+    __CURSOR__`));
+
+  assert.deepEqual([...labels], ["activation", "activationKind", "codeCommit", "codeSource", "codeSymbol", "description"]);
+}
+
 function contextBodySuggestsExternalPrefixOperatorAtLineStart() {
   const sourceWithCursor = `
 context test
@@ -409,6 +557,7 @@ function topLevelCompletionSuggestsEnvironmentKeyword() {
 
   assert(labels.has("environment"), [...labels].join(", "));
   assert(labels.has("context"), [...labels].join(", "));
+  assert(labels.has("flow"), [...labels].join(", "));
 }
 
 function edgeListOperatorsCompleteAfterNestedObjectAttribute() {

@@ -53,6 +53,11 @@ export type DiagramMode = 'default' | BuiltinDiagramView;
 
 export type EditorViewMode = 'split' | 'code' | 'diagram';
 
+export type DisplayedDiagramArtifact = {
+  fileName: string;
+  svg?: string;
+};
+
 export type TreeNode = FileTreeNode;
 
 export type SourceLocation = {

@@ -108,7 +108,9 @@ export class CompletionEngine {
       ? ambiguousTopLevelItems(line, visibleTypes, typeSystem)
       : parsed.context.mode === "definition"
         ? definitionItems(line, parsed.syntax, visibleTypes, typeSystem)
-        : architectureItems(line, parsed.syntax, typeSystem, parsed.context);
+        : parsed.context.mode === "flow"
+          ? flowItems(line, parsed.syntax, typeSystem, parsed.context)
+          : architectureItems(line, parsed.syntax, typeSystem, parsed.context);
 
     return {
       items: sortAndFilter(items, originalLine.replacementPrefix),
@@ -145,7 +147,7 @@ function ambiguousTopLevelItems(
   visibleTypes: ReadonlySet<string>,
   typeSystem: TypeSystem,
 ): CompletionItem[] {
-  return [keyword("context "), keyword("environment "), ...definitionItems(line, emptySyntax(), visibleTypes, typeSystem)];
+  return [keyword("context "), keyword("environment "), keyword("flow "), ...definitionItems(line, emptySyntax(), visibleTypes, typeSystem)];
 }
 
 function definitionItems(
@@ -213,6 +215,143 @@ function definitionItems(
     ];
   }
   return [];
+}
+
+function flowItems(
+  line: LineContext,
+  syntax: SyntaxContext,
+  typeSystem: TypeSystem,
+  context: CompletionScope,
+): CompletionItem[] {
+  const bindingItems = flowBindingItems(line, context);
+  if (bindingItems !== undefined) return bindingItems;
+  if (line.hasOnlyIndentBeforeCursor && isFlowConditionBranchPosition(line, syntax)) {
+    return [keyword("if = "), keyword("elseIf = "), keyword("else\n")];
+  }
+  if (line.hasOnlyIndentBeforeCursor && rule(syntax, "flowBody")) {
+    return flowBodyItems(context);
+  }
+  if (line.indentLevel > 0) {
+    const owner = nearestFrame(context, line.indentLevel)?.frame;
+    if (owner !== undefined) {
+      return architectureItems(line, syntax, typeSystem, context);
+    }
+    if (line.hasOnlyIndentBeforeCursor) {
+      return scalarAttributeItems(typeSystem, "Flow", new Set());
+    }
+    return [];
+  }
+
+  const words = line.contentBeforeCursor.trim().split(/\s+/).filter((word) => word.length > 0);
+  if (words.length === 0) {
+    return uniqueByInsertText([
+      keyword("import "),
+      keyword("bind "),
+      ...flowBodyItems(context),
+      ...typeSystem.constructorsForExpectedType("Element")
+        .filter((constructor) => typeSystem.typeHasCapability(constructor.ownerType, TYPE_CAPABILITIES.flowParticipant))
+        .map((constructor) => constructorItem(`${constructor.spelling} `, constructor.ownerType)),
+      ...[...context.visibleIdentifiers.values()].map(identifierItem),
+    ]);
+  }
+
+  const source = context.visibleIdentifiers.get(words[0]!);
+  if (source?.type === undefined) {
+    return architectureItems(line, syntax, typeSystem, context);
+  }
+  if (words.length === 1) {
+    return flowOperatorItems(typeSystem, source.type);
+  }
+  if (words.length === 2) {
+    const normalizedOperator = normalizeFlowOperator(words[1]!);
+    return flowOperatorTargets(typeSystem, context, source.type, normalizedOperator);
+  }
+  return [];
+}
+
+function flowBindingItems(line: LineContext, context: CompletionScope): CompletionItem[] | undefined {
+  const content = line.contentBeforeCursor.trimStart();
+  if (!content.startsWith("bind") || (content.length > 4 && !/\s/.test(content[4]!))) return undefined;
+  const words = content.trim().split(/\s+/).filter(Boolean);
+  const trailingSpace = /\s$/.test(content);
+  const providers = [...context.visibleIdentifiers.values()]
+    .filter((identifier) => identifier.imported === true && (identifier.deploymentUseNames?.length ?? 0) > 0);
+  const selectorItems = () => uniqueByInsertText(providers.flatMap((provider) =>
+    provider.deploymentUseNames!.map((label) => identifierItem({ label }))));
+  if (words.length === 1 || (words.length === 2 && !trailingSpace)) return selectorItems();
+  if (words.length === 2) return [keyword("from ")];
+  if (words.length === 3 && words[2] === "from") {
+    return uniqueByInsertText(providers
+      .filter((provider) => provider.deploymentUseNames!.includes(words[1]!))
+      .map(identifierItem));
+  }
+  if (words.length === 4 && words[2] === "from") {
+    return trailingSpace ? [keyword("as ")] : uniqueByInsertText(providers
+      .filter((provider) => provider.deploymentUseNames!.includes(words[1]!))
+      .map(identifierItem));
+  }
+  return [];
+}
+
+function isFlowConditionBranchPosition(line: LineContext, syntax: SyntaxContext): boolean {
+  const bodyIndex = syntax.ruleStack.indexOf("flowConditionBody");
+  if (bodyIndex < 0) return false;
+  const conditionIndex = syntax.ruleStack.indexOf("flowCondition", bodyIndex + 1);
+  if (conditionIndex < 0) return false;
+  const ancestorBodyCount = syntax.ruleStack.slice(conditionIndex + 1)
+    .filter((name) => name === "flowBody").length;
+  return line.indentLevel === ancestorBodyCount + 1;
+}
+
+function flowBodyItems(context: CompletionScope): CompletionItem[] {
+  return uniqueByInsertText([
+    keyword("group = "),
+    keyword("loop = "),
+    keyword("condition\n"),
+    keyword("ref "),
+    ...[...context.visibleIdentifiers.values()].map(identifierItem),
+  ]);
+}
+
+function flowOperatorItems(typeSystem: TypeSystem, sourceType: string): CompletionItem[] {
+  const operators = typeSystem.operatorConstructorsFrom(sourceType, EDGE)
+    .filter((operator) => typeSystem.isAssignable(operator.ownerType, "Wire"));
+  return uniqueByInsertText(operators.flatMap((operator) => [
+    operatorItem(`${operator.spelling} `, operator.ownerType),
+    ...(operator.spelling === "->"
+      ? [operatorItem("<- ", operator.ownerType)]
+      : operator.spelling === "~>"
+        ? [operatorItem("<~ ", operator.ownerType)]
+        : []),
+  ]));
+}
+
+function flowOperatorTargets(
+  typeSystem: TypeSystem,
+  context: CompletionScope,
+  sourceType: string,
+  operatorSpelling: string,
+): CompletionItem[] {
+  const operators = typeSystem.operatorConstructorsFrom(sourceType, EDGE)
+    .filter((operator) => typeSystem.isAssignable(operator.ownerType, "Wire"))
+    .filter((operator) => operator.spelling === operatorSpelling);
+  return uniqueByInsertText(operators.flatMap((operator) =>
+    visibleIdentifierItemsForType(typeSystem, context, operator.targetType)));
+}
+
+function normalizeFlowOperator(operator: string): string {
+  return operator === "<-" ? "->" : operator === "<~" ? "~>" : operator;
+}
+
+function scalarAttributeItems(
+  typeSystem: TypeSystem,
+  ownerType: string,
+  assigned: ReadonlySet<string>,
+): CompletionItem[] {
+  return [...typeSystem.attributes(ownerType).values()]
+    .filter((attribute) => attribute.name !== "_" && !assigned.has(attribute.name))
+    .filter((attribute) => !typeSystem.isNestedAttribute(attribute))
+    .map((attribute) => attributeItem(`${attribute.name} = `, attributeTypeName(attribute)));
 }
 
 function projectionDefinitionItems(
@@ -740,6 +879,7 @@ function identifierPositionItems(
   if (line.indentLevel === 0 && context.contextId === undefined) {
     result.push(keyword("context "));
     result.push(keyword("environment "));
+    result.push(keyword("flow "));
   }
   return result;
 }
@@ -842,9 +982,11 @@ function expectsIdentifierDeclaration(
   }
   return rule(syntax, "contextDeclarationName")
     || rule(syntax, "environmentDeclarationName")
+    || rule(syntax, "flowDeclarationName")
     || rule(syntax, "identifierDeclaration")
     || syntax.previousToken?.type === "CONTEXT"
     || syntax.previousToken?.type === "ENVIRONMENT"
+    || syntax.previousToken?.type === "FLOW"
     || (syntax.previousToken !== undefined
       && previousTypeConstructor(syntax, typeSystem, parentType(context, line.indentLevel)) !== undefined);
 }

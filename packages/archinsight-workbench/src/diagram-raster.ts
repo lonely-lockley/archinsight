@@ -1,7 +1,10 @@
 const maxRasterDimension = 8192;
 const maxRasterPixels = 16_777_216;
+const cssPixelsPerInch = 96;
 
-export async function svgToCanvas(svg: string): Promise<HTMLCanvasElement> {
+export const pngExportDpi = 200;
+
+export async function svgToCanvas(svg: string, dpi = pngExportDpi): Promise<HTMLCanvasElement> {
   const dimensions = svgDimensions(svg);
   validateRasterDimensions(dimensions.width, dimensions.height);
   const svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
@@ -12,8 +15,9 @@ export async function svgToCanvas(svg: string): Promise<HTMLCanvasElement> {
       image.onerror = () => reject(new Error('SVG image could not be decoded'));
       image.src = svgUrl;
     });
-    const width = Math.max(1, Math.round(image.naturalWidth || dimensions.width || 1200));
-    const height = Math.max(1, Math.round(image.naturalHeight || dimensions.height || 800));
+    const intrinsicWidth = image.naturalWidth || dimensions.width || 1200;
+    const intrinsicHeight = image.naturalHeight || dimensions.height || 800;
+    const { width, height } = rasterDimensionsAtDpi(intrinsicWidth, intrinsicHeight, dpi);
     validateRasterDimensions(width, height);
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -27,6 +31,22 @@ export async function svgToCanvas(svg: string): Promise<HTMLCanvasElement> {
   } finally {
     URL.revokeObjectURL(svgUrl);
   }
+}
+
+export function rasterDimensionsAtDpi(
+  width: number,
+  height: number,
+  dpi = pngExportDpi
+): { width: number; height: number } {
+  if (!Number.isFinite(dpi) || dpi <= 0) {
+    throw new Error('PNG DPI is invalid');
+  }
+  const dimensions = {
+    width: Math.max(1, Math.ceil(width * dpi / cssPixelsPerInch)),
+    height: Math.max(1, Math.ceil(height * dpi / cssPixelsPerInch))
+  };
+  validateRasterDimensions(dimensions.width, dimensions.height);
+  return dimensions;
 }
 
 export function validateRasterDimensions(width: number | undefined, height: number | undefined): void {

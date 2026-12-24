@@ -106,6 +106,11 @@ test('light webviews use the softened diagram quick-action palette', () => {
   assert.match(workbenchCss, /body\.vscode-high-contrast-light[\s\S]*--archinsight-quick-action-border: #a3a3a3;/);
 });
 
+test('flow playback uses a dedicated gold accent in both webview palettes', () => {
+  assert.match(workbenchCss, /:root \{[\s\S]*--archinsight-flow-accent: #f2cc60;/);
+  assert.match(workbenchCss, /body\.vscode-high-contrast-light[\s\S]*--archinsight-flow-accent: #9a6700;/);
+});
+
 test('language configuration uses balanced editor pairs', () => {
   const configuration = json('language-configuration.json');
   assert.equal(configuration.comments.lineComment, '#');
@@ -122,6 +127,15 @@ test('technology icon annotation is highlighted and has a supported picker comma
   assert(grammar.repository.annotations.patterns.some(({ match }) => match.includes('icon')));
   assert(manifest.contributes.commands.some(({ command, title }) =>
     command === 'archinsight.selectTechnologyIcon' && title.endsWith('Select Technology Icon')));
+});
+
+test('flow roots, structural controls, and reverse flow operators are highlighted', () => {
+  const grammar = json('syntaxes/insight.tmLanguage.json');
+  const keywords = grammar.repository.keywords.patterns.map(({ match }) => match).join('\n');
+  for (const keyword of ['flow', 'bind', 'group', 'loop', 'condition', 'if', 'elseIf', 'else', 'ref']) {
+    assert(keywords.includes(keyword), `${keyword} must be highlighted`);
+  }
+  assert(grammar.repository.operators.patterns.some(({ match }) => match.includes('<~')));
 });
 
 test('project structure uses the canonical language-core builders', () => {

@@ -1,18 +1,28 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import type { FlowSequenceDiagram } from '@insight/language';
   import type { DeploymentMode, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import type { DiagramDiffMode } from './versioned-diagram-diff';
+  import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
 
   export let mode: FindPathMode = { status: 'idle' };
   export let isolateMode: IsolateMode = { status: 'idle' };
   export let deploymentMode: DeploymentMode = { status: 'idle' };
   export let diffMode: DiagramDiffMode = { status: 'idle' };
+  export let flow: FlowSequenceDiagram | undefined = undefined;
+  export let flowPlaybackState: FlowPlaybackState = idleFlowPlayback;
   export let onCancel: () => void = () => {};
   export let onBackQuickAction: () => void = () => {};
   export let onCloseQuickActions: () => void = () => {};
   export let onCancelDiff: () => void = () => {};
   export let onReverse: () => void = () => {};
+  export let onPreviousFlowStep: () => void = () => {};
+  export let onToggleFlowPlayback: () => void = () => {};
+  export let onNextFlowStep: () => void = () => {};
+  export let onBackFlowPlayback: () => void = () => {};
+  export let onCloseFlowPlayback: () => void = () => {};
 
+  $: flowActive = flow !== undefined && flowPlaybackState.flowId === flow.id;
   $: hasQuickActionResult = mode.status === 'showing-path'
     || isolateMode.status !== 'idle'
     || deploymentMode.status === 'showing-deployment';
@@ -22,21 +32,24 @@
 
   function handleKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape'
-        || (mode.status === 'idle' && isolateMode.status === 'idle' && deploymentMode.status === 'idle' && diffMode.status === 'idle')) return;
+        || (!flowActive && mode.status === 'idle' && isolateMode.status === 'idle' && deploymentMode.status === 'idle' && diffMode.status === 'idle')) return;
     if (document.querySelector('[data-diagram-quick-actions-menu]') !== null) return;
     event.preventDefault();
     event.stopPropagation();
-    if (hasQuickActionResult) onBackQuickAction();
+    if (flowActive) onBackFlowPlayback();
+    else if (hasQuickActionResult) onBackQuickAction();
     else if (diffMode.status !== 'idle') onCancelDiff();
     else onCancel();
   }
 </script>
 
-{#if mode.status !== 'idle' || isolateMode.status !== 'idle' || deploymentMode.status !== 'idle' || diffMode.status !== 'idle'}
-  <div class="find-path-actions" aria-label={deploymentMode.status === 'showing-deployment' ? 'Deployment mode' : isolateMode.status === 'showing-drill-down' ? 'Drill down mode' : isolateMode.status === 'showing-isolate' ? 'Isolate mode' : diffMode.status === 'showing-diff' ? 'Diff mode' : 'Find path mode'}>
+{#if flowActive || mode.status !== 'idle' || isolateMode.status !== 'idle' || deploymentMode.status !== 'idle' || diffMode.status !== 'idle'}
+  <div class="find-path-actions" aria-label={flowActive ? 'Flow playback mode' : deploymentMode.status === 'showing-deployment' ? 'Deployment mode' : isolateMode.status === 'showing-drill-down' ? 'Drill down mode' : isolateMode.status === 'showing-isolate' ? 'Isolate mode' : diffMode.status === 'showing-diff' ? 'Diff mode' : 'Find path mode'}>
     <span class="source-dot" aria-hidden="true"></span>
     <span class="mode-status" role="status" aria-live="polite">
-      {#if deploymentMode.status === 'showing-deployment'}
+      {#if flowActive}
+        Flow: {flow.title}
+      {:else if deploymentMode.status === 'showing-deployment'}
         Deployment: {deploymentMode.elementTitle} · {deploymentMode.environment}
       {:else if isolateMode.status === 'showing-isolate'}
         Isolated: {isolateMode.elementTitle}
@@ -52,7 +65,17 @@
         Path: {mode.sourceTitle} → {mode.targetTitle}
       {/if}
     </span>
-    {#if mode.status === 'showing-path' && isolateMode.status === 'idle' && deploymentMode.status === 'idle'}
+    {#if flowActive}
+      <button class="action flow-previous" type="button" aria-label="Previous flow step" title="Previous flow step" on:click={onPreviousFlowStep}>
+        <span class="codicon codicon-debug-step-back" aria-hidden="true"></span>
+      </button>
+      <button class="action flow-toggle" type="button" aria-label={flowPlaybackState.status === 'playing' ? 'Pause flow playback' : 'Play flow'} title={flowPlaybackState.status === 'playing' ? 'Pause' : 'Play'} on:click={onToggleFlowPlayback}>
+        <span class={`codicon codicon-${flowPlaybackState.status === 'playing' ? 'debug-pause' : 'debug-start'}`} aria-hidden="true"></span>
+      </button>
+      <button class="action flow-next" type="button" aria-label="Next flow step" title="Next flow step" on:click={onNextFlowStep}>
+        <span class="codicon codicon-debug-step-over" aria-hidden="true"></span>
+      </button>
+    {:else if mode.status === 'showing-path' && isolateMode.status === 'idle' && deploymentMode.status === 'idle'}
       <button
         class="action reverse"
         type="button"
@@ -65,21 +88,21 @@
     {/if}
     <button
       class="action back"
-      class:with-close={hasQuickActionResult}
+      class:with-close={flowActive || hasQuickActionResult}
       type="button"
-      aria-label={hasQuickActionResult || diffMode.status === 'showing-diff' ? 'Back to diagram' : 'Cancel find path'}
-      title={hasQuickActionResult || diffMode.status === 'showing-diff' ? 'Back to diagram (Esc)' : 'Cancel find path (Esc)'}
-      on:click={hasQuickActionResult ? onBackQuickAction : diffMode.status === 'showing-diff' ? onCancelDiff : onCancel}
+      aria-label={flowActive || hasQuickActionResult || diffMode.status === 'showing-diff' ? 'Back to diagram' : 'Cancel find path'}
+      title={flowActive || hasQuickActionResult || diffMode.status === 'showing-diff' ? 'Back to diagram (Esc)' : 'Cancel find path (Esc)'}
+      on:click={flowActive ? onBackFlowPlayback : hasQuickActionResult ? onBackQuickAction : diffMode.status === 'showing-diff' ? onCancelDiff : onCancel}
     >
-      <span class={`codicon ${hasQuickActionResult || diffMode.status === 'showing-diff' ? 'codicon-arrow-left' : 'codicon-close'}`} aria-hidden="true"></span>
+      <span class={`codicon ${flowActive || hasQuickActionResult || diffMode.status === 'showing-diff' ? 'codicon-arrow-left' : 'codicon-close'}`} aria-hidden="true"></span>
     </button>
-    {#if hasQuickActionResult}
+    {#if flowActive || hasQuickActionResult}
       <button
         class="action close"
         type="button"
         aria-label="Exit to diagram"
         title="Exit to diagram"
-        on:click={onCloseQuickActions}
+        on:click={flowActive ? onCloseFlowPlayback : onCloseQuickActions}
       >
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>

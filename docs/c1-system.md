@@ -27,7 +27,7 @@ Every system and actor inside the selected context is internal to the C1 view. A
 
 ## Relationships at C1
 
-C1 relationships describe high-level interactions. They answer questions such as which system depends on another system, which actor uses a system, or which external platform participates in a business flow. Protocol details can be recorded when they help the reader, but the relationship should remain meaningful without knowledge of individual containers, endpoints, topics, or components.
+C1 relationships describe high-level interactions. They answer questions such as which system depends on another system, which actor uses a system, or which external platform participates in a business scenario. Protocol details can be recorded when they help the reader, but the relationship should remain meaningful without knowledge of individual containers, endpoints, topics, or components.
 
 A relationship declared directly between C1 elements appears as written:
 

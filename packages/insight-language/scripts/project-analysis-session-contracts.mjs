@@ -127,8 +127,8 @@ assert.equal(sourceCache.parseCount() - initialParseCount, 1,
   "an incremental replacement must parse only the changed source and reuse unchanged providers");
 assert(cachedUpdate.supportSources.has("external.ai"),
   "the cached provider must remain available as linking support");
-assert(cachedUpdate.supportSources.has("sibling.ai"),
-  "an unchanged same-context sibling must remain available from the parse cache");
+assert.equal(cachedUpdate.supportSources.has("sibling.ai"), false,
+  "a cosmetic edit must not pull an unrelated same-context sibling into the support closure");
 assert.deepEqual(cachedUpdate.relinkedSources, new Set(["main.ai"]),
   "unchanged linking support must not be reported or merged as recomputed output");
 assert.deepEqual(

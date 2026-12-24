@@ -17,6 +17,7 @@ extend service backend
         responsibility = Exposes project, auth, repository, language, and render endpoints
         links:
             -> auth_filter
+            -> oidc_login_service
             -> repository_service
             -> language_pipeline
             -> render_fallback_client

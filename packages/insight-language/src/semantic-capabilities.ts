@@ -9,6 +9,7 @@ export const TYPE_CAPABILITIES = Object.freeze({
   deployment: "deployment",
   environment: "environment",
   externalElement: "external-element",
+  flowParticipant: "flow-participant",
   infrastructure: "infrastructure",
   logicalContext: "logical-context",
   networkConnection: "network-connection",

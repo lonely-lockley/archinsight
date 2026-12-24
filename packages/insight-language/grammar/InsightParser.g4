@@ -5,7 +5,7 @@ options {
 }
 
 insight
-    : trivia* (definitionFile | architectureFile)? EOF
+    : trivia* (definitionFile | architectureFile | flowFile)? EOF
     ;
 
 definitionFile
@@ -15,6 +15,58 @@ definitionFile
 architectureFile
     : contextDeclaration architectureTopLevelItem*
     | environmentFile
+    ;
+
+flowFile
+    : flowDeclaration flowTopLevelItem*
+    ;
+
+flowTopLevelItem
+    : namedImportDeclaration
+    | flowBindingDeclaration
+    | flowBodyItem
+    | annotatedObjectDeclaration
+    | trivia
+    ;
+
+flowBodyItem
+    : relationInvocation
+    | invalidRelationInvocation
+    | flowGroup
+    | flowLoop
+    | flowCondition
+    | flowReference
+    | trivia
+    ;
+
+flowBody
+    : INDENT flowBodyItem* DEDENT
+    ;
+
+flowGroup
+    : GROUP_VALUE_START textValue EOL flowBody?
+    ;
+
+flowLoop
+    : LOOP_VALUE_START textValue EOL flowBody?
+    ;
+
+flowCondition
+    : CONDITION EOL flowConditionBody?
+    ;
+
+flowConditionBody
+    : INDENT (flowConditionBranch | trivia)* DEDENT
+    ;
+
+flowConditionBranch
+    : IF_VALUE_START textValue EOL flowBody?
+    | ELSEIF_VALUE_START textValue EOL flowBody?
+    | ELSE EOL flowBody?
+    ;
+
+flowReference
+    : REF flowDeclarationName EOL
     ;
 
 environmentFile
@@ -32,6 +84,22 @@ namedImportDeclaration
     : IMPORT identifierReference FROM importScopeReference (AS importAlias)? EOL
     ;
 
+flowBindingDeclaration
+    : BIND flowBindingSelector FROM flowBindingOwner (AS flowBindingAlias)? EOL
+    ;
+
+flowBindingSelector
+    : identifierReference
+    ;
+
+flowBindingOwner
+    : identifierReference
+    ;
+
+flowBindingAlias
+    : identifierDeclaration
+    ;
+
 importScopeReference
     : CONTEXT contextReference
     | ENVIRONMENT environmentReference
@@ -43,6 +111,14 @@ contextDeclaration
 
 environmentDeclaration
     : ENVIRONMENT environmentDeclarationName note? EOL objectBody?
+    ;
+
+flowDeclaration
+    : FLOW flowDeclarationName note? EOL flowMetadataBody?
+    ;
+
+flowMetadataBody
+    : INDENT (assignment | commentLine | EOL)* DEDENT
     ;
 
 annotatedObjectDeclaration
@@ -266,6 +342,7 @@ constructorName
     : identifier
     | CONTEXT
     | ENVIRONMENT
+    | FLOW
     ;
 
 attributeDeclaration
@@ -335,6 +412,12 @@ identifier
     : IDENTIFIER
     | PROJECT
     | PROJECTION
+    | GROUP
+    | LOOP
+    | CONDITION
+    | IF
+    | ELSE
+    | REF
     ;
 
 contextDeclarationName
@@ -342,6 +425,10 @@ contextDeclarationName
     ;
 
 environmentDeclarationName
+    : identifier
+    ;
+
+flowDeclarationName
     : identifier
     ;
 

@@ -25,8 +25,11 @@ export function buildIndexedGraph(
     addNode(graph, { kind: "type", id: ELEMENT_TYPE, baseTypes: [] });
   }
   for (const document of documents) {
-    addNode(graph, { kind: "context", id: document.context.id });
     addNode(graph, { kind: "source", id: document.sourceName });
+    if (document.flow !== undefined) {
+      continue;
+    }
+    addNode(graph, { kind: "context", id: document.context.id });
     addRelation(graph, relation(
       `contributes:${document.sourceName}->${document.context.id}`,
       "CONTRIBUTES",

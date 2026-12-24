@@ -15,6 +15,7 @@
   export let queryParameters: Readonly<Record<string, QueryParameterValue>> | undefined = undefined;
   export let queryVisible = false;
   export let queryDocument = false;
+  export let diagramControlsDisabled = false;
   export let projectQueries: readonly { readonly name: string; readonly paths: readonly string[]; readonly view?: string }[] = [];
   export let selectedQuery: string | undefined = undefined;
   export let onSelectProjectQuery: (name: string) => void = () => {};
@@ -71,6 +72,7 @@
   $: if (queryEditor !== undefined) {
     void tick().then(() => queryEditor?.layout());
   }
+  $: if (diagramControlsDisabled) customViewPickerOpen = false;
   onMount(() => {
     window.addEventListener('pointerdown', handleWindowPointerDown);
     window.addEventListener('keydown', handleWindowKeydown);
@@ -212,10 +214,10 @@
       {#each viewControls as control (control.definition.id)}
         {#if control.definition.environment === 'single-relevant'}
           <div class="deployment-picker-host">
-            <button aria-expanded={deploymentPickerOpen} aria-haspopup="listbox" aria-label={`${control.definition.label} view`} class:active-mode={selectedQuery === undefined && diagramMode === control.mode} class="has-tooltip" data-tooltip={control.definition.label} type="button" on:click={() => onSelectDiagramMode(control.mode)}>
+            <button aria-expanded={deploymentPickerOpen && !diagramControlsDisabled} aria-haspopup="listbox" aria-label={`${control.definition.label} view`} class:active-mode={selectedQuery === undefined && diagramMode === control.mode} class="has-tooltip" data-tooltip={control.definition.label} disabled={diagramControlsDisabled} type="button" on:click={() => onSelectDiagramMode(control.mode)}>
               <span aria-hidden="true">{control.definition.shortLabel}</span>
             </button>
-            {#if deploymentPickerOpen}
+            {#if deploymentPickerOpen && !diagramControlsDisabled}
               <div class="environment-picker-position">
                 <DeploymentEnvironmentPicker
                   environments={deploymentEnvironments}
@@ -227,7 +229,7 @@
             {/if}
           </div>
         {:else}
-          <button aria-label={`${control.definition.label} view`} class:active-mode={selectedQuery === undefined && diagramMode === control.mode} class="has-tooltip" data-tooltip={control.definition.label} type="button" on:click={() => onSelectDiagramMode(control.mode)}>
+          <button aria-label={`${control.definition.label} view`} class:active-mode={selectedQuery === undefined && diagramMode === control.mode} class="has-tooltip" data-tooltip={control.definition.label} disabled={diagramControlsDisabled} type="button" on:click={() => onSelectDiagramMode(control.mode)}>
             <span aria-hidden="true">{control.definition.shortLabel}</span>
           </button>
         {/if}
@@ -240,6 +242,7 @@
             aria-label="Custom view"
             class:active-mode={selectedQuery !== undefined}
             class="custom-view-trigger"
+            disabled={diagramControlsDisabled}
             type="button"
             on:click={toggleCustomViewPicker}
           >
@@ -282,7 +285,7 @@
 
     {#if !queryDocument}
     <div class="query-actions tool-group" aria-label="Query actions">
-      <button aria-label="Edit query" class:active-tool={queryVisible} class="icon-button has-tooltip" data-tooltip="Edit query" type="button" on:click={onToggleQuery}>
+      <button aria-label="Edit query" class:active-tool={queryVisible} class="icon-button has-tooltip" data-tooltip="Edit query" disabled={diagramControlsDisabled} type="button" on:click={onToggleQuery}>
         <span aria-hidden="true" class="query-icon"></span>
       </button>
     </div>
@@ -434,6 +437,12 @@
     border-radius: 3px;
   }
 
+  .tool-group button:disabled {
+    background: var(--archinsight-control-bg, #2a2a2a);
+    color: var(--archinsight-disabled-foreground, #666666);
+    cursor: not-allowed;
+  }
+
   .diagram-modes {
     margin-right: 0;
   }
@@ -456,6 +465,13 @@
   .diagram-modes button:hover {
     background: var(--archinsight-control-hover-bg, #343434);
     color: var(--archinsight-foreground, #eeeeee);
+  }
+
+  .diagram-modes button:disabled:hover,
+  .diagram-modes button.active-mode:disabled,
+  .diagram-modes button.active-mode:disabled:hover {
+    background: var(--archinsight-control-bg, #2a2a2a);
+    color: var(--archinsight-disabled-foreground, #666666);
   }
 
   .diagram-modes button.active-mode:hover {

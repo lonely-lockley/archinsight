@@ -61,6 +61,7 @@
     --archinsight-danger-bg: #6d3333;
     --archinsight-warning: #ffb86c;
     --archinsight-info: #6fa8dc;
+    --archinsight-flow-accent: #f2cc60;
     --archinsight-badge-blue-border: #557b9d;
     --archinsight-badge-blue-bg: #263847;
     --archinsight-badge-blue-fg: #9dccf3;
@@ -116,6 +117,7 @@
     --archinsight-danger-bg: #fee4e2;
     --archinsight-warning: #9a6700;
     --archinsight-info: #0969da;
+    --archinsight-flow-accent: #9a6700;
     --archinsight-badge-blue-border: #6e9fc8;
     --archinsight-badge-blue-bg: #e3f2fd;
     --archinsight-badge-blue-fg: #175b8f;

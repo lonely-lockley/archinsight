@@ -1,0 +1,87 @@
+flow cli_analysis
+    name = Analyze, query, and render from the CLI
+    description = Loads Insight sources, restores or updates the analysis cache, and emits linked, queried, or rendered output
+
+import model_parser from context archinsight
+import project_linker from context archinsight
+import graph_query_engine from context archinsight
+import dot_renderer from context archinsight
+
+actor developer
+    name = CLI user
+
+component cli_runtime
+    name = ArchInsight CLI
+    technology = Node.js, TypeScript
+
+component analysis_cache
+    name = Portable analysis cache
+    technology = Filesystem
+
+component graphviz_runtime
+    name = CLI Graphviz runtime
+    technology = viz-js, resvg
+
+developer -> cli_runtime
+    description = Runs link, query, render, structure, environments, or quick-action
+    codeSource = archinsight-cli/src/index.ts
+    codeSymbol = main
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+group = Restore project analysis
+    cli_runtime -> analysis_cache
+        codeSource = archinsight-cli/src/project-runtime.ts
+        codeSymbol = loadProject
+        codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+
+    condition
+        if = The portable cache is current
+            cli_runtime <- analysis_cache
+                description = Returns cached linked analysis
+        else
+            cli_runtime <- analysis_cache
+                description = Returns the current source snapshot
+            group = Rebuild project analysis
+                cli_runtime -> model_parser
+                    codeSource = archinsight-cli/src/project-runtime.ts
+                    codeSymbol = createProjectAnalysisSession
+                    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+                cli_runtime <- model_parser
+                    description = Returns parsed documents
+                cli_runtime -> project_linker
+                    codeSource = archinsight-cli/src/project-runtime.ts
+                    codeSymbol = loadProject
+                    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+                cli_runtime <- project_linker
+                    description = Returns linked project analysis
+
+condition
+    if = Command returns linked or structural data
+        developer <- cli_runtime
+            description = Writes diagnostics and linked project data
+    elseIf = Command executes an architecture query
+        cli_runtime -> graph_query_engine
+            codeSource = archinsight-cli/src/commands.ts
+            codeSymbol = runRender
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        cli_runtime <- graph_query_engine
+            description = Returns the selected render graph or table result
+
+        condition
+            if = Query returns a table
+                developer <- cli_runtime
+                    description = Writes the query table
+            else
+                cli_runtime -> dot_renderer
+                    codeSource = archinsight-cli/src/commands.ts
+                    codeSymbol = runRender
+                    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+                cli_runtime <- dot_renderer
+                    description = Returns DOT for the selected diagram
+                cli_runtime -> graphviz_runtime
+                    codeSource = archinsight-cli/src/cli-output.ts
+                    codeSymbol = renderSvg
+                    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+                cli_runtime <- graphviz_runtime
+                    description = Returns the rendered artifact
+                developer <- cli_runtime
+                    description = Writes diagnostics and the rendered artifact

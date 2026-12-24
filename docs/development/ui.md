@@ -33,7 +33,7 @@ through `surface`, capabilities, and tested policy. Do not fork the workspace
 into independent Editor and Playground implementations.
 
 Reusable Svelte/Monaco workbench UI belongs in `packages/archinsight-workbench`.
-Web and VSCode may depend on its public subpath exports; the package must not
+Web and VS Code may depend on its public subpath exports; the package must not
 import either application's source tree or private aliases such as `$lib` and
 `$app`. Keep routing, persistence, authentication, host messaging, and native
 editor enum mapping in their application adapters. Presentation-neutral

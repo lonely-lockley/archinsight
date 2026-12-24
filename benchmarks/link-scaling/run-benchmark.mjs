@@ -83,7 +83,11 @@ async function ensureRuntimeBuild() {
 async function ensureRepository() {
   try {
     const manifest = JSON.parse(await readFile(path.join(repository, "manifest.json"), "utf8"));
-    if (manifest.schemaVersion !== 4 || manifest.serviceCount !== 250 || manifest.environmentCount !== 15) throw new Error("stale manifest");
+    if (manifest.schemaVersion !== 5
+      || manifest.serviceCount !== 250
+      || manifest.environmentCount !== 15
+      || manifest.flowsPerService !== 10
+      || manifest.flowCount !== 2_500) throw new Error("stale manifest");
   } catch {
     await runCommand(process.execPath, [path.join(benchmarkRoot, "generate-repository.mjs")], benchmarkRoot);
   }
@@ -130,6 +134,7 @@ function summarize(experimentRuns) {
     sourceMiB: first.sourceBytes / 1024 / 1024,
     elements: first.elements,
     edges: first.edges,
+    flows: first.flows ?? 0,
     contexts: first.contexts,
     diagnostics: first.diagnostics,
     medianMs: median(elapsed),
@@ -160,7 +165,7 @@ function reportMarkdown(summaries, metadata) {
   const timeSlope = linearSlope(summaries.map((row) => [row.serviceCount, row.medianMs]));
   const memorySlope = linearSlope(summaries.map((row) => [row.serviceCount, row.medianPeakRssMiB]));
   const table = summaries.map((row) =>
-    `| ${row.serviceCount} | ${row.sourceCount} | ${row.elements} | ${row.edges} | ${row.medianMs.toFixed(1)} | ${row.medianIncrementalMs.toFixed(1)} | ${row.incrementalSupportSources} | ${row.medianPeakRssMiB.toFixed(1)} | ${row.medianLinkRssDeltaMiB.toFixed(1)} |`
+    `| ${row.serviceCount} | ${row.sourceCount} | ${row.flows} | ${row.elements} | ${row.edges} | ${row.medianMs.toFixed(1)} | ${row.medianIncrementalMs.toFixed(1)} | ${row.incrementalSupportSources} | ${row.medianPeakRssMiB.toFixed(1)} | ${row.medianLinkRssDeltaMiB.toFixed(1)} |`
   ).join("\n");
   return `# Cold link scaling results
 
@@ -176,7 +181,7 @@ Parse mode: ${metadata.parseMode ?? "sequential"}${metadata.maximumParseWorkers 
 
 ## Summary
 
-- Full scale (${last.serviceCount} services): ${last.sourceCount} files, ${last.sourceLines.toLocaleString("en-US")} lines, ${last.elements.toLocaleString("en-US")} linked elements, ${last.edges.toLocaleString("en-US")} linked edges.
+- Full scale (${last.serviceCount} services): ${last.sourceCount} files, ${last.sourceLines.toLocaleString("en-US")} lines, ${last.flows.toLocaleString("en-US")} flows, ${last.elements.toLocaleString("en-US")} linked elements, ${last.edges.toLocaleString("en-US")} linked edges.
 - Median cold link time grows from ${first.medianMs.toFixed(1)} ms to ${last.medianMs.toFixed(1)} ms.
 - Median one-file incremental link time grows from ${first.medianIncrementalMs.toFixed(1)} ms to ${last.medianIncrementalMs.toFixed(1)} ms; at full scale it reparses ${last.incrementalReparsedSources} and relinks ${last.incrementalRelinkedSources} source with ${last.incrementalSupportSources} direct support sources.
 - Median peak RSS grows from ${first.medianPeakRssMiB.toFixed(1)} MiB to ${last.medianPeakRssMiB.toFixed(1)} MiB.
@@ -184,8 +189,8 @@ Parse mode: ${metadata.parseMode ?? "sequential"}${metadata.maximumParseWorkers 
 
 ## Measurements
 
-| Services | Sources | Elements | Edges | Median cold link, ms | Median incremental link, ms | Incremental support sources | Peak RSS, MiB | Link RSS delta, MiB |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Services | Sources | Flows | Elements | Edges | Median cold link, ms | Median incremental link, ms | Incremental support sources | Peak RSS, MiB | Link RSS delta, MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 ${table}
 
 Raw trials are in [raw.json](raw.json); machine-readable medians and ranges are in [summary.csv](summary.csv).

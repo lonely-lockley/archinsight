@@ -8,11 +8,11 @@ Insight is case-sensitive. `System`, `system`, and `SYSTEM` are different names,
 
 Declarations are resolved independently of their order. A model can refer to an object before or after its declaration, and definition files do not need to be arranged in dependency order. The usual visibility rules still apply: an object from another source file must be made visible through an explicit import when that boundary requires one.
 
-## Definitions and architecture models
+## Source roles
 
-An Insight project contains two kinds of source files. Definition files establish the language available to the project. They contain declarations such as `define type`, `define operator`, `define enum of`, `define presentation`, `extend type`, `extend enum of`, and `extend presentation`. Architecture files use that language to create a model and begin with a `context` or `environment` declaration.
+An Insight project contains definition, architecture, and flow source files. Definition files establish the language available to the project. They contain declarations such as `define type`, `define operator`, `define enum of`, `define presentation`, `extend type`, `extend enum of`, and `extend presentation`. Architecture files use that language to create a model and begin with a `context` or `environment` declaration. Flow files begin with `flow` and describe ordered scenarios over elements from that model.
 
-The two forms live in separate files. A framework file can define a project-specific `PublicApi` type:
+The source roles live in separate files. A framework file can define a project-specific `PublicApi` type:
 
 ```insight
 define type PublicApi of Service
@@ -55,9 +55,9 @@ Case is part of every name. `PublicApi` is a type name, `publicApi` can be its c
 
 `Text` is the built-in scalar type and follows the same uppercase type-name rule. Lowercase `text` remains available as an attribute or presentation property name, but it is not valid in a type position.
 
-### Context and environment sources
+### Context, environment, and flow sources
 
-Every architecture file has one root scope. A logical architecture source begins with `context`:
+Every architecture or flow source has one root scope. A logical architecture source begins with `context`:
 
 ```insight
 context commerce
@@ -95,7 +95,25 @@ selected instance's actual type. Environment-owned slot declarations from
 older projects remain supported as a compatibility form and are validated on
 the deployments inside that environment.
 
-A source uses one root form. Context sources describe logical ownership and dependencies, while environment sources describe the physical inventory into which that architecture can be deployed. The linker combines both kinds of source into the same project model, allowing deployment profiles and projections to connect logical elements with concrete infrastructure.
+A behavioral scenario begins with `flow`:
+
+```insight
+flow open_project
+    name = Open a project
+    description = Loads the selected project
+
+import user from context commerce
+import storefront from context commerce
+
+user -> storefront
+    description = Opens the project
+```
+
+A flow is an additional behavioral view over the logical model, not another C
+level. It explains when existing relationships participate in a scenario and
+in which order. See [Flows](flows.md) for the complete authoring guide.
+
+A source uses one root form. Context sources describe logical ownership and dependencies, environment sources describe the physical inventory into which that architecture can be deployed, and flow sources describe scenarios over the existing logical model. These roles cannot be mixed in one file.
 
 ## Types
 

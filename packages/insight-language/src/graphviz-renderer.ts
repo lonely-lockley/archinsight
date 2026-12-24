@@ -11,6 +11,7 @@ import type {
 import type { DiagramDiff, DiagramDiffStatus } from "./diagram-diff.js";
 import { presentationText, type PresentationTextField } from "./presentation-resolver.js";
 import { renderIdentity } from "./render-identity.js";
+import { flowClassToken, flowStepClassToken } from "./flow-render-identity.js";
 import { resolveExplicitIcon, resolveTechnologyIcon } from "@archinsight/icons";
 
 export type RenderTheme = "light" | "dark";
@@ -307,6 +308,12 @@ function writeElement(lines: string[], result: LinkProjectResult, graph: RenderG
   Object.assign(properties, section(resolvedPresentation, "graphviz"));
   applyAnnotations(properties, element.annotations ?? [], false);
   applyDiffHighlight(properties, highlight?.elements[element.id]);
+  if ((result.flowExposuresByInfrastructure?.[element.id]?.length ?? 0) > 0) {
+    properties.class = [...new Set([
+      ...(properties.class?.split(/\s+/).filter(Boolean) ?? []),
+      "archinsight-flow-impact",
+    ])].join(" ");
+  }
   properties.id = nodeDomId(element.id);
   const icon = iconPlacement(element, resolvedPresentation, theme);
   if (icon !== undefined) icons.push(icon);
@@ -338,6 +345,26 @@ function writeEdge(
   Object.assign(properties, section(resolvedPresentation, "graphviz"));
   applyAnnotations(properties, edge.edge.annotations ?? [], true);
   applyDiffHighlight(properties, highlight?.edges.get(edge));
+  if (edge.observedOnly === true) {
+    properties.style = "dotted";
+    properties.tooltip = "Observed in a flow; no declared wire";
+  }
+  const flowClasses = edge.flowParticipations?.flatMap((participation) => [
+    flowClassToken(participation.flowId),
+    flowStepClassToken(
+      participation.flowId,
+      participation.ordinal,
+      participation.traversalDirection,
+      participation.playbackOrder,
+      participation.playbackContinuousFromPrevious,
+    ),
+  ]) ?? [];
+  if (flowClasses.length > 0) {
+    properties.class = [...new Set([
+      ...(properties.class?.split(/\s+/).filter(Boolean) ?? []),
+      ...flowClasses,
+    ])].join(" ");
+  }
   properties.id = edgeId(edge);
   const label = htmlLabel(
     edgeField(resolvedPresentation, "header", edge.edge),

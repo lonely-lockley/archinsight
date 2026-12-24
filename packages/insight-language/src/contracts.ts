@@ -31,6 +31,7 @@ import type { IndexedGraph } from "./indexed-graph.js";
 import type { BuiltinDiagramView, QueryViewPipelineDefinition } from "./builtin-views.js";
 
 export type LinkedEdgeId = string;
+export type LinkedFlowInteractionId = string;
 
 export interface CompletionItem {
   readonly label: string;
@@ -207,6 +208,7 @@ export interface LinkedContext {
 export interface LinkedElement {
   readonly sharedInfrastructureOwners?: readonly string[];
   readonly deploymentUseNames?: readonly string[];
+  readonly deploymentUses?: readonly LinkedDeploymentUse[];
   readonly id: string;
   readonly context: string;
   readonly localId: string;
@@ -234,6 +236,13 @@ export interface LinkedElement {
   readonly annotations?: readonly LinkedAnnotation[];
 }
 
+export interface LinkedDeploymentUse {
+  readonly names: readonly string[];
+  readonly infrastructureId: string;
+  readonly deploymentId?: string;
+  readonly environment?: string;
+}
+
 export interface LinkedImport {
   readonly sourceIdentity: string;
   readonly alias: string;
@@ -241,6 +250,145 @@ export interface LinkedImport {
   readonly sourceContext: string;
   readonly target: string;
   readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowParticipant {
+  readonly id: string;
+  readonly localId: string;
+  readonly kind: "imported" | "local" | "deployment-use";
+  readonly elementId?: string;
+  readonly deploymentUse?: {
+    readonly ownerElementId: string;
+    readonly selector: string;
+    readonly selectorDeclaration?: SourceLocation;
+  };
+  readonly type: string;
+  readonly constructor: string;
+  readonly sourceIdentity: string;
+  readonly declaration?: SourceLocation;
+  readonly attributes: Readonly<Record<string, readonly string[]>>;
+}
+
+export interface LinkedFlowInteraction {
+  readonly id: LinkedFlowInteractionId;
+  readonly ordinal: number;
+  readonly left: string;
+  readonly right: string;
+  readonly authoredLeft: string;
+  readonly authoredRight: string;
+  readonly logicalSource: string;
+  readonly logicalTarget: string;
+  readonly traversalSource: string;
+  readonly traversalTarget: string;
+  readonly type: string;
+  readonly operator: string;
+  readonly authoredOperator: string;
+  readonly traversalDirection: "forward" | "reverse";
+  readonly sourceIdentity: string;
+  readonly declaration?: SourceLocation;
+  readonly attributes: Readonly<Record<string, readonly string[]>>;
+  readonly matchedEdgeIds: readonly LinkedEdgeId[];
+  readonly conformance: "matched" | "missing" | "ambiguous" | "local" | "deployment" | "unresolved";
+}
+
+export type LinkedFlowBodyItem =
+  | LinkedFlowInteractionItem
+  | LinkedFlowGroup
+  | LinkedFlowLoop
+  | LinkedFlowCondition
+  | LinkedFlowReference;
+
+export interface LinkedFlowInteractionItem {
+  readonly kind: "interaction";
+  readonly interactionId: LinkedFlowInteractionId;
+}
+
+export interface LinkedFlowGroup {
+  readonly kind: "group";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly LinkedFlowBodyItem[];
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowLoop {
+  readonly kind: "loop";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly LinkedFlowBodyItem[];
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowConditionBranch {
+  readonly kind: "if" | "else-if" | "else";
+  readonly id: string;
+  readonly label: string;
+  readonly body: readonly LinkedFlowBodyItem[];
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowCondition {
+  readonly kind: "condition";
+  readonly id: string;
+  readonly branches: readonly LinkedFlowConditionBranch[];
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlowReference {
+  readonly kind: "reference";
+  readonly id: string;
+  readonly targetFlowId: string;
+  readonly targetSourceIdentity?: string;
+  readonly resolved: boolean;
+  readonly declaration?: SourceLocation;
+}
+
+export interface LinkedFlow {
+  readonly id: string;
+  readonly sourceIdentity: string;
+  readonly declaration?: SourceLocation;
+  readonly attributes: Readonly<Record<string, readonly string[]>>;
+  readonly participants: readonly LinkedFlowParticipant[];
+  readonly interactions: readonly LinkedFlowInteraction[];
+  readonly body: readonly LinkedFlowBodyItem[];
+}
+
+export interface FlowEdgeParticipation {
+  readonly flowId: string;
+  readonly interactionId: LinkedFlowInteractionId;
+  readonly ordinal: number;
+  readonly traversalDirection: "forward" | "reverse";
+}
+
+export interface FlowDeploymentParticipation extends FlowEdgeParticipation {
+  readonly logicalEdgeId?: LinkedEdgeId;
+  readonly deploymentEdgeId: LinkedEdgeId;
+  readonly environment?: string;
+  readonly physicalOrder: number;
+  readonly physicalTraversalDirection: "forward" | "reverse";
+  readonly physicalContinuousFromPrevious: boolean;
+}
+
+export type FlowInfrastructureExposureKind = "placement" | "use" | "route";
+
+export interface FlowInfrastructureExposure extends FlowEdgeParticipation {
+  readonly infrastructureId: string;
+  readonly kind: FlowInfrastructureExposureKind;
+  readonly conformance: LinkedFlowInteraction["conformance"];
+  readonly logicalEdgeId?: LinkedEdgeId;
+  readonly deploymentEdgeId?: LinkedEdgeId;
+  readonly environment?: string;
+  readonly evidencePath: readonly string[];
+}
+
+export interface FlowInteractionRealization extends FlowEdgeParticipation {
+  readonly conformance: LinkedFlowInteraction["conformance"];
+  readonly environment?: string;
+  readonly status: "mapped" | "unmapped";
+  readonly reason?: "missing-wire" | "ambiguous-wire" | "missing-deployment-projection";
+  readonly logicalEdgeIds: readonly LinkedEdgeId[];
+  readonly deploymentEdgeIds: readonly LinkedEdgeId[];
+  readonly infrastructureIds: readonly string[];
 }
 
 export interface LinkedEdge {
@@ -272,6 +420,7 @@ export interface LinkedEdge {
 export interface ProjectionOrigin {
   readonly source: string;
   readonly target: string;
+  readonly logicalEdgeId?: LinkedEdgeId;
   readonly sourceIdentity?: string;
   readonly declaration?: SourceLocation;
 }
@@ -395,6 +544,12 @@ export interface LinkProjectResult {
   readonly elements: readonly LinkedElement[];
   readonly imports: readonly LinkedImport[];
   readonly edges: readonly LinkedEdge[];
+  readonly flows: readonly LinkedFlow[];
+  readonly flowParticipationsByEdge: Readonly<Record<LinkedEdgeId, readonly FlowEdgeParticipation[]>>;
+  readonly flowDeploymentEdges: Readonly<Record<LinkedEdgeId, LinkedEdge>>;
+  readonly flowParticipationsByDeploymentEdge: Readonly<Record<LinkedEdgeId, readonly FlowDeploymentParticipation[]>>;
+  readonly flowExposuresByInfrastructure: Readonly<Record<string, readonly FlowInfrastructureExposure[]>>;
+  readonly flowRealizationsByFlow: Readonly<Record<string, readonly FlowInteractionRealization[]>>;
   readonly tabRoots: Readonly<Record<string, readonly string[]>>;
   readonly duplicateEdges: readonly DuplicateLinkedEdgeGroup[];
   readonly presentations: Readonly<Record<string, ResolvedPresentation>>;
@@ -423,6 +578,18 @@ export interface RenderGraphEdge {
   readonly target: string;
   readonly derived: boolean;
   readonly projected: boolean;
+  readonly observedOnly?: boolean;
+  readonly flowParticipations?: readonly FlowRenderParticipation[];
+}
+
+export interface FlowRenderParticipation extends FlowEdgeParticipation {
+  readonly sourceIdentity: string;
+  readonly conformance: LinkedFlowInteraction["conformance"];
+  readonly environment?: string;
+  readonly physicalOrder?: number;
+  readonly physicalContinuousFromPrevious?: boolean;
+  readonly playbackOrder?: number;
+  readonly playbackContinuousFromPrevious?: boolean;
 }
 
 export interface RenderGraphGroup {
@@ -481,7 +648,7 @@ export interface ElementFrame {
 }
 
 export interface CompletionScope {
-  readonly mode: "ambiguous" | "definition" | "architecture";
+  readonly mode: "ambiguous" | "definition" | "architecture" | "flow";
   readonly contextId?: string;
   readonly visibleContexts: ReadonlySet<string>;
   readonly rootTypes?: ReadonlyMap<string, string>;

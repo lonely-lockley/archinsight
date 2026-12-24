@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import DiagramActions from './DiagramActions.svelte';
   import EditorPanel from './EditorPanel.svelte';
   import EditorViewActions from './EditorViewActions.svelte';
@@ -6,8 +7,8 @@
   import QueryEditorPanel from './QueryEditorPanel.svelte';
   import RefreshActions from './RefreshActions.svelte';
   import type { EmptyWorkspaceAction, EmptyWorkspaceStrategy } from './empty-workspace-strategy';
-  import type { DiagramMode, EditorViewMode, MessageView, SourceLocation } from './workspace-types';
-  import type { DiagramQuickActionMetadata, QueryParameterValue, QueryTableResult } from '@insight/language';
+  import type { DiagramMode, DisplayedDiagramArtifact, EditorViewMode, MessageView, SourceLocation } from './workspace-types';
+  import type { DiagramQuickActionMetadata, FlowInfrastructureImpactMetadata, FlowSequenceDiagram, QueryParameterValue, QueryTableResult } from '@insight/language';
   import type { DiagramNotice } from '@archinsight/contracts';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import type { DiagramDiffMode, DiagramDiffPickerState } from './versioned-diagram-diff';
@@ -18,6 +19,15 @@
     type DiagramTransition,
     type DiagramTransitionRequest
   } from './diagram-transitions';
+  import { idleFlowPlayback, updateFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
+  import type { FlowPlaybackController, FlowPlaybackSnapshot } from './flow-playback';
+
+  type FlowSequenceTabState = {
+    readonly flow: FlowSequenceDiagram;
+    readonly fileName: string;
+    readonly generation: number;
+    readonly svg?: string;
+  };
 
   export let active = false;
   export let svg: string | undefined;
@@ -25,6 +35,7 @@
   export let queryResult: QueryTableResult | undefined = undefined;
   export let resultLoading = false;
   export let diagramIdentity = 'diagram';
+  export let activeSourceIdentity: string | undefined = undefined;
   export let diagramMode: DiagramMode;
   export let query: string;
   export let queryParameters: Readonly<Record<string, QueryParameterValue>> | undefined = undefined;
@@ -61,6 +72,9 @@
   export let deploymentMode: DeploymentMode = { status: 'idle' };
   export let diffMode: DiagramDiffMode = { status: 'idle' };
   export let activeTabOwnsQuickActionMode = true;
+  export let flowDiagrams: readonly FlowSequenceDiagram[] = [];
+  export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
+  export let onDisplayedDiagramArtifactChange: (artifact: DisplayedDiagramArtifact | undefined) => void = () => {};
 
   export let onSelectDiagramMode: (mode: DiagramMode) => void;
   export let onSelectDeploymentEnvironment: (environment: string) => void = () => {};
@@ -96,6 +110,42 @@
   let transitionSequence = 0;
   let transitionRequest: DiagramTransitionRequest | undefined;
   let pendingDeploymentAnchorId: string | undefined;
+  let flowPlayback: FlowPlaybackState = idleFlowPlayback;
+  let flowPlaybackController: FlowPlaybackController | undefined;
+  let sequenceTabs = new Map<string, FlowSequenceTabState>();
+  let sequenceGeneration = 0;
+  let observedSourceIdentity: string | undefined;
+  let autoSequenceHandled = false;
+
+  onDestroy(() => onDisplayedDiagramArtifactChange(undefined));
+
+  $: sequenceTab = sequenceTabs.get(diagramIdentity);
+  $: sequenceFlow = sequenceTab?.flow;
+  $: sequenceSvg = sequenceTab?.svg;
+  $: displayedSvg = sequenceFlow === undefined ? svg : sequenceSvg;
+  $: displayedNotice = sequenceFlow === undefined ? diagramNotice : undefined;
+  $: displayedQueryResult = sequenceFlow === undefined ? queryResult : undefined;
+  $: onDisplayedDiagramArtifactChange(sequenceTab === undefined
+    ? undefined
+    : { fileName: sequenceTab.fileName, svg: sequenceTab.svg });
+  $: playbackFlow = flowDiagrams.find(({ id }) => id === flowPlayback.flowId);
+  $: {
+    const availableFlowIds = new Set(flowDiagrams.map(({ id }) => id));
+    if (flowPlayback.flowId !== undefined && !availableFlowIds.has(flowPlayback.flowId)) flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
+    const availableSequenceTabs = new Map([...sequenceTabs].filter(([, state]) => availableFlowIds.has(state.flow.id)));
+    if (availableSequenceTabs.size !== sequenceTabs.size) sequenceTabs = availableSequenceTabs;
+  }
+  $: if (activeSourceIdentity !== observedSourceIdentity) {
+    observedSourceIdentity = activeSourceIdentity;
+    autoSequenceHandled = false;
+  }
+  $: if (!autoSequenceHandled && activeSourceIdentity !== undefined) {
+    const authoredFlow = flowDiagrams.find(({ sourceIdentity }) => sourceIdentity === activeSourceIdentity);
+    if (authoredFlow !== undefined) {
+      autoSequenceHandled = true;
+      if (sequenceFlow === undefined) void openFlowSequence(authoredFlow.id);
+    }
+  }
 
   function requestTransition(transition: DiagramTransition | undefined): void {
     if (transition === undefined) return;
@@ -103,6 +153,7 @@
   }
 
   function selectDiagramMode(mode: DiagramMode): void {
+    if (flowPlayback.flowId !== undefined) closeFlowPlayback();
     if (activeTabOwnsQuickActionMode) {
       const hasResult = findPathMode.status === 'showing-path'
         || isolateMode.status !== 'idle'
@@ -171,6 +222,92 @@
     }
     onReverseFindPath();
   }
+
+  function selectFlow(flowId: string | undefined): void {
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'select', flowId });
+  }
+
+  function toggleFlowPlayback(): void {
+    updateFlowPlaybackStatus(flowPlaybackController?.toggle());
+  }
+
+  function updateFlowPlaybackController(controller: FlowPlaybackController | undefined): void {
+    flowPlaybackController = controller;
+    updateFlowPlaybackStatus(controller?.snapshot());
+  }
+
+  function updateFlowPlaybackStatus(snapshot: FlowPlaybackSnapshot | undefined): void {
+    if (snapshot === undefined || flowPlayback.flowId === undefined) return;
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'status', status: snapshot.status });
+  }
+
+  function previousFlowStep(): void {
+    updateFlowPlaybackStatus(flowPlaybackController?.previous());
+  }
+
+  function nextFlowStep(): void {
+    updateFlowPlaybackStatus(flowPlaybackController?.next());
+  }
+
+  function closeFlowPlayback(): void {
+    flowPlaybackController?.close();
+    flowPlaybackController = undefined;
+    flowPlayback = updateFlowPlayback(flowPlayback, { type: 'close' });
+  }
+
+  function closeFlowPlaybackStack(): void {
+    closeFlowPlayback();
+    closeQuickActions();
+  }
+
+  function openFlowSource(flowId: string): void {
+    const diagram = flowDiagrams.find(({ id }) => id === flowId);
+    if (diagram === undefined) return;
+    onOpenDeclaration({
+      source: diagram.declaration?.sourceName ?? diagram.sourceIdentity,
+      line: diagram.declaration?.line ?? 1,
+      column: diagram.declaration?.column ?? 1,
+    });
+  }
+
+  async function openFlowSequence(flowId: string): Promise<void> {
+    const diagram = flowDiagrams.find(({ id }) => id === flowId);
+    if (diagram === undefined) return;
+    const ownerDiagramIdentity = diagramIdentity;
+    const generation = ++sequenceGeneration;
+    const fileName = diagram.sourceIdentity.split('/').at(-1) ?? diagram.sourceIdentity;
+    sequenceTabs = new Map(sequenceTabs).set(ownerDiagramIdentity, { flow: diagram, fileName, generation });
+    try {
+      const { createFlowSequenceRenderer } = await import('./flow-sequence-renderer');
+      const theme = document.body.classList.contains('vscode-light') ? 'light' : 'dark';
+      const renderer = await createFlowSequenceRenderer({ theme });
+      const rendered = await renderer.render({ diagram, renderId: `archinsight-flow-${generation}` });
+      updateFlowSequenceSvg(ownerDiagramIdentity, generation, rendered.svg);
+    } catch (error) {
+      updateFlowSequenceSvg(
+        ownerDiagramIdentity,
+        generation,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" role="img" aria-label="Flow sequence rendering failed"><text x="20" y="60" fill="currentColor">${escapeXml(error instanceof Error ? error.message : String(error))}</text></svg>`
+      );
+    }
+  }
+
+  function updateFlowSequenceSvg(ownerDiagramIdentity: string, generation: number, renderedSvg: string): void {
+    const state = sequenceTabs.get(ownerDiagramIdentity);
+    if (state?.generation !== generation) return;
+    sequenceTabs = new Map(sequenceTabs).set(ownerDiagramIdentity, { ...state, svg: renderedSvg });
+  }
+
+  function closeFlowSequence(): void {
+    if (!sequenceTabs.has(diagramIdentity)) return;
+    const next = new Map(sequenceTabs);
+    next.delete(diagramIdentity);
+    sequenceTabs = next;
+  }
+
+  function escapeXml(value: string): string {
+    return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!);
+  }
 </script>
 
 <section class:inactive={!active} class="workspace-editor">
@@ -181,6 +318,7 @@
       {queryParameters}
       {queryVisible}
       {queryDocument}
+      diagramControlsDisabled={sequenceFlow !== undefined}
       {projectQueries}
       {selectedQuery}
       {onSelectProjectQuery}
@@ -199,6 +337,17 @@
     >
       <svelte:fragment slot="leading-actions">
         <slot name="leading-actions"></slot>
+        {#if sequenceFlow !== undefined}
+          <button
+            aria-label="Back to architecture"
+            class="sequence-back-action"
+            title="Back to architecture"
+            type="button"
+            on:click={closeFlowSequence}
+          >
+            <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+          </button>
+        {/if}
         {#if onCancelResult !== undefined}
           {#if resultLoading}
             <button
@@ -221,11 +370,18 @@
         {isolateMode}
         {deploymentMode}
         {diffMode}
+        flow={playbackFlow}
+        flowPlaybackState={flowPlayback}
         onCancel={onCancelFindPath}
         onBackQuickAction={backQuickAction}
         onCloseQuickActions={closeQuickActions}
         {onCancelDiff}
         onReverse={reverseFindPath}
+        onPreviousFlowStep={previousFlowStep}
+        onToggleFlowPlayback={toggleFlowPlayback}
+        onNextFlowStep={nextFlowStep}
+        onBackFlowPlayback={closeFlowPlayback}
+        onCloseFlowPlayback={closeFlowPlaybackStack}
       />
       <DiagramActions
         slot="diagram-actions"
@@ -250,12 +406,12 @@
   <section class:no-toolbar={!active} class="editor-slot">
     <EditorPanel
       {active}
-      {svg}
-      {diagramNotice}
+      svg={displayedSvg}
+      diagramNotice={displayedNotice}
       {diagramIdentity}
       {diagramMode}
       {transitionRequest}
-      {queryResult}
+      queryResult={displayedQueryResult}
       {viewMode}
       {diagramScale}
       {diagramFit}
@@ -292,6 +448,13 @@
       onDiagramQuickAction={executeDiagramQuickAction}
       onSelectPathTarget={selectPathTarget}
       {onBeginMessagesResize}
+      {flowDiagrams}
+      selectedFlowId={flowPlayback.flowId}
+      {sequenceFlow}
+      onFlowPlaybackControllerChange={updateFlowPlaybackController}
+      onSelectFlow={selectFlow}
+      onOpenFlowSource={openFlowSource}
+      {infrastructureFlowImpacts}
     />
   </section>
 </section>
@@ -323,11 +486,28 @@
     min-height: 0;
   }
 
+  .sequence-back-action,
   .result-rendering,
   .result-rendering-placeholder {
     width: 26px;
     height: 26px;
     flex: 0 0 26px;
+  }
+
+  .sequence-back-action {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: var(--archinsight-control-bg, #2a2a2a);
+    color: var(--archinsight-foreground, #eeeeee);
+    font-size: 16px;
+  }
+
+  .sequence-back-action:hover,
+  .sequence-back-action:focus-visible {
+    background: var(--archinsight-control-hover-bg, #343434);
   }
 
   .result-rendering {

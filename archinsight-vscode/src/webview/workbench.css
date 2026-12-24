@@ -34,6 +34,7 @@
   --archinsight-danger: var(--vscode-errorForeground, #ff5c57);
   --archinsight-warning: var(--vscode-editorWarning-foreground, #ffb86c);
   --archinsight-info: var(--vscode-editorInfo-foreground, #6fa8dc);
+  --archinsight-flow-accent: #f2cc60;
   --archinsight-focus: var(--vscode-focusBorder, #007fd4);
   --archinsight-hint-bg: var(--vscode-editorInlayHint-background, #2b3440);
   --archinsight-hint-fg: var(--vscode-editorInlayHint-foreground, #abb6c7);
@@ -47,6 +48,7 @@
 
 body.vscode-light,
 body.vscode-high-contrast-light {
+  --archinsight-flow-accent: #9a6700;
   --archinsight-quick-action-bg: #757575;
   --archinsight-quick-action-fg: #ffffff;
   --archinsight-quick-action-border: #a3a3a3;

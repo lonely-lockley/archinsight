@@ -1,13 +1,13 @@
 ---
 name: archinsight
-description: Create, edit, import, analyze, repair, validate, inspect, and render Archinsight Insight architecture-as-code models and custom views. Use when working with .ai models or .aiq queries, migrating architecture from another DSL or diagram, C4-style architecture models, system/container/component/code diagrams, deployment projections, or when the user asks to model or diagnose software architecture with Archinsight.
+description: Create, edit, import, analyze, repair, validate, inspect, and render Archinsight Insight architecture-as-code models, behavioral flows, and custom views. Use when working with .ai model or flow sources or .aiq queries, migrating architecture from another DSL or diagram, C4-style architecture models, system/container/component/code or flow diagrams, deployment projections, or when the user asks to model or diagnose software architecture with Archinsight.
 ---
 
 # Archinsight
 
 Use this skill when creating, analyzing, or repairing Insight `.ai` models and
-`.aiq` custom views, or when importing an existing architecture description
-into Insight.
+behavioral flows, working with `.aiq` custom views, or importing an existing
+architecture description into Insight.
 
 Insight is its own typed architecture-as-code language. Do not infer its syntax
 from YAML, Mermaid, PlantUML, Structurizr, or C4 DSL.
@@ -72,6 +72,12 @@ Choose one mode before acting:
   Establish which source artifacts are authoritative, translate facts rather
   than drawing layout, record uncertain mappings, and validate one
   architectural layer at a time.
+- **Write, edit, or review a flow:** follow `references/flow-authoring.md`.
+  Treat the flow as an ordered behavioral scenario over the existing logical
+  model, preserve `links:`, and validate its syntax and model conformance.
+- **Generate flows from code:** follow `references/flows.md`. Inventory the
+  deterministic root denominator, trace one root at a time, emit ordinary
+  valid flow sources with provenance, and never mutate `links:` automatically.
 
 Before any build, rebuild, import, or structural edit, inspect the supplied
 context and every relevant source already available through the repository,
@@ -105,7 +111,7 @@ architecture.
    reports under `reports/`. Use reserved view basenames only for intentional
    web-view overrides.
 8. Prefer small, focused files connected by `context`, `import`, and `extend`.
-9. Keep definition, context, and environment sources in separate files.
+9. Keep definition, context, environment, and flow sources in separate files.
 10. Use `archinsight structure . --format text` before broad edits when the
    project shape is unclear.
 11. Validate every Insight change with `archinsight link . --format text`.
@@ -164,4 +170,8 @@ Use the [bug reporting guide](references/bug-reports.md) to prepare an anonymize
   topics, missing relationships, aggregation, and resource-bounded reports.
 - Read `references/quick-actions.md` for deterministic Drill down, Isolate, Deployment,
   Find path, declaration lookup, and subdiagram export without custom AIQ.
+- Read `references/flow-authoring.md` before creating, editing, or reviewing an
+  authored flow.
+- Read `references/flows.md` before inventorying technical roots or generating,
+  regenerating, or reviewing code-derived flows.
 - Use `examples/layered-architecture.ai` as a compact valid model.

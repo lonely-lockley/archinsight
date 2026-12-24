@@ -1,6 +1,7 @@
 define type ContainerElement of Element
     capability = "deployment-endpoint"
     capability = "deployment-family"
+    capability = "flow-participant"
 
 define type Container of ContainerElement
     constructor container

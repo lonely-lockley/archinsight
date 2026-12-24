@@ -421,7 +421,7 @@ query remains unchanged.
 In the web editor, names that do not belong to a built-in view appear in the
 **Custom view** selector. Select the view to run it for a model tab, or open the
 `.aiq` file to edit the query and choose its preview scope. A descriptive
-lowercase name such as `dependencies.aiq` or `async-flows.aiq` is preferable to
+lowercase name such as `dependencies.aiq` or `async-dependencies.aiq` is preferable to
 a generic name such as `query.aiq`.
 
 In the web editor, create a tab, switch its document type to **Query**, and save

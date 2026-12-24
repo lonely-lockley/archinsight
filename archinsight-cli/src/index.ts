@@ -12,6 +12,7 @@ import {
   runRender,
   runSkill,
   runStructure,
+  runFlow,
 } from "./commands.js";
 import { version } from "./version.js";
 
@@ -53,6 +54,9 @@ async function main(): Promise<void> {
       return;
     case "skill":
       await runSkill(args);
+      return;
+    case "flow":
+      await runFlow(args);
       return;
   }
 }

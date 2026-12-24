@@ -19,8 +19,10 @@ At full scale the repository contains:
 - three containers and 24 C3 components per service;
 - two deployment profiles per service, applied to all environments;
 - synchronous and asynchronous relationships inside and across contexts;
-- 1,016 Insight sources and 71,578 source lines;
-- 7,590 linked elements and 10,204 final linked edges.
+- 2,500 authored flows (10 per service), including groups, loops, conditions,
+  reverse steps, and references;
+- 3,516 Insight sources and 154,516 source lines;
+- 7,620 linked elements and 20,764 final linked edges.
 
 The generated repository is ignored by Git. Regenerate it with:
 

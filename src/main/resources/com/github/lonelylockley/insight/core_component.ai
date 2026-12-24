@@ -1,5 +1,6 @@
 define type ComponentElement of Element
     capability = "deployment-family"
+    capability = "flow-participant"
 
 define type Component of ComponentElement
     constructor component

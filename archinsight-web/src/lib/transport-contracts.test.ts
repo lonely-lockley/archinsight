@@ -99,6 +99,72 @@ describe('shared transport contracts', () => {
     })).toThrow(ContractValidationError);
   });
 
+  it('validates flow sequence diagrams sent to the VS Code webview', () => {
+    const state = {
+      view: 'c2', query: '', sourceName: 'model.ai', fileName: 'model.ai', source: '',
+      flowDiagrams: [{
+        id: 'checkout', title: 'Checkout', sourceIdentity: 'checkout.ai',
+        declaration: { sourceName: 'checkout.ai', line: 1, column: 1, endLine: 20, endColumn: 1 },
+        participants: [{ id: 'customer', localId: 'customer', label: 'Customer', kind: 'local', type: 'Actor', attributes: {} }],
+        steps: [{
+          id: 'step-1', ordinal: 1, source: 'customer', target: 'api', label: 'checkout',
+          codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout', type: 'wire',
+          operator: '->', authoredOperator: '->', traversalDirection: 'forward', asynchronous: false,
+          conformance: 'local', matchedEdgeIds: [], attributes: {}
+        }],
+        body: [{
+          kind: 'condition', id: 'condition-1', branches: [{
+            kind: 'if', id: 'branch-1', label: 'Session exists', body: [{
+              kind: 'group', id: 'group-1', label: 'Load project', body: [{
+                kind: 'loop', id: 'loop-1', label: 'For each source', body: [
+                  { kind: 'interaction', stepId: 'step-1' },
+                  {
+                    kind: 'reference', id: 'reference-1', targetFlowId: 'login', title: 'OIDC login', resolved: true,
+                    declaration: { sourceName: 'login.ai', line: 1, column: 1 }
+                  }
+                ]
+              }]
+            }]
+          }]
+        }]
+      }],
+      infrastructureFlowImpacts: {
+        'eu/redis': [{
+          infrastructureId: 'eu/redis', flowId: 'checkout', title: 'Checkout', sourceIdentity: 'checkout.ai',
+          environment: 'eu', ordinals: [1], kinds: ['route'], evidencePaths: [['eu/api', 'eu/redis']]
+        }]
+      }
+    };
+    expect(parseWorkbenchHostToWebviewMessage({ command: 'preview', state }))
+      .toMatchObject({ state: {
+        flowDiagrams: [{
+          id: 'checkout',
+          declaration: { sourceName: 'checkout.ai', line: 1, column: 1 },
+          steps: [{ ordinal: 1, codeSymbol: 'checkout', codeSource: 'src/CheckoutController.ts', description: 'Submits checkout' }],
+          body: [{
+            kind: 'condition', branches: [{ body: [{
+              kind: 'group', body: [{
+                kind: 'loop', body: [
+                  { kind: 'interaction' },
+                  { kind: 'reference', declaration: { sourceName: 'login.ai', line: 1, column: 1 } }
+                ]
+              }]
+            }] }]
+          }]
+        }],
+        infrastructureFlowImpacts: { 'eu/redis': [{ flowId: 'checkout', kinds: ['route'] }] }
+      } });
+    expect(() => parseWorkbenchHostToWebviewMessage({
+      command: 'preview', state: { ...state, flowDiagrams: [{ ...state.flowDiagrams[0], steps: [{ ...state.flowDiagrams[0]!.steps[0], traversalDirection: 'sideways' }] }] }
+    })).toThrow(ContractValidationError);
+    expect(() => parseWorkbenchHostToWebviewMessage({
+      command: 'preview', state: { ...state, flowDiagrams: [{ ...state.flowDiagrams[0], body: [{ kind: 'parallel', id: 'unsupported' }] }] }
+    })).toThrow(ContractValidationError);
+    expect(() => parseWorkbenchHostToWebviewMessage({
+      command: 'preview', state: { ...state, infrastructureFlowImpacts: { 'eu/redis': [{ ...state.infrastructureFlowImpacts['eu/redis'][0], kinds: ['failure'] }] } }
+    })).toThrow(ContractValidationError);
+  });
+
   it('preserves completion icon metadata and incomplete state', () => {
     expect(parseWorkbenchHostToWebviewMessage({
       command: 'completionResult', requestId: 1, isIncomplete: true,
@@ -114,6 +180,17 @@ describe('shared transport contracts', () => {
       command: 'openDeclaration',
       declaration: { source: 'main.ai', line: 4, column: 8 }
     });
+  });
+
+  it('validates a displayed diagram override for VS Code downloads', () => {
+    expect(parseWorkbenchWebviewToHostMessage({
+      command: 'download', kind: 'svg', diagram: { fileName: 'checkout.ai', svg: '<svg />' }
+    })).toEqual({
+      command: 'download', kind: 'svg', diagram: { fileName: 'checkout.ai', svg: '<svg />' }
+    });
+    expect(() => parseWorkbenchWebviewToHostMessage({
+      command: 'download', kind: 'png', diagram: { fileName: 'checkout.ai', svg: 42 }
+    })).toThrow(ContractValidationError);
   });
 
   it('validates diagram quick-action messages and state', () => {

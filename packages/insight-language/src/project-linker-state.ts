@@ -1,7 +1,10 @@
 import type { GraphRelation, GraphUpdateImpact, IndexedGraph } from "./indexed-graph.js";
 import type {
   DuplicateLinkedEdgeGroup,
+  LanguageDiagnostic,
   LinkedEdge,
+  LinkedElement,
+  LinkedFlow,
   LinkProjectRequest,
   LinkProjectResult,
   ProjectSource,
@@ -10,6 +13,7 @@ import {
   linkProjectWithSourceCache,
   ProjectLinkerSourceCache,
 } from "./project-linker.js";
+import { buildFlowDeploymentIndexes } from "./flow-deployment-index.js";
 import type { ParsedSource, PortableParsedSource, SourceAnalysisMetadata } from "./parser-facade.js";
 import type { ProjectLinkerProfiler } from "./project-linker-profiler.js";
 
@@ -87,6 +91,21 @@ export class ProjectLinkerState {
     }, this.sourceCache.fork(), this.profiler, this.derivedGraphSurfaceBySource);
   }
 
+  /**
+   * Creates the transactional branch used by ProjectAnalysisSession updates.
+   * replaceSources clones the previous graph before its first mutation, so the
+   * branch can share that immutable baseline and avoid one full-project copy.
+   */
+  forkForUpdate(): ProjectLinkerState {
+    return new ProjectLinkerState(
+      this.request(),
+      this.currentResult,
+      this.sourceCache.fork(),
+      this.profiler,
+      this.derivedGraphSurfaceBySource,
+    );
+  }
+
   replaceSource(replacement: ProjectSourceReplacement): ProjectLinkerStateUpdate {
     return this.replaceSources([replacement]);
   }
@@ -133,7 +152,10 @@ export class ProjectLinkerState {
       item.source !== undefined && !existingSources.has(item.sourceName)
     );
     const removedNodes = new Set(impacts.flatMap((impact) => [...impact.removedNodes]));
-    const dependentSources = new Set(impacts.flatMap((impact) => [...impact.dependentSources]));
+    const flowSources = new Set(previous.flows.map((flow) => flow.sourceIdentity));
+    const dependentSources = new Set(impacts
+      .flatMap((impact) => [...impact.dependentSources])
+      .filter((source) => !flowSources.has(source)));
     if (derivedGraphSurfaceChanged) {
       for (const source of resultDependentSources(previous, removedNodes)) {
         dependentSources.add(source);
@@ -153,9 +175,10 @@ export class ProjectLinkerState {
     // one-source incremental path even when many consumers use the provider.
     let affectedSources: ReadonlySet<string> = addingSource
       ? new Set([...this.sourcesByName.keys(), ...replacementNames])
-      : derivedGraphSurfaceChanged
-        ? new Set([...replacementNames, ...dependentSources])
-        : replacementNames;
+      : new Set([
+        ...replacementNames,
+        ...(derivedGraphSurfaceChanged ? dependentSources : []),
+      ]);
     let supportSources = this.relinkSupportSources(
       previous,
       affectedSources,
@@ -163,6 +186,8 @@ export class ProjectLinkerState {
       addingSource || derivedGraphSurfaceChanged,
     );
     let partialResult = linkSupportSources(supportSources);
+    const lostFlowTargets = new Set([...removedNodes].filter((id) => partialResult.graph.node(id) === undefined));
+    const lostFlowDependentSources = resultFlowDependentSources(previous, lostFlowTargets);
     const dependencySurfaceChanged = addingSource || derivedGraphSurfaceChanged || [...replacementNames].some((source) =>
       !sameDependencySurface(previous.graph, partialResult.graph, source)
     );
@@ -175,6 +200,7 @@ export class ProjectLinkerState {
       affectedSources = new Set([
         ...replacementNames,
         ...dependentSources,
+        ...lostFlowDependentSources,
       ]);
       const expandedSupportSources = this.relinkSupportSources(
         previous,
@@ -196,15 +222,16 @@ export class ProjectLinkerState {
       }
     }
     mergeGraph(candidateGraph, partialResult.graph);
-    const candidateResult = mergeResults(previous, partialResult, candidateSources, candidateGraph);
+    const candidateResult = mergeResults(previous, partialResult, candidateSources, candidateGraph, false);
     const relinkedSources = changedResultSources(previous, candidateResult, candidateSources);
-    const graph = previous.graph.clone();
-    for (const source of relinkedSources) {
-      graph.removeSourceContribution(source);
-    }
-    mergeGraph(graph, partialResult.graph);
-    restoreForeignRelations(graph, previous.graph, relinkedSources);
-    this.currentResult = mergeResults(previous, partialResult, relinkedSources, graph);
+    restoreForeignRelations(candidateGraph, previous.graph, candidateSources);
+    this.currentResult = mergeResults(
+      previous,
+      partialResult,
+      relinkedSources,
+      candidateGraph,
+      dependencySurfaceChanged,
+    );
     return {
       impact: mergeImpacts(impacts),
       affectedSources,
@@ -270,18 +297,20 @@ export class ProjectLinkerState {
       if (!expandSupportClosure && !affectedSources.has(source)) {
         continue;
       }
-      const context = contextBySource.get(source);
-      if (context !== undefined) {
-        for (const siblingSource of sourcesByContext.get(context) ?? []) {
-          if (this.sourcesByName.has(siblingSource)) {
-            pending.push(siblingSource);
+      if (expandSupportClosure) {
+        const context = contextBySource.get(source);
+        if (context !== undefined) {
+          for (const siblingSource of sourcesByContext.get(context) ?? []) {
+            if (this.sourcesByName.has(siblingSource)) {
+              pending.push(siblingSource);
+            }
           }
         }
-      }
-      for (const imported of importsBySource.get(source) ?? []) {
-        for (const providerSource of sourcesByContext.get(imported.sourceContext) ?? []) {
-          if (this.sourcesByName.has(providerSource)) {
-            pending.push(providerSource);
+        for (const imported of importsBySource.get(source) ?? []) {
+          for (const providerSource of sourcesByContext.get(imported.sourceContext) ?? []) {
+            if (this.sourcesByName.has(providerSource)) {
+              pending.push(providerSource);
+            }
           }
         }
       }
@@ -301,8 +330,15 @@ export class ProjectLinkerState {
 
 function resultReferencedNodes(result: LinkProjectResult, source: string): ReadonlySet<string> {
   const referenced = new Set(result.graph.sourceContribution(source)?.referencedNodes ?? []);
+  for (const flow of result.flows) {
+    if (flow.sourceIdentity !== source) continue;
+    for (const participant of flow.participants) {
+      if (participant.elementId !== undefined) referenced.add(participant.elementId);
+    }
+  }
   for (const element of result.elements) {
     if (element.sourceIdentity === source) {
+      if (element.parent !== undefined) referenced.add(element.parent);
       for (const owner of element.sharedInfrastructureOwners ?? []) referenced.add(owner);
       addReferenceAttributeValues(referenced, element.referenceAttributes, element.attributes, result.graph);
     }
@@ -334,6 +370,17 @@ function resultDependentSources(
     }
   }
   return dependent;
+}
+
+function resultFlowDependentSources(
+  result: LinkProjectResult,
+  targets: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (targets.size === 0) return new Set();
+  return new Set(result.flows
+    .filter((flow) => flow.participants.some((participant) =>
+      participant.elementId !== undefined && targets.has(participant.elementId)))
+    .map((flow) => flow.sourceIdentity));
 }
 
 function addReferenceAttributeValues(
@@ -378,6 +425,7 @@ function sourceResultSignature(result: LinkProjectResult, source: string): strin
     elements: result.elements.filter((item) => item.sourceIdentity === source).sort(byJson),
     imports: result.imports.filter((item) => item.sourceIdentity === source).sort(byJson),
     edges: result.edges.filter((item) => item.sourceIdentity === source).sort(byJson),
+    flows: result.flows.filter((item) => item.sourceIdentity === source).sort(byJson),
     tabRoots: result.tabRoots[source] ?? [],
     graph: contribution === undefined ? undefined : {
       nodes: [...contribution.ownedNodes].flatMap((id) => {
@@ -428,7 +476,7 @@ function sameDependencySurface(previous: IndexedGraph, next: IndexedGraph, sourc
       }).sort(byJson),
       relations: [...contribution.ownedRelations].flatMap((id) => {
         const relation = graph.relation(id);
-        return relation === undefined ? [] : [relation];
+        return relation === undefined || relation.derived === true || relation.projected === true ? [] : [relation];
       }).sort(byJson),
       references: [...contribution.referencedNodes].sort(),
     });
@@ -445,23 +493,127 @@ function mergeResults(
   partial: LinkProjectResult,
   relinkedSources: ReadonlySet<string>,
   graph: IndexedGraph,
+  rebuildFlowIndexes = true,
 ): LinkProjectResult {
   const contexts = replaceBySource(previous.contexts, partial.contexts, relinkedSources, (context) => context.sourceIdentity);
   const elements = replaceBySource(previous.elements, partial.elements, relinkedSources, (element) => element.sourceIdentity);
   const imports = replaceBySource(previous.imports, partial.imports, relinkedSources, (item) => item.sourceIdentity);
   const edges = replaceBySource(previous.edges, partial.edges, relinkedSources, (edge) => edge.sourceIdentity);
+  const flows = replaceBySource(previous.flows, partial.flows, relinkedSources, (flow) => flow.sourceIdentity);
+  const flowParticipationsByEdge = rebuildFlowIndexes
+    ? Object.fromEntries(flows.flatMap((flow) =>
+      flow.interactions.flatMap((interaction) => interaction.conformance === "matched"
+        ? interaction.matchedEdgeIds.map((edgeId) => [edgeId, {
+            flowId: flow.id,
+            interactionId: interaction.id,
+            ordinal: interaction.ordinal,
+            traversalDirection: interaction.traversalDirection,
+          }] as const)
+        : []))
+      .reduce((entries, [edgeId, participation]) => {
+        const current = entries.get(edgeId) ?? [];
+        current.push(participation);
+        entries.set(edgeId, current);
+        return entries;
+      }, new Map<string, Array<{ flowId: string; interactionId: string; ordinal: number; traversalDirection: "forward" | "reverse" }>>()))
+    : previous.flowParticipationsByEdge;
+  const deploymentFlowIndexes = rebuildFlowIndexes
+    ? buildFlowDeploymentIndexes(contexts, elements, edges, flows)
+    : {
+      deploymentEdges: previous.flowDeploymentEdges,
+      participationsByDeploymentEdge: previous.flowParticipationsByDeploymentEdge,
+      exposuresByInfrastructure: previous.flowExposuresByInfrastructure,
+      realizationsByFlow: previous.flowRealizationsByFlow,
+    };
+  const mergedDiagnostics = replaceBySource(
+    previous.diagnostics,
+    partial.diagnostics,
+    relinkedSources,
+    (diagnostic) => diagnostic.sourceName,
+  );
+  const stableFlowSources = new Set(flows
+    .map((flow) => flow.sourceIdentity)
+    .filter((source) => !relinkedSources.has(source)));
+  const diagnostics = rebuildFlowIndexes
+    ? [
+        ...mergedDiagnostics.filter((diagnostic) =>
+          !stableFlowSources.has(diagnostic.sourceName) || !isDynamicFlowBindingDiagnostic(diagnostic.code)
+        ),
+        ...flowBindingDiagnostics(flows, elements, stableFlowSources),
+      ]
+    : mergedDiagnostics;
   return {
-    diagnostics: replaceBySource(previous.diagnostics, partial.diagnostics, relinkedSources, (diagnostic) => diagnostic.sourceName),
+    diagnostics,
     graph,
     contexts,
     elements,
     imports,
     edges,
+    flows,
+    flowParticipationsByEdge,
+    flowDeploymentEdges: deploymentFlowIndexes.deploymentEdges,
+    flowParticipationsByDeploymentEdge: deploymentFlowIndexes.participationsByDeploymentEdge,
+    flowExposuresByInfrastructure: deploymentFlowIndexes.exposuresByInfrastructure,
+    flowRealizationsByFlow: deploymentFlowIndexes.realizationsByFlow,
     tabRoots: mergeTabRoots(previous.tabRoots, partial.tabRoots, relinkedSources),
     duplicateEdges: duplicateLinkedEdges(edges),
     presentations: partial.presentations,
     ...(partial.querySchema && {querySchema: partial.querySchema}),
   };
+}
+
+function isDynamicFlowBindingDiagnostic(code: string): boolean {
+  return code === "FLOW_BINDING_MISSING"
+    || code === "FLOW_BINDING_AMBIGUOUS"
+    || code === "FLOW_BIND_OWNER_NOT_IMPORTED";
+}
+
+function flowBindingDiagnostics(
+  flows: readonly LinkedFlow[],
+  elements: readonly LinkedElement[],
+  sources: ReadonlySet<string>,
+): readonly LanguageDiagnostic[] {
+  const elementsById = new Map(elements.map((element) => [element.id, element]));
+  const diagnostics: LanguageDiagnostic[] = [];
+  for (const flow of flows) {
+    if (!sources.has(flow.sourceIdentity)) continue;
+    for (const participant of flow.participants) {
+      const binding = participant.deploymentUse;
+      if (binding === undefined || participant.declaration === undefined) continue;
+      const declaration = binding.selectorDeclaration ?? participant.declaration;
+      const owner = elementsById.get(binding.ownerElementId);
+      if (owner === undefined) {
+        diagnostics.push({
+          code: "FLOW_BIND_OWNER_NOT_IMPORTED",
+          message: `Flow binding owner '${binding.ownerElementId}' is no longer available`,
+          ...declaration,
+        });
+        continue;
+      }
+      const matches = owner.deploymentUses?.filter((use) => use.names.includes(binding.selector)) ?? [];
+      if (matches.length === 0) {
+        diagnostics.push({
+          code: "FLOW_BINDING_MISSING",
+          message: `Imported element '${owner.localId}' has no effective deployment use '${binding.selector}'`,
+          ...declaration,
+        });
+        continue;
+      }
+      const counts = new Map<string, number>();
+      for (const use of matches) {
+        const scope = use.environment ?? use.deploymentId ?? "";
+        counts.set(scope, (counts.get(scope) ?? 0) + 1);
+      }
+      if ([...counts.values()].some((count) => count > 1)) {
+        diagnostics.push({
+          code: "FLOW_BINDING_AMBIGUOUS",
+          message: `Deployment use '${binding.selector}' on '${owner.localId}' is ambiguous within an environment`,
+          ...declaration,
+        });
+      }
+    }
+  }
+  return diagnostics;
 }
 
 function mergeTabRoots(

@@ -1,7 +1,7 @@
 # Insight Language
 
 Headless TypeScript language core for Insight editors, CLI tooling, and the
-VSCode extension.
+VS Code extension.
 
 This package intentionally keeps the ANTLR runtime behind a small adapter. The completion engine consumes a stable `SyntaxContext`, typed `FileContext`, and project `LanguageSnapshot`. This TypeScript package is the active source of truth for the language.
 
@@ -10,11 +10,12 @@ The package owns:
 - parser/runtime facade contracts;
 - syntax-aware completion candidate generation;
 - authoritative project linking;
+- linked flow sequencing and logical/deployment participation indexes;
 - object-extension materialization;
 - deployment validation;
 - semantic capability resolution and immutable operator implementation registries;
 - indexed graph/query result construction;
-- render model and DOT generation;
+- render models, flow sequence projection, and DOT generation;
 - language-service facade for consumers.
 
 It does not own backend repository/auth/storage behavior, Monaco adapters, VS Code adapters, Svelte state, browser tabs, REST resources, or filesystem watch strategy.
@@ -50,6 +51,8 @@ then executes its contract suites. The current coverage includes:
   boundaries, and relative externality;
 - deployment placement, projections, copy-on-write overrides, multiple
   environments, D1/D2 selection, and asynchronous paths;
+- flow parsing, linking, reusable references, relationship participation, and
+  deployment realization;
 - render-graph contracts.
 
 The `test:runtime` script in `package.json` is the authoritative list of concrete
@@ -118,7 +121,7 @@ Active consumers:
 - `archinsight-web` uses this package in browser/server adapters for Monaco,
   API responses, repository overlays, and diagram rendering.
 
-Consumer adapters may translate language results into Monaco markers, VSCode
+Consumer adapters may translate language results into Monaco markers, VS Code
 diagnostics/completions, Svelte state, CLI stdout/stderr, or HTTP DTOs. Those
 translations must stay outside this package.
 

@@ -5,7 +5,10 @@
     canonicalDiagramElementId,
     diagramElementMetadata,
     parseRenderIdentity,
-    type DiagramQuickActionMetadata
+    parseFlowClassToken,
+    type DiagramQuickActionMetadata,
+    type FlowInfrastructureImpactMetadata,
+    type FlowSequenceDiagram
   } from '@insight/language';
   import DiagramQuickActions from './DiagramQuickActions.svelte';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
@@ -29,6 +32,10 @@
     type DiagramTransitionSnapshot
   } from './diagram-transitions';
   import type { DiagramMode } from './workspace-types';
+  import FlowPicker from './FlowPicker.svelte';
+  import { selectFlowDiagrams } from './flow-picker-model';
+  import { createFlowPlaybackController, resolveFlowPlaybackPath, type FlowPlaybackController } from './flow-playback';
+  import AffectedFlowsPicker from './AffectedFlowsPicker.svelte';
 
   export let svg: string | undefined;
   export let diagramIdentity = 'diagram';
@@ -59,6 +66,13 @@
   export let onCloseDiffPicker: () => void = () => {};
   export let onDiagramQuickAction: (action: DiagramQuickActionId, elementId: string, anchor?: DiagramQuickActionAnchor) => void = () => {};
   export let onSelectPathTarget: (elementId: string) => void = () => {};
+  export let flowDiagrams: readonly FlowSequenceDiagram[] = [];
+  export let selectedFlowId: string | undefined = undefined;
+  export let sequenceFlow: FlowSequenceDiagram | undefined = undefined;
+  export let onSelectFlow: (flowId: string | undefined) => void = () => {};
+  export let onOpenFlowSource: (flowId: string) => void = () => {};
+  export let onFlowPlaybackControllerChange: (controller: FlowPlaybackController | undefined) => void = () => {};
+  export let infrastructureFlowImpacts: FlowInfrastructureImpactMetadata = {};
 
   type DiagramCameraSnapshot = {
     readonly scrollLeft: number;
@@ -115,10 +129,16 @@
   let pendingCameraUpdate: PendingCameraUpdate | undefined;
   let lastTransitionRequestId = 0;
   const wheelClassifier = createDiagramWheelClassifier();
+  let flowPlaybackController: FlowPlaybackController | undefined;
+  let playbackToken: string | undefined;
+  let edgeFlowPicker: { readonly flowIds: readonly string[]; readonly left: number; readonly top: number } | undefined;
+  let infrastructureFlowPicker: { readonly elementId: string; readonly left: number; readonly top: number } | undefined;
+  const edgeHitTolerance = 3;
+  const registeredEdgePaths = new WeakSet<SVGPathElement>();
 
   $: diagramWidth = naturalWidth > 0 ? `${naturalWidth * Math.max(scale, 0.01)}px` : 'auto';
   $: diagramHeight = naturalHeight > 0 ? `${naturalHeight * Math.max(scale, 0.01)}px` : 'auto';
-  $: sanitizedSvg = sanitizeSvg(svg);
+  $: sanitizedSvg = sanitizeSvg(svg, { generatedStyles: sequenceFlow !== undefined });
   $: transitionSnapshot = diagramTransitionSnapshot(diagramMode, findPathMode, isolateMode, deploymentMode);
   $: svgViewportToken = `${diagramIdentity}\u0000${sanitizedSvg ?? ''}`;
   $: {
@@ -160,7 +180,9 @@
 
   afterUpdate(() => {
     syncSvgClickHandler();
+    registerEdgeInteractionTargets();
     syncDiagramNodeState();
+    syncFlowPlayback();
     void tick().then(reportVisibleScale);
   });
 
@@ -173,6 +195,8 @@
     resizeObserver?.disconnect();
     clickHandlerHost?.removeEventListener('click', handleSvgClick);
     clickHandlerHost?.removeEventListener('pointerdown', handleSvgPointerDown);
+    flowPlaybackController?.close();
+    onFlowPlaybackControllerChange(undefined);
   });
 
   function handleWheelGesture(state: WheelEventState): void {
@@ -545,6 +569,46 @@
     clickHandlerHost?.addEventListener('pointerdown', handleSvgPointerDown);
   }
 
+  function registerEdgeInteractionTargets(): void {
+    if (!(svgHost instanceof Element)) return;
+    for (const edge of svgHost.querySelectorAll<SVGGElement>('g[id]')) {
+      if (parseRenderIdentity(edge.id)?.kind !== 'edge' || edgeFlowIds(edge).length === 0) continue;
+      for (const path of edge.querySelectorAll<SVGPathElement>('path:not(.archinsight-edge-hit-target)')) {
+        if (registeredEdgePaths.has(path)) continue;
+        registeredEdgePaths.add(path);
+        const hitTarget = path.cloneNode(false) as SVGPathElement;
+        hitTarget.removeAttribute('id');
+        hitTarget.removeAttribute('class');
+        hitTarget.removeAttribute('marker-start');
+        hitTarget.removeAttribute('marker-mid');
+        hitTarget.removeAttribute('marker-end');
+        hitTarget.setAttribute('class', 'archinsight-edge-hit-target');
+        hitTarget.setAttribute('fill', 'none');
+        hitTarget.setAttribute('stroke', 'transparent');
+        hitTarget.setAttribute('stroke-dasharray', 'none');
+        hitTarget.setAttribute('stroke-width', numberAttribute(edgeStrokeWidth(path) + edgeHitTolerance * 2));
+        hitTarget.setAttribute('pointer-events', 'stroke');
+        hitTarget.setAttribute('vector-effect', 'non-scaling-stroke');
+        hitTarget.style.fill = 'none';
+        hitTarget.style.stroke = 'transparent';
+        hitTarget.style.strokeDasharray = 'none';
+        hitTarget.style.strokeWidth = hitTarget.getAttribute('stroke-width')!;
+        hitTarget.style.pointerEvents = 'stroke';
+        hitTarget.style.vectorEffect = 'non-scaling-stroke';
+        path.before(hitTarget);
+      }
+    }
+  }
+
+  function edgeStrokeWidth(path: SVGPathElement): number {
+    const width = Number.parseFloat(path.getAttribute('stroke-width') ?? path.style.strokeWidth);
+    return Number.isFinite(width) && width > 0 ? width : 1;
+  }
+
+  function numberAttribute(value: number): string {
+    return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/u, '').replace(/\.$/u, '');
+  }
+
   function handleSvgPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || diagramBoundaryElementIdFromEvent(event) === undefined) return;
     event.preventDefault();
@@ -573,9 +637,24 @@
       }
       return;
     }
+    const infrastructureImpacts = elementId === undefined ? undefined
+      : infrastructureFlowImpacts[elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(elementId)];
+    if (findPathMode.status === 'idle' && infrastructureImpacts !== undefined && infrastructureImpacts.length > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      const bounds = previewPane.getBoundingClientRect();
+      infrastructureFlowPicker = {
+        elementId,
+        left: Math.max(8, event.clientX - bounds.left + previewPane.scrollLeft),
+        top: Math.max(8, event.clientY - bounds.top + previewPane.scrollTop),
+      };
+      return;
+    }
+    const edgeFlowIds = diagramEdgeFlowIdsFromEvent(event);
     if (diagramEdgeFromEvent(event)) {
       event.preventDefault();
       event.stopPropagation();
+      if (edgeFlowIds.length > 0) openEdgeFlowPicker(event, edgeFlowIds);
       return;
     }
 
@@ -632,6 +711,49 @@
       }
     }
     return false;
+  }
+
+  function diagramEdgeFlowIdsFromEvent(event: Event): readonly string[] {
+    for (const current of eventElements(event)) {
+      if (current === svgHost) break;
+      if (!(current instanceof SVGGElement) || parseRenderIdentity(current.id)?.kind !== 'edge') continue;
+      return edgeFlowIds(current);
+    }
+    return [];
+  }
+
+  function edgeFlowIds(edge: Element): readonly string[] {
+    return [...new Set(Array.from(edge.classList, parseFlowClassToken).filter((value): value is string => value !== undefined))];
+  }
+
+  function openEdgeFlowPicker(event: MouseEvent, flowIds: readonly string[]): void {
+    const bounds = previewPane.getBoundingClientRect();
+    edgeFlowPicker = {
+      flowIds,
+      left: Math.max(8, event.clientX - bounds.left + previewPane.scrollLeft),
+      top: Math.max(8, event.clientY - bounds.top + previewPane.scrollTop),
+    };
+  }
+
+  function syncFlowPlayback(): void {
+    const selectedFlow = flowDiagrams.find(({ id }) => id === selectedFlowId);
+    const stepLabelsToken = selectedFlow?.steps.map((step) => [
+      step.ordinal,
+      step.codeSymbol ?? step.attributes.codeSymbol?.[0] ?? step.label,
+      step.codeSource ?? step.attributes.codeSource?.[0] ?? '',
+      step.description ?? step.attributes.description?.[0] ?? '',
+    ].join('\0')).join('\u0001') ?? '';
+    const token = `${svgViewportToken}\0${selectedFlowId ?? ''}\0${stepLabelsToken}`;
+    if (token === playbackToken) return;
+    flowPlaybackController?.close();
+    flowPlaybackController = undefined;
+    onFlowPlaybackControllerChange(undefined);
+    playbackToken = token;
+    if (selectedFlowId !== undefined && svgHost instanceof Element) {
+      const path = resolveFlowPlaybackPath(svgHost, selectedFlowId, selectedFlow?.steps);
+      flowPlaybackController = createFlowPlaybackController(path);
+      onFlowPlaybackControllerChange(flowPlaybackController);
+    }
   }
 
   function eventElements(event: Event): Element[] {
@@ -775,6 +897,7 @@
     {previewPane}
     {svgHost}
     metadata={quickActionMetadata}
+    {sequenceFlow}
     {findPathMode}
     renderToken={sanitizedSvg}
     {deploymentEnvironments}
@@ -790,8 +913,31 @@
     {onSelectDiffRevision}
     {onCompareDiff}
     {onCloseDiffPicker}
+    {onOpenDeclaration}
     onAction={onDiagramQuickAction}
   />
+  {#if edgeFlowPicker !== undefined}
+    <div class="edge-flow-picker" style={`left: ${edgeFlowPicker.left}px; top: ${edgeFlowPicker.top}px;`}>
+      <FlowPicker
+        flows={selectFlowDiagrams(flowDiagrams, edgeFlowPicker.flowIds)}
+        {selectedFlowId}
+        title="Flows using this connection"
+        onSelect={(flowId) => { edgeFlowPicker = undefined; onSelectFlow(flowId); }}
+        onOpenSource={(flowId) => { edgeFlowPicker = undefined; onOpenFlowSource(flowId); }}
+        onClose={() => edgeFlowPicker = undefined}
+      />
+    </div>
+  {/if}
+  {#if infrastructureFlowPicker !== undefined}
+    <div class="edge-flow-picker" style={`left: ${infrastructureFlowPicker.left}px; top: ${infrastructureFlowPicker.top}px;`}>
+      <AffectedFlowsPicker
+        impacts={infrastructureFlowImpacts[infrastructureFlowPicker.elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(infrastructureFlowPicker.elementId)] ?? []}
+        onSelect={(flowId) => { infrastructureFlowPicker = undefined; onSelectFlow(flowId); }}
+        onOpenSource={(flowId) => { infrastructureFlowPicker = undefined; onOpenFlowSource(flowId); }}
+        onClose={() => infrastructureFlowPicker = undefined}
+      />
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -838,6 +984,68 @@
   .svg-host :global(g[id^="insight_node_"]),
   .svg-host :global(g[id^="cluster_insight_cluster_"]) {
     cursor: pointer;
+  }
+
+  .svg-host :global(g.edge[class*="archinsight-flow-"]) { cursor: pointer; }
+  .svg-host :global(g.archinsight-flow-impact) { cursor: help; }
+  .svg-host :global(.archinsight-flow-dot) {
+    fill: var(--archinsight-flow-accent, #f2cc60);
+    stroke: var(--archinsight-preview-bg, #2e2e2e);
+    stroke-width: 2px;
+    filter: drop-shadow(0 0 5px var(--archinsight-flow-accent, #f2cc60));
+    pointer-events: none;
+  }
+  .svg-host :global(.archinsight-flow-token-label) {
+    fill: var(--archinsight-preview-bg, #2e2e2e);
+    font-family: var(--archinsight-font-family, sans-serif);
+    font-size: 8px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .svg-host :global(g.archinsight-flow-participant > path:not(.archinsight-edge-hit-target)),
+  .svg-host :global(g.archinsight-flow-participant > polygon) {
+    filter:
+      drop-shadow(0 0 2px var(--archinsight-flow-accent, #f2cc60))
+      drop-shadow(0 0 6px color-mix(in srgb, var(--archinsight-flow-accent, #f2cc60) 62%, transparent));
+  }
+  .svg-host :global(g.archinsight-flow-step-active > path:not(.archinsight-edge-hit-target)),
+  .svg-host :global(g.archinsight-flow-step-active > polygon) {
+    filter:
+      drop-shadow(0 0 3px var(--archinsight-flow-accent, #f2cc60))
+      drop-shadow(0 0 9px color-mix(in srgb, var(--archinsight-flow-accent, #f2cc60) 78%, transparent));
+  }
+  .svg-host :global(.archinsight-flow-step-label) {
+    pointer-events: none;
+  }
+  .svg-host :global(.archinsight-flow-step-label-background) {
+    overflow: visible;
+  }
+  .svg-host :global(.archinsight-flow-step-label-glass) {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--archinsight-flow-accent, #f2cc60) 72%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--archinsight-preview-bg, #2e2e2e) 68%, transparent);
+    box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+    -webkit-backdrop-filter: blur(5px) saturate(.78);
+    backdrop-filter: blur(5px) saturate(.78);
+  }
+  .svg-host :global(.archinsight-flow-step-label-text) {
+    fill: var(--archinsight-foreground, #eeeeee);
+    font-family: var(--archinsight-font-family, sans-serif);
+    font-size: 9px;
+  }
+  .svg-host :global(.archinsight-flow-step-label-title) {
+    fill: var(--archinsight-flow-accent, #f2cc60);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .edge-flow-picker {
+    position: absolute;
+    z-index: 100;
+    transform: translate(-16px, 10px);
   }
 
   .svg-host :global(.archinsight-drillable-card) {

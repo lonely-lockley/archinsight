@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "predev": "node ../packages/insight-language/scripts/ensure-generated.mjs && node scripts/build-project-source-parser-worker.mjs",
+    "predev": "svelte-kit sync && node ../packages/insight-language/scripts/ensure-generated.mjs && node scripts/build-project-source-parser-worker.mjs",
     "dev": "vite --host 0.0.0.0",
     "prebuild": "node ../packages/insight-language/scripts/ensure-generated.mjs",
     "build": "vite build && node scripts/build-project-source-parser-worker.mjs",

@@ -64,6 +64,11 @@ export interface DiagramSourceArtifact {
   readonly source: string;
 }
 
+export interface DiagramDownloadArtifact {
+  readonly fileName: string;
+  readonly svg: string;
+}
+
 export class DiagramSession<
   TInput,
   TView extends string,
@@ -133,7 +138,11 @@ export class DiagramSession<
     return this.refresh(input);
   }
 
-  async download(kind: DiagramArtifactKind, sourceOverride?: DiagramSourceArtifact): Promise<boolean> {
+  async download(
+    kind: DiagramArtifactKind,
+    sourceOverride?: DiagramSourceArtifact,
+    diagramOverride?: DiagramDownloadArtifact,
+  ): Promise<boolean> {
     if (kind === "source") {
       const source = sourceOverride ?? this.currentPreview;
       if (source === undefined) {
@@ -144,14 +153,14 @@ export class DiagramSession<
     }
 
     const state = this.currentPreview;
-    if (state === undefined) {
+    if (state === undefined && diagramOverride === undefined) {
       this.ports.warn(kind === "csv" || kind === "json"
         ? "No table result is available."
         : "No rendered diagram is available.");
       return false;
     }
     if (kind === "csv" || kind === "json") {
-      if (state.queryResult === undefined) {
+      if (state?.queryResult === undefined) {
         this.ports.warn("No table result is available.");
         return false;
       }
@@ -163,26 +172,31 @@ export class DiagramSession<
       return true;
     }
     if (kind === "svg") {
-      if (state.svg === undefined) {
+      const svg = diagramOverride?.svg ?? state?.svg;
+      if (svg === undefined) {
         this.ports.warn("No rendered SVG is available.");
         return false;
       }
-      await this.saveText(state.fileName, ".svg", state.svg);
+      await this.saveText(diagramOverride?.fileName ?? state!.fileName, ".svg", svg);
       return true;
     }
     if (kind === "dot") {
-      if (state.dot === undefined) {
+      if (state?.dot === undefined) {
         this.ports.warn("No rendered DOT is available.");
         return false;
       }
       await this.saveText(state.fileName, ".dot", state.dot);
       return true;
     }
-    if (state.svg === undefined) {
+    const svg = diagramOverride?.svg ?? state?.svg;
+    if (svg === undefined) {
       this.ports.warn("No rendered diagram is available.");
       return false;
     }
-    await this.ports.save(fileNameWithExtension(state.fileName, ".png"), await this.exportPng(state.svg));
+    await this.ports.save(
+      fileNameWithExtension(diagramOverride?.fileName ?? state!.fileName, ".png"),
+      await this.exportPng(svg),
+    );
     return true;
   }
 

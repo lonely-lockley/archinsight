@@ -69,7 +69,7 @@ export interface AntlrParseFailureLike {
 
 export type TokenNameResolver = readonly string[] | ReadonlyMap<number, string> | ((type: number) => string);
 
-export type ParsedSourceRole = "empty" | "definitions" | "architecture" | "environment" | "mixed" | "unknown";
+export type ParsedSourceRole = "empty" | "definitions" | "architecture" | "environment" | "flow" | "mixed" | "unknown";
 
 export interface SourceAnalysisMetadata {
   readonly role: ParsedSourceRole;
@@ -623,19 +623,26 @@ function sourceAnalysisMetadata(
   const environment = tree === undefined
     ? false
     : firstDescendantByRule(tree, "environmentFile", InsightParser.ruleNames) !== undefined;
+  const flow = tree === undefined
+    ? false
+    : firstDescendantByRule(tree, "flowFile", InsightParser.ruleNames) !== undefined;
   const role: ParsedSourceRole = hasDefinitions && architecture
     ? "mixed"
     : hasDefinitions
       ? "definitions"
       : environment
         ? "environment"
+        : flow
+          ? "flow"
         : architecture
           ? "architecture"
           : tokens.every((token) => tokenType(token) === -1 || tokenText(token).trim() === "")
             ? "empty"
             : "unknown";
   const dependencyParts = tree === undefined ? [] : dependencyPartsOf(tree);
-  const supportParts = dependencyParts.filter((part) => !part.startsWith("context:") && !part.startsWith("environment:"));
+  const supportParts = dependencyParts.filter((part) => !part.startsWith("context:")
+    && !part.startsWith("environment:")
+    && !part.startsWith("flow:"));
   return Object.freeze({
     role,
     contributesToSnapshot: hasDefinitions,
@@ -676,6 +683,9 @@ function derivedGraphSignatureOf(tree: AntlrParseTreeLike): string {
   for (const relation of descendantsByRule(tree, "relationInvocation", rules)) {
     parts.push({ offset: sourceRangeOf(relation).startOffset, value: `relation:${textOf(relation)}` });
   }
+  for (const binding of descendantsByRule(tree, "flowBindingDeclaration", rules)) {
+    parts.push({ offset: sourceRangeOf(binding).startOffset, value: `flow-bind:${textOf(binding)}` });
+  }
   for (const list of descendantsByRule(tree, "namedList", rules)) {
     const name = childText(list, "listName", rules);
     // Named infrastructure hops also parse as prefixed object declarations.
@@ -697,6 +707,8 @@ function dependencyPartsOf(tree: AntlrParseTreeLike): string[] {
   };
   addText("contextDeclarationName", "context");
   addText("environmentDeclarationName", "environment");
+  addText("flowDeclarationName", "flow");
+  addText("flowBindingDeclaration", "flow-bind");
   for (const node of descendantsByRule(tree, "namedImportDeclaration", rules)) {
     parts.push({
       offset: sourceRangeOf(node).startOffset,

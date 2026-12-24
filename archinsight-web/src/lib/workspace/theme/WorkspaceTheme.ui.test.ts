@@ -36,4 +36,13 @@ describe('WorkspaceTheme', () => {
       /\[data-render-theme='light'\][\s\S]*--archinsight-quick-action-border: #a3a3a3;/
     );
   });
+
+  it('uses a dedicated violet flow accent in both palettes', () => {
+    expect(workspaceThemeSource).toMatch(
+      /\[data-render-theme='dark'\][\s\S]*--archinsight-flow-accent: #f2cc60;/
+    );
+    expect(workspaceThemeSource).toMatch(
+      /\[data-render-theme='light'\][\s\S]*--archinsight-flow-accent: #9a6700;/
+    );
+  });
 });

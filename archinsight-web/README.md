@@ -5,7 +5,7 @@ SvelteKit web editor for Insight architecture models.
 The web app owns hosted repository state, authentication, HTTP APIs, Monaco
 integration, browser rendering, and the editor workspace UI. It embeds
 `@insight/language` for parsing, linking, diagnostics, queries, completion data,
-and Graphviz DOT generation.
+flow sequence projection, and Graphviz DOT generation.
 
 ## Run Locally
 
@@ -47,7 +47,7 @@ Common local settings:
   the isolated service only after browser rendering fails.
 
 Standalone JWT authentication is the default. Authentication sessions are
-mutually exclusive: deployments use the ArchInsight JWT cookie unless Ghost
+mutually exclusive: deployments use the Archinsight JWT cookie unless Ghost
 integration is explicitly enabled with `ARCHINSIGHT_AUTH_GHOST_ENABLED=true`.
 
 The server also accepts legacy `local/application.yaml` files through

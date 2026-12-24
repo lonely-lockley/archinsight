@@ -1,0 +1,60 @@
+flow open_project
+    name = Open a project
+    description = Loads the authenticated project list, repository tree, and selected source into the workspace
+
+import user from context archinsight
+import workspace_page from context archinsight
+import project_navigation_panel from context archinsight
+import api_resources from context archinsight
+import auth_filter from context archinsight
+import repository_service from context archinsight
+import repository_mapper from context archinsight
+import monaco_editor from context archinsight
+import backend from context archinsight
+
+bind storage from backend as project_database
+
+user -> workspace_page
+    description = Selects a project
+    codeSource = archinsight-web/src/lib/workspace/projects/project-session-controller.ts
+    codeSymbol = loadProject
+    codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+condition
+    if = Project session is authenticated
+        workspace_page -> project_navigation_panel
+            description = Requests repository navigation state
+            codeSource = archinsight-web/src/lib/workspace/projects/project-session-controller.ts
+            codeSymbol = loadProject
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        project_navigation_panel -> api_resources
+            codeSource = archinsight-web/src/lib/api.ts
+            codeSymbol = fetchTree
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        api_resources -> auth_filter
+            codeSource = archinsight-web/src/lib/server/repository/project-file-service.ts
+            codeSymbol = requireUserId
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        api_resources <- auth_filter
+            description = Returns the authenticated project principal
+        api_resources -> repository_service
+            codeSource = archinsight-web/src/lib/server/repository/project-file-service.ts
+            codeSymbol = tree
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        repository_service -> repository_mapper
+            codeSource = archinsight-web/src/lib/server/repository/postgres-repository-file-system.ts
+            codeSymbol = tree
+            codeCommit = f41370cae6e3e97946da0e393f937a202ea4852c
+        repository_mapper -> project_database
+            description = Reads the project repository rows
+        repository_mapper <- project_database
+            description = Returns the stored repository rows
+        repository_service <- repository_mapper
+            description = Reconstructs the repository tree
+        api_resources <- repository_service
+            description = Returns the repository tree
+        monaco_editor <- api_resources
+            description = Opens the selected source
+        user <- workspace_page
+            description = Displays the opened project workspace
+    else
+        ref oidc_login

@@ -301,6 +301,8 @@ function edgeFingerprint(edge: RenderGraphEdge): string {
     target: edge.target,
     derived: edge.derived,
     projected: edge.projected,
+    observedOnly: edge.observedOnly === true,
+    flowParticipations: edge.flowParticipations,
     edge: edgeValue(edge.edge),
   });
 }
@@ -311,6 +313,8 @@ function edgeSemanticFingerprint(edge: RenderGraphEdge): string {
     target: edge.target,
     derived: edge.derived,
     projected: edge.projected,
+    observedOnly: edge.observedOnly === true,
+    flowParticipations: edge.flowParticipations,
     operator: edge.edge.operator,
     type: edge.edge.type,
     originSource: edge.edge.originSource,

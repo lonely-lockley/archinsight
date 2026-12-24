@@ -110,6 +110,27 @@ describe('download controller', () => {
     expect(subject.downloadBlob).toHaveBeenCalledWith('Architecture.png', subject.pngBlob);
   });
 
+  it('exports the displayed diagram override when the active tab has no rendered architecture', async () => {
+    const subject = fixture();
+    subject.controller.svg({ fileName: 'checkout.ai' });
+    expect(subject.downloadText).not.toHaveBeenCalled();
+
+    subject.setActiveTab(tab({ svg: '' }));
+    subject.setCanDownloadDiagram(false);
+    const sequence = { fileName: 'checkout.ai', svg: '<svg>sequence</svg>' };
+
+    subject.controller.svg(sequence);
+    await subject.controller.png(sequence);
+
+    expect(subject.downloadText).toHaveBeenCalledWith(
+      'checkout.svg',
+      '<svg>sequence</svg>',
+      'image/svg+xml;charset=utf-8'
+    );
+    expect(subject.svgToPngBlob).toHaveBeenCalledWith('<svg>sequence</svg>');
+    expect(subject.downloadBlob).toHaveBeenCalledWith('checkout.png', subject.pngBlob);
+  });
+
   it('reports PNG conversion and validation failures', async () => {
     const invalid = fixture({ sanitizeSvg: vi.fn(() => undefined) });
     await invalid.controller.png();

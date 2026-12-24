@@ -1,0 +1,10 @@
+define type Flow
+    constructor flow
+
+    Text name
+    Text description
+    Text activation
+    Text activationKind
+    Text codeSource
+    Text codeSymbol
+    Text codeCommit
