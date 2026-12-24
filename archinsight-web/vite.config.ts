@@ -40,6 +40,10 @@ export default defineConfig({
     dedupe: sharedRuntimeDependencies,
     alias: [
       {
+        find: '@insight/language/flow-render-identity',
+        replacement: fileURLToPath(new URL('../packages/insight-language/src/flow-render-identity.ts', import.meta.url))
+      },
+      {
         find: '@insight/language/node-parallel-parser',
         replacement: fileURLToPath(new URL('../packages/insight-language/src/node-parallel-parser.ts', import.meta.url))
       },

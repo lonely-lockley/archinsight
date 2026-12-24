@@ -36,6 +36,8 @@
   } from '@archinsight/workbench/monaco';
   import { insightEditorOptions, registerInsightMonaco } from '@archinsight/workbench/monaco-session';
   import { openTechnologyIconPicker } from '@archinsight/workbench/technology-icon-picker';
+  import { createHtmlDiagramBundle } from '@archinsight/workbench/html-bundle';
+  import { sanitizeSvg } from '@archinsight/workbench/svg-sanitizer';
   import { technologyIconEdit, technologyIconQuery } from '@archinsight/workbench/technology-icon-picker-model';
   import { technologyIconCompletionMarkdown } from '@archinsight/workbench/technology-icon-preview';
   import {
@@ -707,7 +709,37 @@
     vscode.postMessage({ command: 'refresh' });
   }
 
-  function download(kind: 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json'): void {
+  async function download(kind: 'source' | 'svg' | 'png' | 'html' | 'dot' | 'csv' | 'json'): Promise<void> {
+    if (kind === 'html') {
+      const artifact = displayedDiagramArtifact;
+      const diagramSvg = artifact?.svg ?? svg;
+      if (diagramSvg === undefined) return;
+      const safeSvg = sanitizeSvg(diagramSvg);
+      if (safeSvg === undefined) return;
+      const sequenceFlow = artifact?.sequenceFlow;
+      const bundledFlows = sequenceFlow === undefined || flowDiagrams.some((flow) => flow.id === sequenceFlow.id)
+        ? flowDiagrams
+        : [...flowDiagrams, sequenceFlow];
+      const html = await createHtmlDiagramBundle({
+        title: sequenceFlow?.title ?? (sourceName || fileName || 'ArchInsight diagram'),
+        svg: safeSvg,
+        theme: renderThemeForBodyClasses(document.body.classList),
+        kind: sequenceFlow === undefined ? 'graph' : 'flow-sequence',
+        sourceIdentity: sourceName || fileName || undefined,
+        scope: {
+          view: diagramMode,
+          environment: deploymentEnvironment,
+        },
+        flowDiagrams: bundledFlows,
+        activeFlowId: sequenceFlow?.id,
+      });
+      vscode.postMessage({
+        command: 'download',
+        kind,
+        diagram: { fileName: artifact?.fileName ?? fileName, svg: safeSvg, html },
+      });
+      return;
+    }
     const diagram = (kind === 'svg' || kind === 'png') && displayedDiagramArtifact?.svg !== undefined
       ? { fileName: displayedDiagramArtifact.fileName, svg: displayedDiagramArtifact.svg }
       : undefined;
@@ -939,14 +971,16 @@
 >
   <VscodeDownloadActions
     slot="leading-actions"
-    onDownloadSource={() => download('source')}
-    onDownloadSvg={() => download('svg')}
-    onDownloadPng={() => download('png')}
-    onDownloadDot={() => download('dot')}
-    onDownloadCsv={() => download('csv')}
-    onDownloadJson={() => download('json')}
+    onDownloadSource={() => void download('source')}
+    onDownloadSvg={() => void download('svg')}
+    onDownloadPng={() => void download('png')}
+    onDownloadHtml={() => void download('html')}
+    onDownloadDot={() => void download('dot')}
+    onDownloadCsv={() => void download('csv')}
+    onDownloadJson={() => void download('json')}
     canDownloadSvg={canDownloadDiagram}
     canDownloadPng={canDownloadDiagram}
+    canDownloadHtml={canDownloadDiagram}
     canDownloadDot={displayedDiagramArtifact === undefined && dot !== undefined && renderError === undefined}
     tableResult={queryResult !== undefined}
   />

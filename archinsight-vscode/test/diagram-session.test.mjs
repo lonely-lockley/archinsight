@@ -170,13 +170,18 @@ test('newer renders and disposal suppress stale asynchronous results', async () 
   assert.equal(await disposedSession.render(input, { view: 'c4', query: 'ignored' }), 'stale');
 });
 
-test('downloads source, SVG, DOT, and webview-produced PNG through shared behavior', async () => {
+test('downloads source, SVG, HTML, DOT, and webview-produced PNG through shared behavior', async () => {
   const harness = createHarness();
   const session = harness.session();
   await session.render({ fileName: 'main.ai', source: 'render source' }, { view: 'c1', query: 'query' });
 
   assert.equal(await session.download('source', { fileName: 'live.ai', source: 'live source' }), true);
   assert.equal(await session.download('svg'), true);
+  assert.equal(await session.download('html', undefined, {
+    fileName: 'interactive.ai',
+    svg: '<svg>interactive</svg>',
+    html: '<!doctype html><title>Interactive</title>',
+  }), true);
   assert.equal(await session.download('dot'), true);
   const png = session.download('png');
   await new Promise((resolve) => setImmediate(resolve));
@@ -187,11 +192,13 @@ test('downloads source, SVG, DOT, and webview-produced PNG through shared behavi
   assert.deepEqual(harness.saved.map(({ fileName }) => fileName), [
     'live.ai',
     'main.svg',
+    'interactive.html',
     'main.dot',
     'main.png',
   ]);
   assert.equal(Buffer.from(harness.saved[0].content).toString('utf8'), 'live source');
-  assert.equal(Buffer.from(harness.saved[3].content).toString('utf8'), 'png');
+  assert.equal(Buffer.from(harness.saved[2].content).toString('utf8'), '<!doctype html><title>Interactive</title>');
+  assert.equal(Buffer.from(harness.saved[4].content).toString('utf8'), 'png');
 });
 
 test('downloads a displayed sequence override instead of the stored architecture preview', async () => {
@@ -243,11 +250,13 @@ test('reports unavailable artifacts and rejects failed or superseded PNG request
 
   await session.render({ fileName: 'main.ai', source: 'source' }, { view: 'c1', query: 'query' });
   assert.equal(await session.download('svg'), false);
+  assert.equal(await session.download('html'), false);
   assert.equal(await session.download('dot'), false);
   assert.equal(await session.download('png'), false);
   assert.equal(await session.download('json'), false);
   assert.deepEqual(harness.warnings.slice(2), [
     'No rendered SVG is available.',
+    'No interactive HTML bundle is available.',
     'No rendered DOT is available.',
     'No rendered diagram is available.',
     'No table result is available.',

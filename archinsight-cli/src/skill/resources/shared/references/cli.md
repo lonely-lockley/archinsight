@@ -58,10 +58,10 @@ project by concatenating sources or parsing imports yourself.
 archinsight link [project-dir] [--format text|json] [--out file]
 archinsight structure [project-dir] [--format text|json] [--out file]
 archinsight query [project-dir] [-s source.ai] [-c context] [-v view | -q query.aiq] [-e environment] [--param name=json] [--params file.json] [-f text|json|csv] [-o file]
-archinsight render [project-dir] [-s source.ai] [-c context] [-v view | -q query.aiq] [-e environment] [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
+archinsight render [project-dir] [-s source.ai] [-c context] [-v view | -q query.aiq] [-e environment] [-t system|light|dark] [-f text|json|dot|svg|png|html] [-o file]
 archinsight environments [project-dir] [-s source.ai] [--format text|json] [--out file]
 archinsight quick-action <drill-down|isolate|deployment|find-path|declaration> [project-dir] [options]
-archinsight diff [project-dir] --from revision --to revision [-s source.ai] [-c context] [-v view | -q query.aiq] [-e environment] [-f text|json|dot|svg|png] [-o file]
+archinsight diff [project-dir] --from revision --to revision [-s source.ai] [-c context] [-v view | -q query.aiq] [-e environment] [-f text|json|dot|svg|png|html] [-o file]
 archinsight icons [search] [--format text|json]
 archinsight skill init [project-dir] --target <codex|claude|generic> [--out dir] [--force]
 archinsight flow roots [project-dir] [--format text|json] [--out file]
@@ -89,7 +89,8 @@ archinsight render . --source flows/checkout.ai --format json
 ```
 
 The CLI detects the flow source role and uses the same native sequence renderer
-as the workbench. Flow sequences accept `text`, `json`, `svg`, and `png`.
+as the workbench. Flow sequences accept `text`, `json`, `svg`, `png`, and
+`html`.
 They do not accept DOT because sequence layout does not use Graphviz. Do not
 pass `--context`, `--view`, `--environment`, or `--query` with a flow source.
 
@@ -134,13 +135,13 @@ interactions participates in the selected edge.
 ## Output and Failure Contract
 
 Payload output goes to stdout unless `--out <file>` is supplied. Diagnostics,
-progress, and completion records go to stderr, so JSON, CSV, SVG, PNG, and other
+progress, and completion records go to stderr, so JSON, CSV, SVG, PNG, HTML, and other
 payloads can be consumed without scraping logs. `link --format text` is a
 validation report and writes that report to stderr.
 
 Use `--format` explicitly when the result is consumed by another tool. Graph
 queries support text and JSON; table queries support text, JSON, and CSV;
-diagram-producing commands support text, JSON, DOT, SVG, and PNG. `--out`
+diagram-producing commands support text, JSON, DOT, SVG, PNG, and HTML. `--out`
 replaces its destination atomically after successful execution.
 
 A non-zero exit means the requested result was not produced successfully. Do
@@ -259,7 +260,7 @@ it unchanged to both revisions.
 
 Text output prints the summary followed by one line for every added, removed,
 or changed element, edge, and group. JSON includes `diagram-diff.v1` and
-`attributed-diagram-diff.v1`; DOT, SVG, and PNG preserve the status styling. If
+`attributed-diagram-diff.v1`; DOT, SVG, PNG, and HTML preserve the status styling. If
 the selected source exists in only one revision, the missing side is compared
 with an empty graph and stderr reports `DIFF_SOURCE_MISSING`. Before interpreting
 that result as a source addition or removal, check for a rename or move with
@@ -279,8 +280,10 @@ archinsight render . -s <source.ai> -v c2 -f png -o diagram.png
 `--theme light` or `--theme dark` for reproducible output in CI or agent runs;
 `--theme system` explicitly restores automatic selection. If the system
 preference cannot be read, rendering uses the light theme without failing.
-Every diagram render accepts `text`, `json`, `dot`, `svg`, or `png`, including
-custom graph-returning `.aiq` queries. Use `--out` for SVG and PNG artifacts.
+Every diagram render accepts `text`, `json`, `dot`, `svg`, `png`, or `html`,
+including custom graph-returning `.aiq` queries. Use `--format html --out
+diagram.html` when the result must remain interactive and work offline without
+Archinsight, the source repository, or network access.
 
 The selected source supplies `$tab` and determines `$context`. C2, C3, C4,
 D1 (`deployment-system`), D2 (`deployment-container`), and the legacy

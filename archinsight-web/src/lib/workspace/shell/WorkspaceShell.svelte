@@ -202,11 +202,23 @@
         onDownloadSource={controllers.download.source}
         onDownloadSvg={() => controllers.download.svg(displayedDiagramArtifact)}
         onDownloadPng={() => void controllers.download.png(displayedDiagramArtifact)}
+        onDownloadHtml={() => void controllers.download.html(displayedDiagramArtifact, {
+          title: displayedDiagramArtifact?.sequenceFlow?.title ?? view.activeTab?.title ?? 'Archinsight diagram',
+          theme: view.activeTab?.renderTheme ?? view.state.renderTheme,
+          sourceIdentity: displayedDiagramArtifact?.sequenceFlow?.sourceIdentity ?? view.activeTab?.sourceIdentity,
+          scope: {
+            view: view.activeTab?.diagramMode,
+            environment: view.activeTab?.deploymentEnvironment,
+            query: view.activeTab?.queryView
+          },
+          flowDiagrams: view.flowDiagrams
+        })}
         onDownloadDot={controllers.download.dot}
         onDownloadCsv={controllers.download.csv}
         onDownloadJson={controllers.download.json}
         canDownloadSvg={displayedDiagramArtifact === undefined ? view.canDownloadCurrentDiagram : displayedDiagramArtifact.svg !== undefined}
         canDownloadPng={displayedDiagramArtifact === undefined ? view.canDownloadCurrentDiagram : displayedDiagramArtifact.svg !== undefined}
+        canDownloadHtml={displayedDiagramArtifact === undefined ? view.canDownloadCurrentDiagram : displayedDiagramArtifact.svg !== undefined}
         canDownloadDot={displayedDiagramArtifact === undefined && view.activeTab?.dot !== undefined}
         tableResult={view.activeTab?.queryResult !== undefined}
         newFileState={view.newTabState}

@@ -117,6 +117,11 @@ system c
 
   const svg = success("diff", project, "--from", before, "--to", after, "--view", "c1", "--format", "svg");
   assert.match(svg.stdout, /<svg\b/);
+  const html = success("diff", project, "--from", before, "--to", after, "--view", "c1", "--format", "html");
+  assert.match(html.stdout, /^<!doctype html>/);
+  assert.match(html.stdout, /archinsight-html-bundle\.v1/);
+  assert.match(html.stdout, new RegExp(before));
+  assert.match(html.stdout, new RegExp(after));
   const png = path.join(root, "diff.png");
   success("diff", project, "--from", before, "--to", after, "--view", "c1", "--format", "png", "--out", png);
   assert.deepEqual([...readFileSync(png).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);

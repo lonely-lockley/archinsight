@@ -127,7 +127,7 @@
   $: displayedQueryResult = sequenceFlow === undefined ? queryResult : undefined;
   $: onDisplayedDiagramArtifactChange(sequenceTab === undefined
     ? undefined
-    : { fileName: sequenceTab.fileName, svg: sequenceTab.svg });
+    : { fileName: sequenceTab.fileName, svg: sequenceTab.svg, sequenceFlow: sequenceTab.flow });
   $: playbackFlow = flowDiagrams.find(({ id }) => id === flowPlayback.flowId);
   $: {
     const availableFlowIds = new Set(flowDiagrams.map(({ id }) => id));

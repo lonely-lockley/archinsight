@@ -135,6 +135,21 @@ repository -> unused
   assert.match(lightSvg.stdout, /fill="#f4f4f4" stroke="none"/);
   assert.notEqual(lightSvg.stdout, svg.stdout);
 
+  const flowHtml = success("render", root, "--source", "checkout.ai", "--format", "html", "--theme", "dark");
+  assert.match(flowHtml.stdout, /^<!doctype html>/);
+  assert.match(flowHtml.stdout, /archinsight-html-bundle\.v1/);
+  assert.equal(htmlPayload(flowHtml.stdout).diagram.kind, "flow-sequence");
+  assert.equal(htmlPayload(flowHtml.stdout).diagram.activeFlowId, "checkout");
+  assert.doesNotMatch(flowHtml.stdout, /<(?:script|link)[^>]+src=/i);
+
+  const graphHtml = success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark");
+  assert.match(graphHtml.stdout, /^<!doctype html>/);
+  assert.deepEqual(htmlPayload(graphHtml.stdout).flows.map(({ diagram }) => diagram.id), ["checkout", "refresh", "unmatched"]);
+  assert.equal(
+    success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark").stdout,
+    graphHtml.stdout,
+  );
+
   const unmatchedSvg = success("render", root, "--source", "unmatched.ai", "--format", "svg");
   assert.match(unmatchedSvg.stdout, /flow-sequence-step-missing/);
   assert.match(unmatchedSvg.stderr, /FLOW_WIRE_MISSING/);
@@ -159,7 +174,7 @@ repository -> unused
   assert.match(single.stdout, /Local ping/);
   assert.match(single.stdout, /Sends a local ping/);
 
-  failure("render", root, "--source", "checkout.ai", "--format", "dot", /DOT output is not supported/);
+  failure("render", root, "--source", "checkout.ai", "--format", "dot", /DOT output is not supported.*html/);
   failure(
     "render", root, "--source", "checkout.ai", "--view", "c2", "--format", "svg",
     /Flow sources do not accept graph scope options: --view/,
@@ -242,6 +257,12 @@ function write(name, content) {
   const file = path.join(root, name);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, content.trimStart());
+}
+
+function htmlPayload(html) {
+  const serialized = /<script id="archinsight-bundle-payload" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+  assert(serialized, "HTML export must contain an embedded payload");
+  return JSON.parse(serialized);
 }
 
 function run(instrumentCoverage, ...args) {

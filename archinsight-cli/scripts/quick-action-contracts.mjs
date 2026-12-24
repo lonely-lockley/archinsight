@@ -207,6 +207,10 @@ external system google
   assert.match(success("find-path", "--from", "sample/user", "--to", "sample/google", "--format", "dot").stdout, /^digraph /);
   assert.match(success("isolate", "--element", "sample/frontend", "--format", "svg").stdout, /<svg\b/);
   assert.match(success("declaration", "--element", "sample/backend", "--format", "svg").stdout, /<svg\b/);
+  const html = success("isolate", "--element", "sample/frontend", "--format", "html").stdout;
+  assert.match(html, /^<!doctype html>/);
+  assert.match(html, /archinsight-html-bundle\.v1/);
+  assert.match(html, /"action":"isolate"|"action":\s*"isolate"/);
 
   const declarationPng = path.join(temporaryRoot, "declaration.png");
   success("declaration", "--element", "sample/backend", "--format", "png", "--out", declarationPng);

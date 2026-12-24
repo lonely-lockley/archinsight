@@ -1,4 +1,5 @@
-import { parseFlowStepClassToken, type FlowSequenceStep } from '@insight/language';
+import type { FlowSequenceStep } from '@insight/language';
+import { parseFlowStepClassToken } from '@insight/language/flow-render-identity';
 
 export interface FlowPlaybackFrame {
   readonly ordinal: number;

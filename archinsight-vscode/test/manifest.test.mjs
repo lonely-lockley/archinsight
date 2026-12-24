@@ -172,6 +172,10 @@ test('webview trust boundaries use the shared runtime message contracts', () => 
   assert.equal(extensionSource.includes('type WorkbenchEditorMessage ='), false);
   assert.equal(controlsSource.includes('type IncomingMessage ='), false);
   assert.equal(workbenchSource.includes('type IncomingMessage ='), false);
+  assert(workbenchSource.includes("download('html')"));
+  assert(workbenchSource.includes('createHtmlDiagramBundle'));
+  assert(workbenchSource.includes('diagram: { fileName: artifact?.fileName ?? fileName, svg: safeSvg, html }'));
+  assert(extensionSource.includes('{ html: diagramOverride.html }'));
 });
 
 test('custom editor and preview share one diagram state machine', () => {

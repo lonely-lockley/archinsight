@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./flow-render-identity": "./src/flow-render-identity.ts",
     "./node-parallel-parser": "./src/node-parallel-parser.ts",
     "./query-result-format": "./src/query-result-format.ts"
   },

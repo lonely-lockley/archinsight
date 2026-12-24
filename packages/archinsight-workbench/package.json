@@ -32,6 +32,7 @@
     "./affected-flows-picker": "./src/AffectedFlowsPicker.svelte",
     "./flow-playback": "./src/flow-playback.ts",
     "./flow-playback-model": "./src/flow-playback-model.ts",
+    "./html-bundle": "./src/html-bundle.ts",
     "./versioned-diagram-diff": "./src/versioned-diagram-diff.ts",
     "./versioned-diagram-diff-service": "./src/versioned-diagram-diff-service.ts",
     "./diagram-diff-picker": "./src/DiagramDiffRevisionPicker.svelte",

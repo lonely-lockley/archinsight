@@ -18,6 +18,7 @@ describe('diagram downloads', () => {
     expect(sanitizeFileName('  Domain: Context?.ai  ')).toBe('Domain- Context-.ai');
     expect(fileNameWithExtension('Domain: Context.ai', '.svg')).toBe('Domain- Context.svg');
     expect(fileNameWithExtension('report.aiq', '.csv')).toBe('report.csv');
+    expect(fileNameWithExtension('architecture.svg', '.html')).toBe('architecture.html');
     expect(fileNameWithExtension('   ', '.dot')).toBe('untitled.dot');
   });
 

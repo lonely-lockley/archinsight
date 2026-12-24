@@ -123,8 +123,10 @@ working tree to open a historical declaration.
 
 ## Export
 
-DOT, SVG, and PNG export use the result currently visible in the diagram area,
-including temporary quick-action results and diffs.
+DOT, SVG, PNG, and self-contained HTML export use the result currently visible
+in the diagram area, including temporary quick-action results and diffs. HTML
+keeps the result interactive and includes only the flow data reachable from
+that exported diagram.
 
 ## Command line
 
@@ -149,5 +151,5 @@ In D1 and legacy Deployment, Isolate with a canonical ID shows every visible
 placement of that element. An occurrence ID from query JSON selects one placement.
 
 Use canonical element IDs from `archinsight structure .` or query output.
-Quick actions support `text`, `json`, `dot`, `svg`, and `png`; use
+Quick actions support `text`, `json`, `dot`, `svg`, `png`, and `html`; use
 `--out <file>` to save an artifact.

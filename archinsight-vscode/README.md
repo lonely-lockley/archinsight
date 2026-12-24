@@ -47,8 +47,9 @@ system application
 - A `Diff` diagram quick action in Git workspaces. Choose two commits that
   changed the active model file, then keep navigating, exporting, or isolating
   the green/removed-red/changed-yellow union diagram.
-- A contextual Download menu for source and diagram formats, or JSON and CSV
-  when an AIQ query returns a table.
+- A contextual Download menu for source, image, and self-contained interactive
+  HTML diagram formats, or JSON and CSV when an AIQ query returns a table. HTML
+  files open offline and retain flow lookup, playback, and sequence navigation.
 
 The extension embeds the shared `@insight/language` runtime directly. It does not need a separate CLI process for diagnostics, completions, linking, querying, or rendering state.
 

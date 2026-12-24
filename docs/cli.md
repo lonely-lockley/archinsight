@@ -81,7 +81,7 @@ archinsight render . --source models/storefront.ai --view c2 \
 | `link` | Validate parsing, types, imports, references, operators, and linking. |
 | `structure` | Print linked contexts, flows, sources, types, elements, and relationships. |
 | `query` | Run a built-in view or a project `.aiq` query and return graph or table data. |
-| `render` | Export a selected diagram as text, JSON, DOT, SVG, or PNG. |
+| `render` | Export a selected diagram as text, JSON, DOT, SVG, PNG, or self-contained HTML. |
 | `environments` | List all deployment environments or those relevant to one source. |
 | `quick-action` | Run Drill down, Isolate, Deployment, Find path, or declaration lookup. |
 | `diff` | Compare the same semantic diagram between two Git revisions. |
@@ -132,7 +132,7 @@ to a file. Without `--out`, payload output is written to standard output.
 | Flow participation lookup | `text`, `json` |
 | Graph query | `text`, `json` |
 | Table query | `text`, `json`, `csv` |
-| Diagram, diff, quick action | `text`, `json`, `dot`, `svg`, `png` |
+| Diagram, diff, quick action | `text`, `json`, `dot`, `svg`, `png`, `html` |
 
 Rendering follows the operating-system light or dark preference by default.
 Use `--theme light` or `--theme dark` when output must be reproducible.
@@ -147,7 +147,7 @@ archinsight render . --source flows/open-project.ai \
 ```
 
 Flow sources render through the dedicated sequence renderer and support text,
-JSON, SVG, and PNG. PNG uses the same 200 DPI sequence export target as the
+JSON, SVG, PNG, and HTML. PNG uses the same 200 DPI sequence export target as the
 workbench. DOT is not available for sequence diagrams. A flow source does not
 accept graph scope options such as `--view`, `--context`, `--environment`, or
 `--query`.
@@ -179,9 +179,26 @@ ordinary graph-selection and flow-projection pipeline. A known edge with no
 participating flow is a successful empty result; an unknown edge id or an edge
 outside the selected diagram is an error.
 
-Diagnostics and progress remain on standard error so JSON, CSV, SVG, PNG, and
+Diagnostics and progress remain on standard error so JSON, CSV, SVG, PNG, HTML, and
 other payloads can be redirected or consumed by automation. A command exits
 with a non-zero status when it cannot produce a valid requested result.
+
+### Export a portable interactive diagram
+
+Use `--format html` with `render`, `diff`, or a diagram-producing
+`quick-action` to create one self-contained file:
+
+```shell
+archinsight render . --source models/storefront.ai --view c2 \
+  --format html --out storefront.html
+```
+
+The file opens directly through `file://` or from a static web server. It
+contains the current sanitized SVG, selected theme, diagram scope, and only the
+flow sequences reachable from the exported diagram. Its offline viewer supports
+pan, zoom, fit, selection, flow lookup and playback, and bundled sequence
+navigation; it does not require the CLI, an Archinsight server, the source
+repository, or a network connection.
 
 ## Project analysis cache
 

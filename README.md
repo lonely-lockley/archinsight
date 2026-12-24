@@ -100,11 +100,13 @@ Create an empty project directory and save the `storefront.ai` model shown above
 archinsight link .
 ```
 
-Then render its container view to an SVG or PNG image:
+Then render its container view to an SVG or PNG image, or to a self-contained
+interactive HTML file:
 
 ```shell
 archinsight render . --source storefront.ai --view c2 --format svg --out architecture.svg
 archinsight render . --source storefront.ai --view c2 --format png --out architecture.png
+archinsight render . --source storefront.ai --view c2 --format html --out architecture.html
 ```
 
 The resulting `architecture.svg` contains the systems, containers, services, and relationships selected by the built-in C2 query. You can now split the model across files, introduce definitions or flows, or open the directory in the VS Code extension without changing its semantic identities.
@@ -117,7 +119,8 @@ The [CLI guide](docs/cli.md) covers installation and day-to-day workflows. The
 [package reference](archinsight-cli/README.md) lists the complete command and
 option surface. Current-project analysis is cached in `.archinsight/cache` by
 default, so repeated CLI calls can reuse unchanged work. Every
-diagram-producing command supports `text`, `json`, `dot`, `svg`, and `png`.
+diagram-producing command supports `text`, `json`, `dot`, `svg`, `png`, and
+`html`.
 Diagram rendering follows the system light/dark preference by default and
 accepts an explicit `--theme light` or `--theme dark` override.
 
@@ -140,7 +143,7 @@ for the interface behavior of each action.
 
 ## VS Code extension
 
-The [Archinsight VS Code extension](https://marketplace.visualstudio.com/items?itemName=archinsight.archinsight-vscode) provides diagnostics, completion, semantic highlighting, project structure, source navigation, and a source/result split editor for `.ai` and `.aiq` files. It supports built-in views, flow sequence diagrams, custom graph queries, typed table reports, diagram export, and JSON/CSV table downloads.
+The [Archinsight VS Code extension](https://marketplace.visualstudio.com/items?itemName=archinsight.archinsight-vscode) provides diagnostics, completion, semantic highlighting, project structure, source navigation, and a source/result split editor for `.ai` and `.aiq` files. It supports built-in views, flow sequence diagrams, custom graph queries, typed table reports, image and self-contained HTML diagram export, and JSON/CSV table downloads.
 
 Open a workspace containing `.ai` files and then open a model. The extension embeds the language runtime for interactive editing and diagram preview, and follows the active VS Code theme without reloading the editor. The CLI adds command-line validation and CI integration using the same project semantics.
 

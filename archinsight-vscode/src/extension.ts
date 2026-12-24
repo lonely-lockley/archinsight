@@ -2653,7 +2653,7 @@ class ArchinsightWorkbenchEditorSession {
 
   async download(
     kind: DiagramArtifactKind,
-    diagramOverride?: { readonly fileName: string; readonly svg: string },
+    diagramOverride?: { readonly fileName: string; readonly svg: string; readonly html?: string },
   ): Promise<void> {
     const current = this.project.current;
     const sourceName = this.sourceName(current);
@@ -2666,6 +2666,7 @@ class ArchinsightWorkbenchEditorSession {
       diagramOverride === undefined ? undefined : {
         fileName: path.basename(diagramOverride.fileName),
         svg: diagramOverride.svg,
+        ...(diagramOverride.html === undefined ? {} : { html: diagramOverride.html }),
       },
     );
   }

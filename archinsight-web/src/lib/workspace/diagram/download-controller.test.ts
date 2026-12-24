@@ -110,6 +110,39 @@ describe('download controller', () => {
     expect(subject.downloadBlob).toHaveBeenCalledWith('Architecture.png', subject.pngBlob);
   });
 
+  it('exports a sanitized self-contained HTML diagram', async () => {
+    const subject = fixture();
+
+    await subject.controller.html(undefined, {
+      title: 'Architecture',
+      theme: 'dark',
+      sourceIdentity: 'architecture.ai',
+      scope: { view: 'c2' },
+      flowDiagrams: []
+    });
+
+    expect(subject.downloadText).toHaveBeenCalledOnce();
+    const [fileName, html, type] = subject.downloadText.mock.calls[0]!;
+    expect(fileName).toBe('Architecture.html');
+    expect(type).toBe('text/html;charset=utf-8');
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('archinsight-html-bundle.v1');
+    expect(html).toContain('\\u003csvg\\u003esafe\\u003c/svg\\u003e');
+    expect(html).not.toContain('https://');
+  });
+
+  it('reports invalid HTML diagram SVG and skips unavailable diagrams', async () => {
+    const invalid = fixture({ sanitizeSvg: vi.fn(() => undefined) });
+    const context = { title: 'Architecture', theme: 'light' as const, flowDiagrams: [] };
+    await invalid.controller.html(undefined, context);
+    expect(invalid.error).toHaveBeenCalledWith('Download failed: SVG content is invalid');
+
+    const unavailable = fixture();
+    unavailable.setCanDownloadDiagram(false);
+    await unavailable.controller.html(undefined, context);
+    expect(unavailable.downloadText).not.toHaveBeenCalled();
+  });
+
   it('exports the displayed diagram override when the active tab has no rendered architecture', async () => {
     const subject = fixture();
     subject.controller.svg({ fileName: 'checkout.ai' });
