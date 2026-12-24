@@ -36,13 +36,14 @@ system application
 - `.aiq` syntax highlighting and query-aware completion.
 - Smart completion from parser context, types, visible declarations, and imports, with constructor and presentation-derived documentation.
 - Workspace diagnostics for parser, linker, and type-system errors.
-- A custom split editor with Insight source and live diagram preview side by side.
+- A custom split editor with Insight source and live diagram preview side by side, including sequence diagrams for flow sources.
 - Built-in view buttons for no-filter, C1, C2, C3, C4, D1 system deployment,
   and D2 container deployment queries.
 - Saved `.aiq` editors for graph queries and typed table reports, with inline
   `$tab`, `$context`, and user-parameter controls.
-- `Project Structure` tree for contexts, types, and declarations.
+- `Project Structure` tree for contexts, flows, types, and declarations.
 - Click-to-source navigation from structure and rendered diagram items.
+- A searchable flow list on logical and deployment relationships, with ordered playback and source navigation.
 - A `Diff` diagram quick action in Git workspaces. Choose two commits that
   changed the active model file, then keep navigating, exporting, or isolating
   the green/removed-red/changed-yellow union diagram.
@@ -51,8 +52,8 @@ system application
 
 The extension embeds the shared `@insight/language` runtime directly. It does not need a separate CLI process for diagnostics, completions, linking, querying, or rendering state.
 
-AI agents need the CLI in addition to the VSCode extension. The extension helps
-humans author and preview models inside VSCode; the CLI gives ChatGPT, Claude,
+AI agents need the CLI in addition to the VS Code extension. The extension helps
+humans author and preview models inside VS Code; the CLI gives ChatGPT, Claude,
 Codex, and CI workflows a stable command-line way to validate, inspect
 structure, generate skills, and render diagrams.
 
@@ -125,18 +126,18 @@ validate or inspect the linked architecture graph.
 ## Editing
 
 The custom editor keeps the source model and diagram preview in one tab.
-Diagnostics are shown both as VSCode Problems and inline editor markers.
-Completion works in ordinary VSCode editors and inside the custom editor.
+Diagnostics are shown both as VS Code Problems and inline editor markers.
+Completion works in ordinary VS Code editors and inside the custom editor.
 Reserved project `.aiq` files override the corresponding built-in diagram query
 and are reloaded when their saved or unsaved content changes.
 
-On macOS, VSCode's default `Trigger Suggest` shortcuts are `Ctrl+Space` and `Cmd+I`. If `Ctrl+Space` is captured by macOS input-source switching, `Cmd+I` still opens suggestions.
+On macOS, VS Code's default `Trigger Suggest` shortcuts are `Ctrl+Space` and `Cmd+I`. If `Ctrl+Space` is captured by macOS input-source switching, `Cmd+I` still opens suggestions.
 
 ## Insight Projects
 
 Insight projects can be split across files with imports and extensions. The linker builds a project graph from the workspace sources, so diagnostics and diagrams are project-aware rather than limited to the active file.
 
-The built-in framework includes common architecture concepts such as contexts, systems, containers, services, components, actors, external systems, relationships, and deployment-oriented projections. Deployment core also includes common infrastructure inventory types such as `compute`, `storage`, `broker`, and `networkConnection`; projects can extend environments with those slots and add their own typed architecture vocabulary.
+The built-in framework includes common architecture concepts such as contexts, flows, systems, containers, services, components, actors, external systems, relationships, and deployment-oriented projections. Deployment core also includes common infrastructure inventory types such as `compute`, `storage`, `broker`, and `networkConnection`; projects can extend environments with those slots and add their own typed architecture vocabulary.
 
 ## Documentation
 
@@ -149,10 +150,11 @@ language or organizing a project:
 - [Annotations](https://github.com/lonely-lockley/archinsight/blob/master/docs/annotations.md)
 - [Built-in Archinsight Types](https://github.com/lonely-lockley/archinsight/blob/master/docs/built-in-types.md)
 - [Structuring an Insight Project](https://github.com/lonely-lockley/archinsight/blob/master/docs/project-structure.md)
+- [Flows](https://github.com/lonely-lockley/archinsight/blob/master/docs/flows.md)
 - [Building and Linking an Insight Project](https://github.com/lonely-lockley/archinsight/blob/master/docs/project-processing.md)
 - [Querying the Architecture Graph](https://github.com/lonely-lockley/archinsight/blob/master/docs/graph-queries.md)
 
-The modeling guides explain each level and how relationships flow into broader
+The modeling guides explain each level and how relationships roll up into broader
 views:
 
 - [C1: System Context](https://github.com/lonely-lockley/archinsight/blob/master/docs/c1-system.md)

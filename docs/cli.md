@@ -79,19 +79,21 @@ archinsight render . --source models/storefront.ai --view c2 \
 | Command | Purpose |
 | --- | --- |
 | `link` | Validate parsing, types, imports, references, operators, and linking. |
-| `structure` | Print linked contexts, sources, types, elements, and relationships. |
+| `structure` | Print linked contexts, flows, sources, types, elements, and relationships. |
 | `query` | Run a built-in view or a project `.aiq` query and return graph or table data. |
 | `render` | Export a selected diagram as text, JSON, DOT, SVG, or PNG. |
 | `environments` | List all deployment environments or those relevant to one source. |
 | `quick-action` | Run Drill down, Isolate, Deployment, Find path, or declaration lookup. |
 | `diff` | Compare the same semantic diagram between two Git revisions. |
-| `icons` | List or search the technology-icon catalogue. |
+| `icons` | List or search the technology-icon catalog. |
+| `flow roots` | Inventory supported technical entry points and report which ones are associated with flows. |
 | `skill init` | Generate an Archinsight skill package for an AI agent. |
 
 The [query documentation](graph-queries.md) describes built-in and custom
-queries. [Diagram Quick Actions](diagram-quick-actions.md) explains the
-temporary subdiagram actions, and [Building and Linking an Insight
-Project](project-processing.md) explains what each validation stage means.
+queries. [Flows](flows.md) explains behavioral scenarios, [Diagram Quick
+Actions](diagram-quick-actions.md) explains the temporary subdiagram actions,
+and [Building and Linking an Insight Project](project-processing.md) explains
+what each validation stage means.
 
 ## Selecting diagram scope
 
@@ -125,7 +127,7 @@ to a file. Without `--out`, payload output is written to standard output.
 
 | Result | Formats |
 | --- | --- |
-| Diagnostics, structure, environments, icons | `text`, `json` |
+| Diagnostics, structure, environments, icons, flow-root inventory | `text`, `json` |
 | Graph query | `text`, `json` |
 | Table query | `text`, `json`, `csv` |
 | Diagram, diff, quick action | `text`, `json`, `dot`, `svg`, `png` |

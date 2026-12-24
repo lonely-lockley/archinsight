@@ -1,8 +1,8 @@
 # Building and Linking an Insight Project
 
-Archinsight turns a collection of Insight sources into a typed graph before it produces any structural view or diagram. Parsing establishes the meaning of each source, the type system provides the project vocabulary, and linking resolves declarations into one model. Introspection and rendering operate on that linked result rather than reading `.ai` text independently.
+Archinsight turns a collection of Insight sources into a linked project before it produces any structural or behavioral view. Parsing establishes the meaning of each source, the type system provides the project vocabulary, and linking resolves declarations into one model. Introspection and rendering operate on that linked result rather than reading `.ai` text independently.
 
-The complete flow is:
+The processing pipeline is:
 
 ```text
 runtime types + core definitions + project definitions
@@ -10,25 +10,25 @@ runtime types + core definitions + project definitions
                          ▼
                  language snapshot
                          │
-architecture sources ────┤
+model and flow sources ───┤
                          ▼
                    linked project
-                         │
-                         ▼
-                  indexed graph
-                         │
-                  query / selection
-                         ▼
-                    render graph
-                         │
-                         ▼
-                   Graphviz DOT
-                         │
-                         ▼
-                    SVG or image
+                    ┌────┴────┐
+                    ▼         ▼
+             indexed graph  linked flows
+                    │         │
+             query / selection  sequence projection
+                    ▼         ▼
+               render graph  sequence diagram
+                    │         │
+                    ▼         ▼
+              Graphviz DOT     SVG
+                    │
+                    ▼
+              SVG or image
 ```
 
-Diagnostics are produced throughout this flow. They remain associated with the phase and source location that discovered the problem, which allows a caller to present syntax, schema, linking, and rendering failures without flattening them into one generic error.
+Diagnostics are produced throughout this pipeline. They remain associated with the phase and source location that discovered the problem, which allows a caller to present syntax, schema, linking, and rendering failures without flattening them into one generic error.
 
 ## Building the language snapshot
 
@@ -45,19 +45,19 @@ The result is a language snapshot containing:
 
 Type extensions are merged into their targets during this stage. Presentation extensions are applied to their declared presentations, and inherited schemas remain available through the type hierarchy. Declaration order across files does not determine visibility: the complete snapshot is assembled before architecture objects are linked.
 
-Snapshot validation checks the language itself. It detects unknown base or attribute types, duplicate type declarations, constructor collisions, missing constructors on concrete graph types, invalid presentation targets, repeated extensions, and other contradictions in the schema. Architecture sources can be parsed syntactically without a valid snapshot, but they cannot be linked reliably until their vocabulary is coherent.
+Snapshot validation checks the language itself. It detects unknown base or attribute types, duplicate type declarations, constructor collisions, missing constructors on concrete graph types, invalid presentation targets, repeated extensions, and other contradictions in the schema. Model and flow sources can be parsed syntactically without a valid snapshot, but they cannot be linked reliably until their vocabulary is coherent.
 
-## Parsing architecture sources
+## Parsing project sources
 
-Each context or environment source is parsed with the completed language snapshot. The parser recognizes the indentation structure and records explicit semantic roles such as constructor names, declared identifiers, attribute assignments, imports, operator invocations, and object extensions.
+Each context, environment, or flow source is parsed with the completed language snapshot. The parser recognizes the indentation structure and records explicit semantic roles such as constructor names, declared identifiers, attribute assignments, imports, operator invocations, object extensions, and ordered flow interactions.
 
 Parsing is performed per source. A syntax problem therefore belongs to the source that contains it and has a precise line and column whenever the offending token can be identified.
 
-The parsed representation preserves source identity. Two files may contribute elements to the same context, while their declarations, imports, relationships, and diagnostics continue to record which source owns them. This information later supports navigation, dependency tracking, and source-scoped views.
+The parsed representation preserves source identity. Two files may contribute elements to the same context, while their declarations, imports, relationships, flows, and diagnostics continue to record which source owns them. This information later supports navigation, dependency tracking, and source-scoped views.
 
 ## Linking the project
 
-Linking combines parsed architecture sources under the rules of the language snapshot. The process begins by collecting contexts, environments, objects, imports, extensions, attributes, and pending operator invocations.
+Linking combines parsed project sources under the rules of the language snapshot. The process begins by collecting contexts, environments, flows, objects, imports, extensions, attributes, and pending operator invocations.
 
 Objects receive context-qualified identities. Declarations with the same local identifier in one context collide even when they come from different files. Object extensions are applied to their existing targets before the effective elements are validated, so children and relationships introduced by an extension behave as contributions to the original object.
 
@@ -76,11 +76,13 @@ Operator invocations are resolved from their source type, target type, and the e
 
 After operator execution, projection rules expand the relevant logical elements and edges into deployment-level paths. Projected edges retain their relationship to the originating source, endpoints, annotations, and projection scope. This provenance lets later queries distinguish authored relationships from derived ones.
 
+Flow interactions are linked to their imported or local participants and checked against compatible authored relationships. Matching interactions are indexed on the logical and deployment relationships they use. A flow remains a behavioral description: linking it does not add a relationship to the logical architecture.
+
 Finally, presentations are resolved through type inheritance. Each concrete type receives the nearest applicable label mappings, theme values, and Graphviz properties, with its own declaration overriding inherited values.
 
 ## The linked project
 
-The linked result is the authoritative domain representation of the project. It contains linked contexts, elements, imports, edges, resolved presentations, diagnostics, and source roots.
+The linked result is the authoritative domain representation of the project. It contains linked contexts, flows, elements, imports, edges, resolved presentations, diagnostics, and source roots.
 
 A linked element records:
 

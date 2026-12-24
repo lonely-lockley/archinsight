@@ -1,12 +1,12 @@
 # Structuring an Insight Project
 
-An Insight project is assembled from many source files into one typed architecture model. Context and environment identifiers define model namespaces, while files define explicit units of authorship and dependency. Directory names help people navigate the repository but do not change the meaning of declarations.
+An Insight project is assembled from many source files into one typed architecture model and its behavioral scenarios. Context and environment identifiers define model namespaces, flow identifiers name scenarios, and files define explicit units of authorship and dependency. Directory names help people navigate the repository but do not change the meaning of declarations.
 
 This separation allows a large architecture to remain readable without making file boundaries invisible. A reader can see when one source depends on a declaration owned by another source, and the linker can report which files are affected when that declaration changes or disappears.
 
 ## Source file roles
 
-Each `.ai` file has one role: it defines language vocabulary, contributes to a logical context, or describes an infrastructure environment.
+Each `.ai` file has one role: it defines language vocabulary, contributes to a logical context, describes an infrastructure environment, or defines one behavioral flow.
 
 A definition file contains schema declarations:
 
@@ -43,11 +43,25 @@ deployment production
     name = Production
 ```
 
+A flow file begins with a project-wide flow identifier and imports the logical
+participants used by its scenario:
+
+```insight
+flow open_project
+    name = Open a project
+
+import user from context commerce
+import storefront from context commerce
+
+user -> storefront
+    description = Opens the selected project
+```
+
 An environment file contains exactly one `environment <id>` header. The top-level `deployment` declarations that follow are owned by that environment, and one environment file may contain several deployments. Put another environment in another source file.
 
-These forms cannot be mixed in one file. A definition file cannot also declare a `context` or `environment`, and a model file cannot introduce `define` or `extend type` declarations. A context and an environment are also distinct root forms, so one architecture file cannot contain both roots.
+These forms cannot be mixed in one file. A definition file cannot also declare a `context`, `environment`, or `flow`, and a rooted source cannot introduce `define` or `extend type` declarations. Context, environment, and flow are distinct root forms, so one source cannot contain more than one of them.
 
-Keeping the roles separate makes schema changes easy to review and lets model files read as descriptions of concrete architecture. A project that needs custom vocabulary defines it in a framework file and uses its constructors from context and environment sources.
+Keeping the roles separate makes schema changes easy to review and lets model files read as descriptions of concrete architecture and behavior. A project that needs custom vocabulary defines it in a framework file and uses its constructors from context, environment, and flow sources. See [Flows](flows.md) for the ordering of imports, local participants, bindings, and interactions inside a flow source.
 
 ## Contexts across files
 

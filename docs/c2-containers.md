@@ -1,6 +1,6 @@
 # C2: Containers and Services
 
-A C2 diagram opens one or more systems and shows their main logical runtime units: applications, services, and processes that collaborate to provide the system's behavior. A model that does not describe deployment in detail may also represent supporting resources such as a database or broker as C2 containers. When a detailed deployment model is planned, those infrastructure elements are better placed in the Deployment view, while C2 remains focused on the logical parts of the system that use them.
+A C2 diagram opens one or more systems and shows their main logical runtime units: applications, services, and processes that collaborate to provide the system's behavior. A project that does not use Deployment may also model supporting resources such as databases, caches, and brokers as C2 containers. When the project does maintain a physical deployment model, concrete infrastructure belongs in the Deployment view and C2 remains focused on the logical parts of the system that use it.
 
 ## Containers and services
 
@@ -46,7 +46,7 @@ service checkout
 Here, `checkout` owns the dependency and the diagram draws `checkout → catalog`. Placing the same declaration under `catalog` would draw `catalog → checkout`. The operator describes the interaction style, while the declaration position establishes its direction.
 
 The same rule applies to asynchronous dependencies. In a publish-and-subscribe
-flow, the consumer owns the dependency on the producer's event stream:
+interaction, the consumer owns the dependency on the producer's event stream:
 
 ```insight
 service order_fulfillment
@@ -68,7 +68,7 @@ Relationships declared at C2 are lifted to the systems that own their endpoints 
 
 This makes the C2 declaration the best source of truth when the real dependency belongs to a particular container or service. The C1 view receives the broader interaction automatically and the C2 view retains its precise endpoints.
 
-Once a relationship is described at C2, the equivalent C1 relationship should usually be removed. Keeping both declarations gives the model two accounts of the same dependency. It may produce duplicate-looking arrows, create ambiguity about which declaration owns the meaningful attributes, and cause the system-level edge to shadow the lower-level edge. Archinsight reports this shadowing so the broader declaration can be removed and the relationship can flow upward from its most precise level.
+Once a relationship is described at C2, the equivalent C1 relationship should usually be removed. Keeping both declarations gives the model two accounts of the same dependency. It may produce duplicate-looking arrows, create ambiguity about which declaration owns the meaningful attributes, and cause the system-level edge to shadow the lower-level edge. Archinsight reports this shadowing so the broader declaration can be removed and the relationship can roll up from its most precise level.
 
 A separate C1 relationship remains useful when it expresses a genuinely different system-level interaction that has no more precise owner below it.
 

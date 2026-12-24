@@ -2,7 +2,7 @@
 
 An Insight project describes architecture as a typed graph. Architectural objects become graph nodes, relationships become directed graph edges, and containment records how detailed objects belong to broader architectural boundaries. Types provide the schema that determines which objects and relationships can enter that graph.
 
-Archinsight starts with a small set of basic types and builds its C4 vocabulary on top of them. The basic types describe graph nodes, relationships, text, collections, and supporting values. The core library then defines systems, containers, components, a code-model extension point, deployment objects, and the operators that connect them.
+Archinsight starts with a small set of basic types and builds its architecture vocabulary on top of them. The basic types describe graph nodes, relationships, text, collections, and supporting values. The core library then defines contexts, flows, systems, containers, components, a code-model extension point, deployment objects, and the operators that connect them.
 
 ## Runtime types
 
@@ -71,9 +71,9 @@ A type can exist outside both graph hierarchies when it describes supporting dat
 
 Deriving from `Element` gives a type the standard role of an architecture node. It can fill attributes that expect an element, take part in relationships, inherit element presentations, and participate naturally in architecture queries. Deriving from `Edge` gives a type the corresponding relationship behavior.
 
-An ordinary constructor on a type outside these hierarchies still creates an object that may appear in broad graph queries, but the object does not satisfy the normal `Element` or `Edge` contracts. Architectural nodes should therefore derive from `Element`, and relationships should derive from `Edge`. Types outside these hierarchies are best kept for supporting values with a clearly defined purpose, such as `TypeSlotReference`.
+An ordinary constructor on a type outside these hierarchies still creates an object that may appear in broad graph queries, but the object does not satisfy the normal `Element` or `Edge` contracts. Architectural nodes should therefore derive from `Element`, and relationships should derive from `Edge`. Types outside these hierarchies are best kept for supporting values with a clearly defined purpose, such as `TypeSlotReference`. The built-in `Context` and `Flow` types also live outside the graph-node hierarchy because they are source roots rather than architectural nodes.
 
-## The core C4 type library
+## The core architecture type library
 
 The core library is written in Insight itself. Its definitions use the runtime types to provide a ready-made architecture vocabulary, while projects remain free to derive more specific types or extend selected schemas.
 
@@ -124,6 +124,23 @@ A context owns an anonymous list of `BoundaryElement` values. This slot admits h
 `Context` is a structural exception to the ordinary `Element` hierarchy. It forms the root boundary that owns the architectural elements declared in the source.
 
 `BoundaryElement` has no constructor or attributes of its own. Its purpose is to form a type-safe gate around the context body. Using `Element` for the anonymous context list would allow every graph node, including containers and components, to appear at the top level. A framework author can introduce another context-level concept by deriving it from `BoundaryElement`; types intended for a narrower owner derive from `Element` through another branch and are exposed through that owner's attributes.
+
+### Flows
+
+`Flow` is the root of a behavioral flow source. Its `flow` constructor is
+expressed by the declaration at the beginning of the file:
+
+```insight
+flow open_project
+    name = Open a project
+    description = Loads the selected project
+```
+
+Like `Context`, `Flow` is a source root rather than an `Element` in the
+architecture graph. Its participants refer to existing logical elements or to
+values scoped to the flow source. Their ordered interactions explain how one
+scenario uses the architecture without adding relationships to the logical
+model. See [Flows](flows.md) for the complete authoring guide.
 
 ### C1: actors and systems
 
@@ -291,7 +308,7 @@ service checkout
 
 This declaration creates the directed edge `checkout → payment_provider`. It belongs to `checkout` and to the source file containing the declaration. Moving the same line under `payment_provider` would create a different edge with the opposite direction.
 
-Ownership records architectural responsibility. A service that initiates a synchronous call owns its `->` relationship. For asynchronous dependencies, the element whose operation depends on the channel owns the `~>` relationship. In a publish-and-subscribe flow this usually means describing each consumer's dependency on the relevant event route, which keeps the relationship attached to the component that must be changed when that dependency changes.
+Ownership records architectural responsibility. A service that initiates a synchronous call owns its `->` relationship. For asynchronous dependencies, the element whose operation depends on the channel owns the `~>` relationship. In a publish-and-subscribe interaction this usually means describing each consumer's dependency on the relevant event route, which keeps the relationship attached to the component that must be changed when that dependency changes.
 
 Both `->` and `~>` preserve the same source-to-target orientation. The asynchronous operator changes the relationship type and presentation while retaining the direction in which the dependency is established. Attributes indented beneath the invocation belong to that edge rather than to either endpoint.
 

@@ -20,9 +20,23 @@ An action remains visible when it is unavailable, but cannot be selected. The
 menu closes after an action, when you click outside it, or when you press
 `Esc`. The menu can also be used from the keyboard.
 
-Clicking the body of an element selects it. Clicking a relationship does
-nothing. Use **Go to declaration** when you want to open an element's source.
-Diagram boundaries can be selected, but do not have a quick-action menu.
+Clicking the body of an element selects it. Use **Go to declaration** when you
+want to open an element's source. Clicking a relationship or its label opens
+the flows that use it when such flows are available. Diagram boundaries can be
+selected, but do not have a quick-action menu.
+
+## Flows on relationships
+
+The flow picker is a searchable list of the scenarios associated with the
+selected relationship. Choose a flow to highlight its participating
+relationships and play its visible interactions in order. Playback controls
+let you pause, move between visible interactions, return to the previous
+diagram state, or close the playback.
+
+**Go to declaration** opens the selected flow source and its sequence diagram
+in a separate tab. The diagram from which the picker was opened remains
+unchanged. See [Flows](flows.md) for the flow syntax and the relationship
+between standalone, logical, and deployment views.
 
 ## Temporary results
 
