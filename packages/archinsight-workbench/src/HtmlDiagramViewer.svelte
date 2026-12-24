@@ -289,7 +289,7 @@
     {queryPanelHeight}
     {deploymentEnvironments}
     {deploymentEnvironment}
-    {deploymentPickerOpen}
+    deploymentPickerOpen={deploymentPickerOpen && deploymentPickerAnchor === undefined}
     onSelectDiagramMode={(mode) => void selectDiagramMode(mode)}
     onSelectDeploymentEnvironment={(environment) => void selectDeploymentEnvironment(environment)}
     onCloseDeploymentPicker={closeDeploymentPicker}
