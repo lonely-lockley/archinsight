@@ -6,7 +6,7 @@ import HtmlDiagramViewer from '@archinsight/workbench/html-diagram-viewer';
 import { buildLanguageSnapshotResultFromSources, coreLanguageSnapshot, linkProject, renderIdentity } from '@insight/language';
 
 describe('HTML diagram viewer', () => {
-  it('uses the workbench viewer while omitting source-code and navigation capabilities', async () => {
+  it('uses the workbench viewer with controls suited to offline exports', async () => {
     const target = document.createElement('div');
     document.body.append(target);
     const component = mount(HtmlDiagramViewer, {
@@ -34,7 +34,7 @@ describe('HTML diagram viewer', () => {
     expect(target.querySelector('[aria-label="C1 System landscape view"]')).not.toBeNull();
     expect(target.querySelector('[aria-label="C2 Containers view"]')).not.toBeNull();
     expect(target.querySelector('[aria-label="Diagram actions"]')).not.toBeNull();
-    expect(target.querySelector('[aria-label="Refresh actions"]')).not.toBeNull();
+    expect(target.querySelector('button[aria-label="Refresh"]')).toBeNull();
     expect(target.querySelector('[aria-label="Edit query"]')).not.toBeNull();
     expect(target.querySelector('[aria-label="Editor view mode"]')).toBeNull();
     expect(target.querySelector('[aria-label^="Go to declaration"]')).toBeNull();

@@ -11,7 +11,6 @@
   import DiagramActions from './DiagramActions.svelte';
   import FindPathActions from './FindPathActions.svelte';
   import QueryEditorPanel from './QueryEditorPanel.svelte';
-  import RefreshActions from './RefreshActions.svelte';
   import SvgPreviewPanel from './SvgPreviewPanel.svelte';
   import WorkspaceTheme from './WorkspaceTheme.svelte';
   import {
@@ -223,11 +222,6 @@
     diagramFit = false;
   }
 
-  async function refresh(): Promise<void> {
-    if (frame?.view !== undefined) await controller?.selectView(frame.view, frame.scope.environment);
-    else await controller?.selectQuery(query, queryParameters);
-  }
-
   function updateQuery(value: string): void {
     query = value;
     scheduleQueryRender();
@@ -312,7 +306,6 @@
       onFitDiagram={() => diagramFit = true}
       onActualSize={() => { diagramScale = 1; diagramFit = false; }}
     />
-    <RefreshActions slot="refresh-actions" refreshDisabled={controller === undefined || controllerSnapshot?.loading === true} onRefresh={() => void refresh()} />
     <FindPathActions
       slot="mode-actions"
       mode={findPathMode}
