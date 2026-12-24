@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import type { FlowSequenceDiagram } from '@insight/language';
+  import type { FlowSequenceDiagram } from '@insight/language/diagram-viewer-runtime';
   import type { DeploymentMode, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import type { DiagramDiffMode } from './versioned-diagram-diff';
   import { idleFlowPlayback, type FlowPlaybackState } from './flow-playback-model';
@@ -48,7 +48,7 @@
     <span class="source-dot" aria-hidden="true"></span>
     <span class="mode-status" role="status" aria-live="polite">
       {#if flowActive}
-        Flow: {flow.title}
+        Flow: {flow?.title ?? ''}
       {:else if deploymentMode.status === 'showing-deployment'}
         Deployment: {deploymentMode.elementTitle} · {deploymentMode.environment}
       {:else if isolateMode.status === 'showing-isolate'}
@@ -61,7 +61,7 @@
         Find path: {mode.sourceTitle} → select target
       {:else if mode.status === 'resolving-path'}
         Finding path: {mode.sourceTitle} → {mode.targetTitle}
-      {:else}
+      {:else if mode.status === 'showing-path'}
         Path: {mode.sourceTitle} → {mode.targetTitle}
       {/if}
     </span>

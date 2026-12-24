@@ -40,6 +40,18 @@ export default defineConfig({
     dedupe: sharedRuntimeDependencies,
     alias: [
       {
+        find: '@viz-js/viz',
+        replacement: fileURLToPath(new URL('./node_modules/@viz-js/viz/dist/viz.js', import.meta.url))
+      },
+      {
+        find: '@insight/language/diagram-viewer-runtime',
+        replacement: fileURLToPath(new URL('../packages/insight-language/src/diagram-viewer-runtime.ts', import.meta.url))
+      },
+      {
+        find: '@insight/language/query-editor-runtime',
+        replacement: fileURLToPath(new URL('../packages/insight-language/src/query-editor-runtime.ts', import.meta.url))
+      },
+      {
         find: '@insight/language/diagram-runtime',
         replacement: fileURLToPath(new URL('../packages/insight-language/src/diagram-runtime.ts', import.meta.url))
       },

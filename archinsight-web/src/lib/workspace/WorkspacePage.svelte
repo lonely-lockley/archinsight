@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import type { WorkspaceSurface } from '$lib/actions/action-model';
   import WorkspaceShell from '$lib/workspace/shell/WorkspaceShell.svelte';
-  import WorkspaceTheme from '$lib/workspace/theme/WorkspaceTheme.svelte';
+  import WorkspaceTheme from '@archinsight/workbench/workspace-theme';
   import { createWorkspaceRuntime } from '$lib/workspace/shell/workspace-runtime';
   import {
     createWorkspaceShellView

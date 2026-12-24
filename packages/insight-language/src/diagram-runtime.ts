@@ -19,9 +19,12 @@ export {
 } from './diagram-quick-actions.js';
 export { flowSequenceDiagram } from './flow-sequence.js';
 export { renderGraphvizArtifact } from './graphviz-renderer.js';
+export { renderGraphvizArtifactWithIconIds } from './graphviz-renderer-core.js';
 export { IndexedGraph } from './indexed-graph.js';
 export { discoverDeploymentEnvironments, executeQuery } from './query-engine.js';
 export { parseRenderIdentity } from './render-identity.js';
+export { parseFlowClassToken } from './flow-render-identity.js';
+export { flowInfrastructureImpactMetadata } from './flow-infrastructure-impact.js';
 export type {
   BuiltinDiagramView,
   BuiltinViewDefinition,
@@ -36,6 +39,14 @@ export type {
   DiagramElementQuickActionMetadata,
   DiagramQuickActionMetadata,
 } from './diagram-quick-actions.js';
-export type { FlowSequenceDiagram } from './flow-sequence.js';
-export type { GraphvizIconPlacement, RenderTheme } from './graphviz-renderer.js';
+export type { FlowSequenceDiagram, FlowSequenceStep } from './flow-sequence.js';
+export type {
+  FlowInfrastructureImpact,
+  FlowInfrastructureImpactMetadata,
+} from './flow-infrastructure-impact.js';
+export type {
+  GraphvizIconIds,
+  GraphvizIconPlacement,
+  RenderTheme,
+} from './graphviz-renderer-core.js';
 export type { IndexedGraphSnapshot } from './indexed-graph.js';

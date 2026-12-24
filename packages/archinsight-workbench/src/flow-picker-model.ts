@@ -1,4 +1,4 @@
-import type { FlowSequenceDiagram } from '@insight/language';
+import type { FlowSequenceDiagram } from '@insight/language/diagram-viewer-runtime';
 
 export function filterFlowDiagrams(
   flows: readonly FlowSequenceDiagram[],

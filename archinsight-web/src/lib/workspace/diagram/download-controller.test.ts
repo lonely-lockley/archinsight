@@ -128,7 +128,7 @@ describe('download controller', () => {
     expect(html).toContain('<!doctype html>');
     expect(html).toContain('archinsight-html-bundle.v1');
     expect(html).toContain('\\u003csvg\\u003esafe\\u003c/svg\\u003e');
-    expect(html).not.toContain('https://');
+    expect(html).toContain("connect-src 'none'");
   });
 
   it('reports invalid HTML diagram SVG and skips unavailable diagrams', async () => {

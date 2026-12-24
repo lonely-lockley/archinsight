@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mount, unmount } from 'svelte';
 import { describe, expect, it } from 'vitest';
-import WorkspaceTheme from './WorkspaceTheme.svelte';
+import WorkspaceTheme from '@archinsight/workbench/workspace-theme';
 
 const workspaceThemeSource = readFileSync(
-  resolve(process.cwd(), 'src/lib/workspace/theme/WorkspaceTheme.svelte'),
+  resolve(process.cwd(), '../packages/archinsight-workbench/src/WorkspaceTheme.svelte'),
   'utf8'
 );
 

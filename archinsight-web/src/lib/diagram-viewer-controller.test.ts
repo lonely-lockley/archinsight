@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InsightLanguageService } from '@insight/language';
-import { createHtmlDiagramController } from '@archinsight/workbench/html-diagram-controller';
+import { createDiagramViewerController } from '@archinsight/workbench/diagram-viewer-controller';
 
 const analysis = new InsightLanguageService().link({ sources: [{
   sourceName: 'architecture.ai',
@@ -16,12 +16,12 @@ system database
 `,
 }] });
 
-describe('HTML diagram controller', () => {
+describe('diagram viewer controller', () => {
   it('uses the editor view catalogue and keeps transient quick actions in one state machine', async () => {
     const renderGraph = vi.fn(async (graph: { readonly elements: Readonly<Record<string, unknown>> }) => (
       `<svg data-elements="${Object.keys(graph.elements).length}"></svg>`
     ));
-    const controller = createHtmlDiagramController({
+    const controller = createDiagramViewerController({
       result: analysis,
       initial: {
         svg: '<svg data-initial="true"></svg>',
@@ -40,6 +40,10 @@ describe('HTML diagram controller', () => {
       frame: { view: 'c1', scope: { context: 'shop', tab: 'architecture.ai', view: 'c1' } },
       canBack: false,
     });
+    const c1Query = controller.stableViews().find(({ id }) => id === 'c1')!.query;
+    await expect(controller.selectQuery(c1Query)).resolves.toEqual({ kind: 'rendered' });
+    expect(controller.snapshot().frame.view).toBeUndefined();
+    await expect(controller.selectQuery('not a valid query')).resolves.toEqual({ kind: 'ignored' });
 
     const api = analysis.elements.find(({ localId }) => localId === 'api')!;
     const database = analysis.elements.find(({ localId }) => localId === 'database')!;
@@ -64,7 +68,7 @@ describe('HTML diagram controller', () => {
   });
 
   it('ignores unavailable operations without changing the displayed frame', async () => {
-    const controller = createHtmlDiagramController({
+    const controller = createDiagramViewerController({
       result: analysis,
       initial: { svg: '<svg></svg>', scope: { context: 'shop' } },
       renderGraph: async () => '<svg></svg>',

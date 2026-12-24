@@ -1,4 +1,4 @@
-import type { FlowSequenceStep } from '@insight/language';
+import type { FlowSequenceStep } from '@insight/language/diagram-viewer-runtime';
 import { parseFlowStepClassToken } from '@insight/language/flow-render-identity';
 
 export interface FlowPlaybackFrame {

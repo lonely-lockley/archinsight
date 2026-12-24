@@ -9,7 +9,7 @@
     type DiagramQuickActionMetadata,
     type FlowInfrastructureImpactMetadata,
     type FlowSequenceDiagram
-  } from '@insight/language';
+  } from '@insight/language/diagram-viewer-runtime';
   import DiagramQuickActions from './DiagramQuickActions.svelte';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import { sanitizeSvg } from './svg-sanitizer';
@@ -639,7 +639,7 @@
     }
     const infrastructureImpacts = elementId === undefined ? undefined
       : infrastructureFlowImpacts[elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(elementId)];
-    if (findPathMode.status === 'idle' && infrastructureImpacts !== undefined && infrastructureImpacts.length > 0) {
+    if (findPathMode.status === 'idle' && elementId !== undefined && infrastructureImpacts !== undefined && infrastructureImpacts.length > 0) {
       event.preventDefault();
       event.stopPropagation();
       const bounds = previewPane.getBoundingClientRect();
@@ -922,6 +922,7 @@
         flows={selectFlowDiagrams(flowDiagrams, edgeFlowPicker.flowIds)}
         {selectedFlowId}
         title="Flows using this connection"
+        sourceNavigationAvailable={declarationNavigationAvailable}
         onSelect={(flowId) => { edgeFlowPicker = undefined; onSelectFlow(flowId); }}
         onOpenSource={(flowId) => { edgeFlowPicker = undefined; onOpenFlowSource(flowId); }}
         onClose={() => edgeFlowPicker = undefined}
@@ -932,6 +933,7 @@
     <div class="edge-flow-picker" style={`left: ${infrastructureFlowPicker.left}px; top: ${infrastructureFlowPicker.top}px;`}>
       <AffectedFlowsPicker
         impacts={infrastructureFlowImpacts[infrastructureFlowPicker.elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(infrastructureFlowPicker.elementId)] ?? []}
+        sourceNavigationAvailable={declarationNavigationAvailable}
         onSelect={(flowId) => { infrastructureFlowPicker = undefined; onSelectFlow(flowId); }}
         onOpenSource={(flowId) => { infrastructureFlowPicker = undefined; onOpenFlowSource(flowId); }}
         onClose={() => infrastructureFlowPicker = undefined}

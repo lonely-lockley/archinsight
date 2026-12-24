@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./workspace-editor": "./src/WorkspaceEditor.svelte",
+    "./workspace-theme": "./src/WorkspaceTheme.svelte",
     "./query-editor-panel": "./src/QueryEditorPanel.svelte",
     "./monaco": "./src/insight-monaco-language.ts",
     "./monaco-session": "./src/monaco-session.ts",
@@ -33,7 +34,9 @@
     "./flow-playback": "./src/flow-playback.ts",
     "./flow-playback-model": "./src/flow-playback-model.ts",
     "./html-bundle": "./src/html-bundle.ts",
-    "./html-diagram-controller": "./src/html-diagram-controller.ts",
+    "./html-diagram-viewer": "./src/HtmlDiagramViewer.svelte",
+    "./html-viewer-payload": "./src/html-viewer-payload.ts",
+    "./diagram-viewer-controller": "./src/diagram-viewer-controller.ts",
     "./versioned-diagram-diff": "./src/versioned-diagram-diff.ts",
     "./versioned-diagram-diff-service": "./src/versioned-diagram-diff-service.ts",
     "./diagram-diff-picker": "./src/DiagramDiffRevisionPicker.svelte",
@@ -50,7 +53,6 @@
     "@archinsight/editor-support": "file:../archinsight-editor-support",
     "@archinsight/icons": "file:../archinsight-icons",
     "@insight/language": "file:../insight-language",
-    "@viz-js/viz": "^3.28.0",
     "wheel-gestures": "^2.3.0"
   },
   "peerDependencies": {

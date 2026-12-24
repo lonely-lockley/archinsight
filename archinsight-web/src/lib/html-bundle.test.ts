@@ -39,7 +39,7 @@ describe('self-contained HTML diagram bundle', () => {
     expect(first).toContain('archinsight-html-bundle.v1');
     expect(first).not.toContain('<script>alert(1)</script>');
     expect(first).not.toMatch(/<(?:script|link)[^>]+src=/iu);
-    expect(first).not.toContain('https://');
+    expect(first).toContain("connect-src 'none'");
     expect(payload(first).diagram).toMatchObject({
       kind: 'graph', sourceIdentity: 'architecture.ai', scope: { view: 'c2' },
     });
@@ -78,8 +78,11 @@ system database
       result: { graph: { nodes: expect.any(Array), relations: expect.any(Array) } },
     });
     expect(Object.keys(payload(html).iconAssets)).toEqual(['postgresql']);
+    expect(payload(html).iconIdsByElement).toEqual({ 'shop/database': 'postgresql' });
     expect(payload(html).iconAssets.postgresql).toMatch(/^<svg\b/u);
-    expect(html).toContain('id="archinsight-view-controls"');
+    expect(html).not.toContain('"aarch64"');
+    expect(html).toContain('id="archinsight-viewer"');
+    expect(html).not.toContain('id="archinsight-view-controls"');
     expect(html).toContain('--color-primary: #36d074');
     expect(html).toContain('--color-primary: #247f49');
     expect(html).not.toContain('id="archinsight-scope"');
