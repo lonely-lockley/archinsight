@@ -31,12 +31,16 @@ export async function renderSvg(dot: string, icons: readonly GraphvizIconPlaceme
   return inlineGraphvizIcons(result.svg, icons);
 }
 
-export async function renderPng(svg: string): Promise<Uint8Array> {
+export async function renderPng(svg: string, dpi = 96): Promise<Uint8Array> {
   const dimensions = svgDimensions(svg);
-  validatePngDimensions(dimensions.width, dimensions.height);
+  if (!Number.isFinite(dpi) || dpi <= 0) throw new CliError("PNG DPI is invalid");
+  const scale = dpi / 96;
+  const rasterWidth = Math.ceil(dimensions.width * scale);
+  const rasterHeight = Math.ceil(dimensions.height * scale);
+  validatePngDimensions(rasterWidth, rasterHeight);
   const { renderPng: encode } = await import("resvg-napi/helpers");
   const png = encode(stylePngText(svg), {
-    dpi: 96, fonts: pngFonts(), fontFamily: "Carlito", maxPixels: 16_777_216,
+    dpi, scale, fonts: pngFonts(), fontFamily: "Carlito", maxPixels: 16_777_216,
   });
   validatePngDimensions(png.readUInt32BE(16), png.readUInt32BE(20));
   if (png.byteLength > 64 * 1024 * 1024) throw new CliError(`PNG output is too large: ${png.byteLength} bytes`);

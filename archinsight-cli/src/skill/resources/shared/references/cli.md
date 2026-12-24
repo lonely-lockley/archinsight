@@ -52,6 +52,7 @@ project by concatenating sources or parsing imports yourself.
 | `icons` | List or search valid technology-icon ids. |
 | `skill init` | Generate or deliberately replace an agent skill package. |
 | `flow roots` | Inventory supported technical activation roots and measure how many have a flow. |
+| `flow list` | Return the flows and ordered interactions associated with an exact or rendered edge. |
 
 ```shell
 archinsight link [project-dir] [--format text|json] [--out file]
@@ -64,6 +65,7 @@ archinsight diff [project-dir] --from revision --to revision [-s source.ai] [-c 
 archinsight icons [search] [--format text|json]
 archinsight skill init [project-dir] --target <codex|claude|generic> [--out dir] [--force]
 archinsight flow roots [project-dir] [--format text|json] [--out file]
+archinsight flow list [project-dir] --edge edge-id [-s source.ai] [-c context] [-v view] [-e environment] [-q query.aiq] [--format text|json] [--out file]
 ```
 
 Current-project analysis commands also accept `--no-cache` or
@@ -75,6 +77,59 @@ Use `link` after every Insight edit. Use `structure` rather than text searches
 when a command needs a canonical id. For a visual defect, inspect `query`
 JSON before `render` so graph-selection problems remain separate from layout or
 image problems.
+
+## Render Flow Sequences
+
+Use the ordinary render command with a flow source:
+
+```shell
+archinsight render . --source flows/checkout.ai --format svg --out checkout.svg
+archinsight render . --source flows/checkout.ai --format png --out checkout.png
+archinsight render . --source flows/checkout.ai --format json
+```
+
+The CLI detects the flow source role and uses the same native sequence renderer
+as the workbench. Flow sequences accept `text`, `json`, `svg`, and `png`.
+They do not accept DOT because sequence layout does not use Graphviz. Do not
+pass `--context`, `--view`, `--environment`, or `--query` with a flow source.
+
+Use JSON when semantic inspection matters and SVG or PNG when the user requests
+an artifact or visual verification. The JSON schema is
+`flow-sequence-diagram.v1`.
+
+## Find Flows for an Edge
+
+Resolve the exact linked edge id from the appropriate graph query, then use the
+linker's participation index:
+
+```shell
+archinsight query . --source models/storefront.ai --view c2 --format json
+archinsight flow list . --edge edge-... --format json
+```
+
+The result uses schema `flow-edge-participation.v1`. It groups every matching
+interaction under its flow, preserving ordinal and traversal direction. A
+deployment edge also reports environment, logical and deployment edge ids,
+physical order, physical traversal direction, and continuity.
+
+Pass the same graph scope when the answer must match an edge as shown in one
+diagram:
+
+```shell
+archinsight flow list . --edge edge-... \
+  --source models/storefront.ai --view deployment-container \
+  --environment production --format json
+```
+
+Without scope, `flow list` resolves an exact linked logical or deployment
+edge. With scope, it runs the ordinary graph selection and flow projection and
+returns the union visible on that rendered edge. A known unused edge succeeds
+with an empty `flows` list. An unknown edge id and an edge outside the selected
+scope are errors, not empty analytical results.
+
+Do not grep flow files, infer participation from endpoint names, or inspect SVG
+classes. Do not include a referenced flow unless one of that flow's own
+interactions participates in the selected edge.
 
 ## Output and Failure Contract
 

@@ -42,6 +42,9 @@ Choose one mode before acting:
   only then add `$context` or `$tab` filtering.
   Prefer `quick-action` for a one-off Drill down, Isolate, Deployment, Find path, or
   declaration lookup before writing a custom AIQ filter.
+  For scenarios using a relationship, resolve its edge id from graph-query
+  JSON and use `archinsight flow list --edge`; render a returned flow source
+  directly when visual verification is needed.
 - **Generate a diagram or subdiagram:** read `references/quick-actions.md` and
   `references/cli.md`. Use a deterministic quick action when it matches the
   requested slice; otherwise render a built-in or project-owned graph view.

@@ -8,6 +8,7 @@ import {
   diagramElementMetadata,
   diagramQuickActionMetadata,
   discoverDeploymentEnvironments,
+  flowSequenceDiagram,
   renderDiagramDiffGraphvizArtifact,
   renderGraphvizArtifact,
   selectDeploymentGraph,
@@ -19,6 +20,7 @@ import {
   type QueryParameterValue,
   type QueryResult,
   type RenderGraph,
+  type FlowSequenceDiagram,
 } from "@insight/language";
 import { openGitVersionedRepository } from "@archinsight/git";
 import { searchTechnologyIcons, technologyIconCatalog } from "@archinsight/icons";
@@ -26,6 +28,7 @@ import {
   attributeVersionedDiagramDiff,
   buildVersionedDiagramDiff,
 } from "@archinsight/workbench/versioned-diagram-diff-service";
+import { createFlowSequenceRenderer } from "@archinsight/workbench/flow-sequence-renderer";
 import {
   outputFormat,
   quickActionOutputFormat,
@@ -68,6 +71,11 @@ import {
 } from "./project-runtime.js";
 import { resolveRenderTheme } from "./system-theme.js";
 import { formatFlowRootInventory, inventoryFlowRoots } from "./flow-root-inventory.js";
+import {
+  exactFlowEdgeParticipation,
+  formatFlowEdgeParticipation,
+  scopedFlowEdgeParticipation,
+} from "./flow-edge-participation.js";
 
 function loadCliProject(args: ParsedArgs): Promise<LoadedProject> {
   return loadProject(projectPath(args), {
@@ -98,16 +106,37 @@ export async function runLink(args: ParsedArgs): Promise<void> {
 }
 
 export async function runFlow(args: ParsedArgs): Promise<void> {
-  if (args.flowAction !== "roots") throw new CliError("Usage: archinsight flow roots [project-dir] [--format text|json]");
+  if (args.flowAction === undefined) {
+    throw new CliError("Usage: archinsight flow <roots|list> [project-dir] [options]");
+  }
   const project = await loadCliProject(args);
   if (hasErrors(project.diagnostics)) {
     process.stderr.write(formatDiagnostics(project.diagnostics));
     process.exitCode = 1;
     return;
   }
-  const inventory = await inventoryFlowRoots(project.root, project.result.flows);
   const format = outputFormat(args.format, "text");
-  await writeOutput(args.output, format === "json" ? `${JSON.stringify(inventory, null, 2)}\n` : formatFlowRootInventory(inventory));
+  if (args.flowAction === "roots") {
+    const inventory = await inventoryFlowRoots(project.root, project.result.flows);
+    await writeOutput(args.output, format === "json" ? `${JSON.stringify(inventory, null, 2)}\n` : formatFlowRootInventory(inventory));
+    return;
+  }
+  const edgeId = requiredOption(args.edge, "--edge", "Flow list");
+  const warnings = project.diagnostics.filter((diagnostic) => diagnostic.level === "WARNING" || diagnostic.level === "NOTE");
+  if (warnings.length > 0) process.stderr.write(formatDiagnostics(warnings));
+  const scoped = args.tab !== undefined || args.context !== undefined || args.view !== undefined
+    || args.environment !== undefined || args.queryFile !== undefined;
+  const report = scoped
+    ? scopedFlowEdgeParticipation(
+        project.result,
+        await selectedGraph(project, args, await queryParameters(args)),
+        edgeId,
+        flowScopeDescription(args),
+      )
+    : exactFlowEdgeParticipation(project.result, edgeId);
+  await writeOutput(args.output, format === "json"
+    ? `${JSON.stringify(report, null, 2)}\n`
+    : formatFlowEdgeParticipation(report));
 }
 
 export async function runRender(args: ParsedArgs): Promise<void> {
@@ -120,6 +149,12 @@ export async function runRender(args: ParsedArgs): Promise<void> {
     return;
   }
   try {
+    const flow = selectedRenderFlow(project, args);
+    if (flow !== undefined) {
+      await renderFlow(project, args, flow.id);
+      process.stderr.write(renderFinishedLine(true, "flow sequence rendered successfully"));
+      return;
+    }
     const graph = await selectedGraph(project, args);
     const artifact = renderGraphvizArtifact(project.result, graph, await resolveRenderTheme(args.theme));
     const dot = artifact.dot;
@@ -150,6 +185,75 @@ export async function runRender(args: ParsedArgs): Promise<void> {
     process.stderr.write(renderFinishedLine(false, error instanceof Error ? error.message : String(error)));
     process.exitCode = 1;
   }
+}
+
+function selectedRenderFlow(project: LoadedProject, args: ParsedArgs): import("@insight/language").LinkedFlow | undefined {
+  const source = selectedSource(project, args.tab, false, undefined);
+  if (source === undefined) return undefined;
+  return project.result.flows.find((flow) => flow.sourceIdentity === source);
+}
+
+async function renderFlow(project: LoadedProject, args: ParsedArgs, flowId: string): Promise<void> {
+  const conflicts = [
+    ["--context", args.context],
+    ["--view", args.view],
+    ["--environment", args.environment],
+    ["--query", args.queryFile],
+  ].flatMap(([option, value]) => value === undefined ? [] : [option]);
+  if (conflicts.length > 0) {
+    throw new CliError(`Flow sources do not accept graph scope options: ${conflicts.join(", ")}`);
+  }
+  const format = renderFormat(args.format, "svg");
+  if (format === "dot") {
+    throw new CliError("DOT output is not supported for flow sequence diagrams; use text, json, svg, or png");
+  }
+  const diagram = flowSequenceDiagram(project.result, flowId);
+  if (diagram === undefined) throw new CliError(`Flow '${flowId}' is not linked`, "FLOW_NOT_FOUND");
+  if (format === "text") {
+    await writeOutput(args.output, formatFlowSequence(diagram));
+    return;
+  }
+  if (format === "json") {
+    await writeOutput(args.output, `${JSON.stringify({
+      schemaVersion: "flow-sequence-diagram.v1",
+      diagram,
+    }, null, 2)}\n`);
+    return;
+  }
+  const theme = await resolveRenderTheme(args.theme);
+  const renderer = await createFlowSequenceRenderer({ theme });
+  const { svg } = await renderer.render({ diagram, renderId: `flow-${flowId}` });
+  if (format === "svg") await writeOutput(args.output, svg);
+  else await writeBinaryOutput(args.output, await renderPng(svg, 200));
+}
+
+function formatFlowSequence(diagram: FlowSequenceDiagram): string {
+  const lines = [
+    ["flow", diagram.id, diagram.title, diagram.sourceIdentity].join("\t"),
+    ...diagram.participants.map((participant) =>
+      ["participant", participant.localId, participant.kind, participant.type, participant.label].join("\t")
+    ),
+    ...diagram.steps.map((step) => [
+      "step",
+      String(step.ordinal),
+      step.source,
+      step.authoredOperator,
+      step.target,
+      step.conformance,
+      step.codeSymbol ?? "-",
+      step.description ?? "-",
+    ].join("\t")),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+function flowScopeDescription(args: ParsedArgs): string {
+  return [
+    args.tab === undefined ? undefined : `source=${args.tab}`,
+    args.context === undefined ? undefined : `context=${args.context}`,
+    `view=${args.queryFile === undefined ? args.view ?? "c1" : `query:${args.queryFile}`}`,
+    args.environment === undefined ? undefined : `environment=${args.environment}`,
+  ].filter((value): value is string => value !== undefined).join(", ");
 }
 
 export async function runDiff(args: ParsedArgs): Promise<void> {
@@ -596,8 +700,8 @@ function validateQuickActionOptions(args: ParsedArgs): void {
   }
 }
 
-function requiredOption(value: string | undefined, option: string): string {
-  if (value === undefined) throw new CliError(`Quick action requires ${option} <id>`);
+function requiredOption(value: string | undefined, option: string, command = "Quick action"): string {
+  if (value === undefined) throw new CliError(`${command} requires ${option} <id>`);
   return value;
 }
 

@@ -27,11 +27,23 @@ assert.match(reference, /codeSource/);
 assert.match(reference, /codeSymbol/);
 assert.match(reference, /codeCommit/);
 assert.match(reference, /structural exposure,\s*not a guaranteed outage/i);
+assert.match(authoring, /archinsight render \. --source flows\/<flow-source>\.ai --format svg/);
+
+const cli = readFileSync(path.join(root, 'shared/references/cli.md'), 'utf8');
+const analysis = readFileSync(path.join(root, 'shared/references/analysis.md'), 'utf8');
+assert.match(cli, /archinsight flow list .*--edge edge-id/);
+assert.match(cli, /flow-sequence-diagram\.v1/);
+assert.match(cli, /flow-edge-participation\.v1/);
+assert.match(cli, /do not accept DOT/i);
+assert.match(analysis, /Flows Using a Relationship/);
+assert.match(analysis, /archinsight flow list \. --edge/);
+assert.match(analysis, /Never derive this answer by grepping flow sources/i);
 
 for (const entrypoint of ['targets/codex/SKILL.md', 'targets/claude/SKILL.md', 'targets/generic/archinsight.md']) {
   const source = readFileSync(path.join(root, entrypoint), 'utf8');
   assert.match(source, /references\/flow-authoring\.md/, `${entrypoint} must route flow authoring to the focused reference`);
   assert.match(source, /references\/flows\.md/, `${entrypoint} must route flow generation to the focused reference`);
+  assert.match(source, /archinsight flow list --edge/, `${entrypoint} must route edge scenario analysis to the CLI index`);
 }
 
 console.log('generated flow skill contracts passed');

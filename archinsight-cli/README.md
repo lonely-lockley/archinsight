@@ -26,6 +26,7 @@ archinsight quick-action deployment [project-dir] --element <id> [-e <environmen
 archinsight quick-action find-path [project-dir] --from <id> --to <id> [-v <view>] [-s <source>] [-c <context>] [-e <environment>] [-f text|json|dot|svg|png] [-o file]
 archinsight quick-action declaration [project-dir] --element <id> [-f text|json|dot|svg|png] [-o file]
 archinsight flow roots [project-dir] [--format text|json] [--out file]
+archinsight flow list [project-dir] --edge <id> [-s <source>] [-c <context>] [-v <view>] [-e <environment>] [-q <query.aiq>] [--format text|json] [--out file]
 archinsight skill init [project-dir] [--target generic|codex|claude] [--out dir] [--force]
 ```
 
@@ -63,6 +64,7 @@ failures do not prevent the requested command from running.
 - `-e, --environment <id>` - environment selected for `deployment-container`. It may be omitted when the source reaches exactly one environment.
 - `--element <id>` - canonical element id for Drill down, Isolate, Deployment, or Go to
   declaration.
+- `--edge <id>` - linked edge id for deterministic flow participation lookup.
 - `--from <value>` and `--to <value>` - ordered source and target ids for Find
   path, or the earlier and later git revisions for `diff`.
 - `-q, --query <file>` - custom query file; mutually exclusive with `--view`;
@@ -90,6 +92,7 @@ Output formats follow the kind of result:
 | Commands | Formats |
 | --- | --- |
 | `link`, `structure`, `environments`, `icons`, `flow roots` | `text`, `json` |
+| `flow list` | `text`, `json` |
 | `query` | `text`, `json`, `csv` for tables; `text`, `json` for graphs |
 | `render`, `diff`, every `quick-action` | `text`, `json`, `dot`, `svg`, `png` |
 
@@ -101,6 +104,24 @@ SVG and PNG rendering automatically include technology icons resolved from the
 model's `technology` attribute or explicit `@icon(...)` annotation. See
 [Annotations](https://github.com/lonely-lockley/archinsight/blob/master/docs/annotations.md#icon)
 for selection and override rules.
+
+When `--source` selects a flow source, `render` produces its native sequence
+diagram instead of selecting a graph view. Flow sequences support text, JSON,
+SVG, and PNG; DOT is unavailable because sequence layout does not use
+Graphviz. Do not combine a flow source with `--context`, `--view`,
+`--environment`, or `--query`.
+
+Resolve an edge id from `query --format json`, then list the behavioral
+scenarios using that exact linked edge:
+
+```shell
+archinsight flow list . --edge edge-... --format json
+```
+
+Add the same source, view, and environment options used by the query when the
+answer must match one rendered diagram. Without diagram scope, the command
+reads the exact logical or deployment edge indexes. A known unused edge returns
+an empty `flows` list; an unknown edge id is an error.
 
 List every valid annotation id with `archinsight icons`. Search ids and labels
 with `archinsight icons <search>`; both forms accept `--format text|json`.
