@@ -76,6 +76,8 @@ describe('workspace runtime composition', () => {
     expect(canDownloadWorkspaceDiagram(state)).toBe(false);
     expect(editorSymbolsFor(state).types.length).toBeGreaterThan(0);
     expect(workspaceCoreSources.exists(workspaceCoreSources.identity())).toBe(true);
+    expect(workspaceCoreSources.exists('core_context.ai')).toBe(true);
+    expect(workspaceCoreSources.exists('core_flow.ai')).toBe(true);
     expect(workspaceCoreSources.readonlyTabId('core.ai')).toBe('__readonly__/core.ai');
     expect(workspaceCoreSources.source('missing.ai').length).toBeGreaterThan(0);
   });

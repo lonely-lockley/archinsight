@@ -1,0 +1,31 @@
+define type Context
+    constructor context
+
+    capability = "logical-context"
+
+    Text name
+    List of BoundaryElement _
+
+
+define presentation Context
+    header = name
+
+    light
+        fill = "#f4f4f4"
+        stroke = "#08427B"
+        text = "#1e1e1e"
+
+    dark
+        fill = "#2e2e2e"
+        stroke = "#999999"
+        text = "#f4f4f4"
+
+    graphviz
+        bgcolor = "#f4f4f4"
+        rankdir = TB
+        overlap = false
+        newrank = true
+        nodesep = 1
+        ranksep = 1
+        splines = spline
+        labelloc = t
