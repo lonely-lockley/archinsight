@@ -1,0 +1,41 @@
+export {
+  BUILTIN_VIEW_DEFINITIONS,
+  BUILTIN_VIEW_QUERIES,
+  builtinViewDefinition,
+  resolveBuiltinView,
+} from './builtin-views.js';
+export {
+  canonicalDiagramElementId,
+  deploymentEnvironmentsForElement,
+  deploymentFocusElementIds,
+  diagramElementMetadata,
+  diagramElementOccurrenceEnvironment,
+  diagramQuickActionMetadata,
+  selectDeploymentGraph,
+  selectElementDrillDown,
+  selectIsolatedElementGraph,
+  selectIsolatedRenderGraph,
+  selectPathGraph,
+} from './diagram-quick-actions.js';
+export { flowSequenceDiagram } from './flow-sequence.js';
+export { renderGraphvizArtifact } from './graphviz-renderer.js';
+export { IndexedGraph } from './indexed-graph.js';
+export { discoverDeploymentEnvironments, executeQuery } from './query-engine.js';
+export { parseRenderIdentity } from './render-identity.js';
+export type {
+  BuiltinDiagramView,
+  BuiltinViewDefinition,
+} from './builtin-views.js';
+export type {
+  DeploymentEnvironment,
+  LinkProjectResult,
+  QueryScope,
+  RenderGraph,
+} from './contracts.js';
+export type {
+  DiagramElementQuickActionMetadata,
+  DiagramQuickActionMetadata,
+} from './diagram-quick-actions.js';
+export type { FlowSequenceDiagram } from './flow-sequence.js';
+export type { GraphvizIconPlacement, RenderTheme } from './graphviz-renderer.js';
+export type { IndexedGraphSnapshot } from './indexed-graph.js';

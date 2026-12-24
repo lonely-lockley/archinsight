@@ -268,7 +268,9 @@ function htmlPayload(html) {
 function run(instrumentCoverage, ...args) {
   const env = instrumentCoverage ? process.env : { ...process.env };
   if (!instrumentCoverage) delete env.NODE_V8_COVERAGE;
-  return spawnSync(process.execPath, [cli, ...args], { cwd: path.resolve(".."), encoding: "utf8", env });
+  return spawnSync(process.execPath, [cli, ...args], {
+    cwd: path.resolve(".."), encoding: "utf8", env, maxBuffer: 16 * 1024 * 1024,
+  });
 }
 
 function success(...args) {

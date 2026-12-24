@@ -173,9 +173,11 @@ test('webview trust boundaries use the shared runtime message contracts', () => 
   assert.equal(controlsSource.includes('type IncomingMessage ='), false);
   assert.equal(workbenchSource.includes('type IncomingMessage ='), false);
   assert(workbenchSource.includes("download('html')"));
-  assert(workbenchSource.includes('createHtmlDiagramBundle'));
-  assert(workbenchSource.includes('diagram: { fileName: artifact?.fileName ?? fileName, svg: safeSvg, html }'));
-  assert(extensionSource.includes('{ html: diagramOverride.html }'));
+  assert.equal(workbenchSource.includes('createHtmlDiagramBundle'), false);
+  assert(workbenchSource.includes('activeFlowId: artifact.sequenceFlow.id'));
+  assert(extensionSource.includes('createHtmlDiagramBundle'));
+  assert(extensionSource.includes('analysis: current.result'));
+  assert(extensionSource.includes('queryScope: this.quickActionScope(current)'));
 });
 
 test('custom editor and preview share one diagram state machine', () => {

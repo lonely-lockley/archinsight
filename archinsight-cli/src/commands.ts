@@ -11,6 +11,7 @@ import {
   flowSequenceDiagram,
   renderDiagramDiffGraphvizArtifact,
   renderGraphvizArtifact,
+  resolveBuiltinView,
   selectDeploymentGraph,
   selectElementDrillDown,
   selectIsolatedElementGraph,
@@ -23,6 +24,7 @@ import {
   type FlowSequenceDiagram,
   type FlowSequenceBodyItem,
   type LinkProjectResult,
+  type QueryScope,
 } from "@insight/language";
 import { openGitVersionedRepository } from "@archinsight/git";
 import { searchTechnologyIcons, technologyIconCatalog } from "@archinsight/icons";
@@ -31,7 +33,7 @@ import {
   buildVersionedDiagramDiff,
 } from "@archinsight/workbench/versioned-diagram-diff-service";
 import { createFlowSequenceRenderer } from "@archinsight/workbench/flow-sequence-renderer";
-import { createHtmlDiagramBundle } from "@archinsight/workbench/html-bundle";
+import type { HtmlDiagramBundleInput } from "@archinsight/workbench/html-bundle";
 import {
   outputFormat,
   quickActionOutputFormat,
@@ -189,6 +191,8 @@ export async function runRender(args: ParsedArgs): Promise<void> {
         sourceIdentity: args.tab,
         scope: diagramScope(args, graph),
         flowDiagrams: flowBundleDiagrams(project.result, visibleGraphFlowIds(graph)),
+        analysis: project.result,
+        queryScope: htmlQueryScope(args, graph),
       }));
     } else {
       await writeBinaryOutput(args.output, await renderPng(svg));
@@ -369,6 +373,8 @@ export async function runDiff(args: ParsedArgs): Promise<void> {
         [semantic.after.result, semantic.before.result],
         visibleGraphFlowIds(diff.graph),
       ),
+      analysis: semantic.after.result,
+      queryScope: htmlQueryScope(args, diff.graph),
     }));
     else await writeBinaryOutput(args.output, await renderPng(svg));
   }
@@ -809,6 +815,8 @@ async function writeQuickActionGraph(
       sourceIdentity: args.tab,
       scope: simpleScope(metadata),
       flowDiagrams: flowBundleDiagrams(project, visibleGraphFlowIds(graph)),
+      analysis: project,
+      queryScope: htmlQueryScope(args, graph),
     }));
     return;
   }
@@ -828,6 +836,16 @@ function diagramScope(args: ParsedArgs, graph: RenderGraph): Readonly<Record<str
     view: args.queryFile === undefined ? args.view ?? "c1" : undefined,
     query: args.queryFile,
     environment: args.environment,
+  };
+}
+
+function htmlQueryScope(args: ParsedArgs, graph: RenderGraph): QueryScope {
+  const view = args.queryFile === undefined ? resolveBuiltinView(args.view ?? "c1", true)?.id : undefined;
+  return {
+    ...(graph.context.length === 0 ? {} : { context: graph.context }),
+    ...(args.tab === undefined ? {} : { tab: args.tab }),
+    ...(view === undefined ? {} : { view }),
+    ...(args.environment === undefined ? {} : { environment: args.environment }),
   };
 }
 
@@ -888,6 +906,11 @@ function flowReferenceIds(body: readonly FlowSequenceBodyItem[]): readonly strin
   };
   visit(body);
   return result;
+}
+
+async function createHtmlDiagramBundle(input: HtmlDiagramBundleInput): Promise<string> {
+  const htmlBundle = await import("@archinsight/workbench/html-bundle");
+  return htmlBundle.createHtmlDiagramBundle(input);
 }
 
 export async function runSkill(args: ParsedArgs): Promise<void> {

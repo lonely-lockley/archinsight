@@ -23,6 +23,7 @@
     WorkspaceShellControllers,
     WorkspaceShellView
   } from '$lib/workspace/shell/workspace-shell-model';
+  import { resolveBuiltinView, type QueryScope } from '@insight/language';
 
   export let view: WorkspaceShellView;
   export let controllers: WorkspaceShellControllers;
@@ -53,6 +54,22 @@
     void tick().then(() => {
       if (messagesPanel !== undefined) messagesPanel.scrollTop = messagesPanel.scrollHeight;
     });
+  }
+
+  function htmlQueryScope(): QueryScope | undefined {
+    const tab = view.activeTab;
+    const analysis = view.state.linkedAnalysis;
+    if (tab === undefined || analysis === undefined) return undefined;
+    const sourceIdentity = tab.querySource ?? tab.sourceIdentity;
+    const context = tab.queryContext
+      ?? analysis.contexts.find((candidate) => candidate.sourceIdentity === sourceIdentity)?.id;
+    const diagramView = resolveBuiltinView(tab.diagramMode, true)?.id;
+    return {
+      ...(context === undefined ? {} : { context }),
+      tab: sourceIdentity,
+      ...(diagramView === undefined ? {} : { view: diagramView }),
+      ...(tab.deploymentEnvironment === undefined ? {} : { environment: tab.deploymentEnvironment })
+    };
   }
 
   async function executeDiagramQuickAction(
@@ -211,7 +228,9 @@
             environment: view.activeTab?.deploymentEnvironment,
             query: view.activeTab?.queryView
           },
-          flowDiagrams: view.flowDiagrams
+          flowDiagrams: view.flowDiagrams,
+          analysis: view.state.linkedAnalysis,
+          queryScope: htmlQueryScope()
         })}
         onDownloadDot={controllers.download.dot}
         onDownloadCsv={controllers.download.csv}

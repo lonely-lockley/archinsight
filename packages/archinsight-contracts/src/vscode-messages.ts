@@ -137,7 +137,7 @@ export type WorkbenchWebviewToHostMessage =
   | {
     command: 'download';
     kind: 'source' | 'svg' | 'png' | 'html' | 'dot' | 'csv' | 'json';
-    diagram?: { fileName: string; svg: string; html?: string };
+    diagram?: { fileName: string; svg: string; html?: string; activeFlowId?: string };
   }
   | { command: 'editQuery'; view: BuiltinDiagramView; query: string }
   | { command: 'png'; dataUrl: string }
@@ -233,7 +233,8 @@ export function parseWorkbenchWebviewToHostMessage(value: unknown): WorkbenchWeb
           diagram: {
             fileName: string(diagram.fileName, 'diagram.fileName'),
             svg: string(diagram.svg, 'diagram.svg'),
-            ...(diagram.html === undefined ? {} : { html: string(diagram.html, 'diagram.html') })
+            ...(diagram.html === undefined ? {} : { html: string(diagram.html, 'diagram.html') }),
+            ...(diagram.activeFlowId === undefined ? {} : { activeFlowId: string(diagram.activeFlowId, 'diagram.activeFlowId') })
           }
         })
       };

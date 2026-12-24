@@ -40,6 +40,14 @@ export default defineConfig({
     dedupe: sharedRuntimeDependencies,
     alias: [
       {
+        find: '@insight/language/diagram-runtime',
+        replacement: fileURLToPath(new URL('../packages/insight-language/src/diagram-runtime.ts', import.meta.url))
+      },
+      {
+        find: '@insight/language/indexed-graph-runtime',
+        replacement: fileURLToPath(new URL('../packages/insight-language/src/indexed-graph-runtime.ts', import.meta.url))
+      },
+      {
         find: '@insight/language/flow-render-identity',
         replacement: fileURLToPath(new URL('../packages/insight-language/src/flow-render-identity.ts', import.meta.url))
       },

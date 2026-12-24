@@ -419,6 +419,7 @@ function run(...args) {
   return spawnSync(process.execPath, [cli, ...args], {
     cwd: path.resolve(".."),
     encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
   });
 }
 

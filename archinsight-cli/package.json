@@ -41,7 +41,7 @@
     "test:cli": "node scripts/run-test-suite.mjs cli",
     "test:git-package": "node scripts/git-versioned-repository-contracts.mjs",
     "test": "node scripts/run-test-suite.mjs all",
-    "test:coverage": "c8 --all --src=build --include='build/*.js' --reporter=text --reporter=json-summary --reports-dir=coverage npm test && node ../scripts/filter-coverage-summary.mjs coverage/coverage-summary.json coverage/coverage-summary.json --include=/archinsight-cli/src/ --exclude=/src/generated/ --exclude=/src/version.ts",
+    "test:coverage": "node --max-old-space-size=8192 ./node_modules/c8/bin/c8.js --all --src=build --include='build/*.js' --reporter=text --reporter=json-summary --reports-dir=coverage npm test && node ../scripts/filter-coverage-summary.mjs coverage/coverage-summary.json coverage/coverage-summary.json --include=/archinsight-cli/src/ --exclude=/src/generated/ --exclude=/src/version.ts",
     "coverage:check": "node ../scripts/check-coverage.mjs cli coverage/coverage-summary.json",
     "verify": "npm run test:coverage && npm run coverage:check",
     "check": "npm run build && npm run verify",

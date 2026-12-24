@@ -3,7 +3,7 @@ import {
   type DiagramElementQuickActionMetadata,
   type DiagramQuickActionMetadata,
   type QueryScope
-} from '@insight/language';
+} from '@insight/language/diagram-runtime';
 import { diagramDiffDeclarationSource } from './versioned-diagram-diff.js';
 
 export type DiagramQuickActionId = 'drill-down' | 'isolate' | 'show-deployment' | 'go-to-declaration' | 'find-path' | 'diff';

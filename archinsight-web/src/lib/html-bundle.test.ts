@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { flowClassToken, type FlowSequenceDiagram } from '@insight/language';
+import { InsightLanguageService, flowClassToken, type FlowSequenceDiagram } from '@insight/language';
 import { createHtmlDiagramBundle } from '@archinsight/workbench/html-bundle';
 
 const emptyFlow = (
@@ -48,6 +48,42 @@ describe('self-contained HTML diagram bundle', () => {
     const cspHash = /script-src 'sha256-([^']+)'/u.exec(first)?.[1];
     expect(runtime).toBeDefined();
     expect(cspHash).toBe(createHash('sha256').update(runtime!).digest('base64'));
+  });
+
+  it('embeds the linked model for the same C/D views and quick actions as the editor', async () => {
+    const analysis = new InsightLanguageService().link({ sources: [{
+      sourceName: 'architecture.ai',
+      source: `context shop
+
+system api
+    name = API
+    links:
+        -> database
+
+@icon(postgresql)
+system database
+    name = Database
+`,
+    }] });
+    const html = await createHtmlDiagramBundle({
+      title: 'Architecture',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>',
+      theme: 'dark',
+      analysis,
+      queryScope: { context: 'shop', tab: 'architecture.ai', view: 'c1' },
+    });
+
+    expect(payload(html).model).toMatchObject({
+      scope: { context: 'shop', tab: 'architecture.ai', view: 'c1' },
+      result: { graph: { nodes: expect.any(Array), relations: expect.any(Array) } },
+    });
+    expect(Object.keys(payload(html).iconAssets)).toEqual(['postgresql']);
+    expect(payload(html).iconAssets.postgresql).toMatch(/^<svg\b/u);
+    expect(html).toContain('id="archinsight-view-controls"');
+    expect(html).toContain('--color-primary: #36d074');
+    expect(html).toContain('--color-primary: #247f49');
+    expect(html).not.toContain('id="archinsight-scope"');
+    expect(html).not.toContain('id="archinsight-info"');
   });
 
   it('bundles only flows visible on the graph plus their explicit reference closure', async () => {

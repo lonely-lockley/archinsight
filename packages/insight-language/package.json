@@ -6,6 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./diagram-runtime": "./src/diagram-runtime.ts",
+    "./indexed-graph-runtime": "./src/indexed-graph-runtime.ts",
     "./flow-render-identity": "./src/flow-render-identity.ts",
     "./node-parallel-parser": "./src/node-parallel-parser.ts",
     "./query-result-format": "./src/query-result-format.ts"

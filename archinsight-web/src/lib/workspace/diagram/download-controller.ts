@@ -1,6 +1,6 @@
 import type { DisplayedDiagramArtifact, WorkspaceTab } from '@archinsight/workbench/types';
 import { formatQueryTableCsv } from '@insight/language';
-import type { FlowSequenceDiagram, RenderTheme } from '@insight/language';
+import type { FlowSequenceDiagram, LinkProjectResult, QueryScope, RenderTheme } from '@insight/language';
 import { createHtmlDiagramBundle } from '@archinsight/workbench/html-bundle';
 import { errorMessage } from '../messages/message-controller';
 import {
@@ -34,6 +34,8 @@ export type HtmlDownloadContext = {
   readonly sourceIdentity?: string;
   readonly scope?: Readonly<Record<string, string | number | boolean | null | undefined>>;
   readonly flowDiagrams: readonly FlowSequenceDiagram[];
+  readonly analysis?: LinkProjectResult;
+  readonly queryScope?: QueryScope;
 };
 
 export function createDownloadController(ports: DownloadControllerPorts): DownloadController {
@@ -92,6 +94,8 @@ export function createDownloadController(ports: DownloadControllerPorts): Downlo
           sourceIdentity: context.sourceIdentity,
           scope: context.scope,
           flowDiagrams,
+          analysis: context.analysis,
+          queryScope: context.queryScope,
           ...(sequenceFlow === undefined ? {} : { kind: 'flow-sequence', activeFlowId: sequenceFlow.id }),
         });
         ports.downloadText(fileNameWithExtension(artifact?.fileName ?? tab!.title, '.html'), html, 'text/html;charset=utf-8');
