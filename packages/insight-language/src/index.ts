@@ -159,16 +159,16 @@ export {
   replaceDiagramOccurrenceCanonical,
 } from "./occurrence-identity.js";
 export type { DiagramOccurrenceIdentity } from "./occurrence-identity.js";
-export { projectFlowsOntoRenderGraph, type FlowProjectionOptions } from "./flow-projection.js";
-export { buildFlowDeploymentIndexes, type FlowDeploymentIndexes } from "./flow-deployment-index.js";
+export { projectFlowsOntoRenderGraph, renderedEdgeFlowParticipations, type FlowProjectionOptions } from "./flow-projection.js";
+export { flowIndex, type FlowStep } from "./flow-deployment-index.js";
 export {
   flowInfrastructureImpactMetadata,
+  flowInfrastructureImpacts,
   type FlowInfrastructureImpact,
   type FlowInfrastructureImpactMetadata,
 } from "./flow-infrastructure-impact.js";
+export { flowSequenceDiagram, flowSequenceDiagrams } from "./graphviz-renderer.js";
 export {
-  flowSequenceDiagram,
-  flowSequenceDiagrams,
   type FlowSequenceDiagram,
   type FlowSequenceBodyItem,
   type FlowSequenceGroup,

@@ -134,7 +134,7 @@ export async function runFlow(args: ParsedArgs): Promise<void> {
   const report = scoped
     ? scopedFlowEdgeParticipation(
         project.result,
-        await selectedGraph(project, args, await queryParameters(args)),
+        await selectedGraph(project, args, await queryParameters(args), "routes"),
         edgeId,
         flowScopeDescription(args),
       )
@@ -160,11 +160,11 @@ export async function runRender(args: ParsedArgs): Promise<void> {
       process.stderr.write(renderFinishedLine(true, "flow sequence rendered successfully"));
       return;
     }
-    const graph = await selectedGraph(project, args);
+    const format = renderFormat(args.format, "dot");
+    const graph = await selectedGraph(project, args, {}, format === "html" ? "routes" : "interactions");
     const theme = await resolveRenderTheme(args.theme);
     const artifact = renderGraphvizArtifact(project.result, graph, theme);
     const dot = artifact.dot;
-    const format = renderFormat(args.format, "dot");
     if (format === "text") {
       await writeOutput(args.output, formatGraph(graph));
       process.stderr.write(renderFinishedLine(true, "diagram rendered successfully"));
@@ -190,7 +190,6 @@ export async function runRender(args: ParsedArgs): Promise<void> {
         theme,
         sourceIdentity: args.tab,
         scope: diagramScope(args, graph),
-        flowDiagrams: flowBundleDiagrams(project.result, visibleGraphFlowIds(graph)),
         analysis: project.result,
         queryScope: htmlQueryScope(args, graph),
       }));

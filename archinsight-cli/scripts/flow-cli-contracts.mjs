@@ -150,8 +150,9 @@ repository -> unused
   const graphHtml = success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark");
   assert.match(graphHtml.stdout, /^<!doctype html>/);
   const graphPayload = htmlPayload(graphHtml.stdout);
-  assert.deepEqual(graphPayload.flows.map(({ id }) => id), ["checkout", "refresh", "unmatched"]);
-  assert(graphPayload.flows.every((flow) => !Object.hasOwn(flow, "svg")));
+  assert.deepEqual(graphPayload.flows, []);
+  assert.deepEqual(graphPayload.model.result.flows.map(({ id }) => id).sort(),
+    ["checkout", "local_ping", "refresh", "unmatched"]);
   assert.equal(
     success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark").stdout,
     graphHtml.stdout,

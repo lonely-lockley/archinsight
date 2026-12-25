@@ -8,8 +8,8 @@ import type {
   ResolvedPresentation,
   SourceLocation,
 } from "./contracts.js";
-import { resolveExplicitIcon, resolveTechnologyIcon } from "@archinsight/icons";
 import { presentationText } from "./presentation-resolver.js";
+import { flowRouteId } from "./flow-render-identity.js";
 
 export interface FlowSequenceParticipantTheme {
   readonly fill: string;
@@ -42,6 +42,7 @@ export interface FlowSequenceParticipant {
 export interface FlowSequenceStep {
   readonly id: string;
   readonly ordinal: number;
+  readonly routeId?: string;
   readonly source: string;
   readonly target: string;
   /** @deprecated Use codeSymbol for the rendered interaction title. */
@@ -114,30 +115,58 @@ export interface FlowSequenceDiagram {
   readonly body?: readonly FlowSequenceBodyItem[];
 }
 
-export function flowSequenceDiagrams(result: LinkProjectResult): readonly FlowSequenceDiagram[] {
-  const index = flowSequenceIndex(result);
-  return result.flows.map((flow) => projectFlowSequence(result, flow, index));
-}
-
-export function flowSequenceDiagram(
+export function bundledFlowSequenceDiagrams(
   result: LinkProjectResult,
-  flowId: string,
-): FlowSequenceDiagram | undefined {
-  const index = flowSequenceIndex(result);
-  const flow = index.flowsById.get(flowId);
-  if (flow === undefined) return undefined;
-  return projectFlowSequence(result, flow, index);
+  iconIdsByElement: Readonly<Record<string, string>>,
+): readonly FlowSequenceDiagram[] {
+  return flowSequenceProjector((element) => element === undefined ? undefined : iconIdsByElement[element.id]).all(result);
 }
 
 interface FlowSequenceIndex {
   readonly flowsById: ReadonlyMap<string, LinkedFlow>;
   readonly elementsById: ReadonlyMap<string, LinkedElement>;
+  readonly diagramsByFlow: Map<string, FlowSequenceDiagram>;
+  all?: readonly FlowSequenceDiagram[];
 }
 
-function flowSequenceIndex(result: LinkProjectResult): FlowSequenceIndex {
+type IconResolver = (element: LinkedElement | undefined, attributes: Readonly<Record<string, readonly string[]>>) => string | undefined;
+
+export function flowSequenceProjector(resolveIcon: IconResolver): {
+  readonly all: (result: LinkProjectResult) => readonly FlowSequenceDiagram[];
+  readonly byId: (result: LinkProjectResult, flowId: string) => FlowSequenceDiagram | undefined;
+} {
+  const sequenceIndexes = new WeakMap<LinkProjectResult, FlowSequenceIndex>();
+  const getIndex = (result: LinkProjectResult): FlowSequenceIndex => {
+    let index = sequenceIndexes.get(result);
+    if (index === undefined) {
+      index = {
+        flowsById: new Map(result.flows.map((flow) => [flow.id, flow])),
+        elementsById: new Map(result.elements.map((element) => [element.id, element])),
+        diagramsByFlow: new Map(),
+      };
+      sequenceIndexes.set(result, index);
+    }
+    return index;
+  };
+
+  const sequenceFor = (result: LinkProjectResult, flow: LinkedFlow, index: FlowSequenceIndex): FlowSequenceDiagram => {
+    let diagram = index.diagramsByFlow.get(flow.id);
+    if (diagram === undefined) {
+      diagram = projectFlowSequence(result, flow, index, resolveIcon);
+      index.diagramsByFlow.set(flow.id, diagram);
+    }
+    return diagram;
+  };
   return {
-    flowsById: new Map(result.flows.map((flow) => [flow.id, flow])),
-    elementsById: new Map(result.elements.map((element) => [element.id, element])),
+    all(result) {
+      const index = getIndex(result);
+      return index.all ??= result.flows.map((flow) => sequenceFor(result, flow, index));
+    },
+    byId(result, flowId) {
+      const index = getIndex(result);
+      const flow = index.flowsById.get(flowId);
+      return flow === undefined ? undefined : sequenceFor(result, flow, index);
+    },
   };
 }
 
@@ -145,10 +174,11 @@ function projectFlowSequence(
   result: LinkProjectResult,
   flow: LinkedFlow,
   index: FlowSequenceIndex,
+  resolveIcon: IconResolver,
 ): FlowSequenceDiagram {
   const participants: FlowSequenceParticipant[] = flow.participants.map((participant) => {
     const element = index.elementsById.get(participant.elementId ?? "");
-    const card = participantCard(result, participant, element);
+    const card = participantCard(result, participant, element, resolveIcon);
     const declaration = element?.declaration ?? participant.declaration;
     return {
       id: participant.id,
@@ -181,9 +211,12 @@ function projectFlowSequence(
       });
     }
   }
+  const participantsById = new Map(flow.participants.map((participant) => [participant.id, participant]));
   const steps = flow.interactions.map((interaction): FlowSequenceStep => ({
     id: interaction.id,
     ordinal: interaction.ordinal,
+    ...(interaction.conformance === "local" || interaction.conformance === "unresolved"
+      ? {} : { routeId: flowRouteId(interaction, participantsById) }),
     source: interaction.traversalSource,
     target: interaction.traversalTarget,
     label: interactionLabel(interaction),
@@ -253,6 +286,7 @@ function participantCard(
   result: LinkProjectResult,
   participant: LinkedFlowParticipant,
   element: LinkedElement | undefined,
+  resolveIcon: IconResolver,
 ): FlowSequenceParticipantCard {
   const presentation = result.presentations[participant.type]
     ?? result.presentations.Element
@@ -265,7 +299,7 @@ function participantCard(
       ?? participant.localId,
     ...optionalCardText("subtitle", presentationText(presentation, "subtitle", attributes)),
     ...optionalCardText("description", presentationText(presentation, "body", attributes)),
-    ...optionalIcon(iconId(element, attributes)),
+    ...optionalIcon(resolveIcon(element, attributes)),
     light: participantTheme(presentation, "light", element),
     dark: participantTheme(presentation, "dark", element),
   };
@@ -299,18 +333,6 @@ function participantTheme(
     stroke: unquoted(values.stroke ?? fallback.stroke),
     text: unquoted(values.text ?? fallback.text),
   };
-}
-
-function iconId(
-  element: LinkedElement | undefined,
-  attributes: Readonly<Record<string, readonly string[]>>,
-): string | undefined {
-  const explicit = element?.annotations?.find(({ name }) => name === "icon");
-  if (explicit !== undefined) {
-    const resolution = resolveExplicitIcon(explicit.value ?? "");
-    return resolution.status === "resolved" ? resolution.id : undefined;
-  }
-  return resolveTechnologyIcon(attributes.technology ?? [])?.id;
 }
 
 function optionalCardText(

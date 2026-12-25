@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
-import { flowClassToken, flowStepClassToken, type FlowSequenceDiagram, type FlowSequenceStep } from '@insight/language';
+import { flowClassToken, flowStepClassToken, renderIdentity, type FlowSequenceDiagram, type FlowSequenceStep } from '@insight/language';
+import { flowIdsForEdge, flowRouteClassToken } from '@insight/language/flow-render-identity';
 import { filterFlowDiagrams, selectFlowDiagrams } from '@archinsight/workbench/flow-picker-model';
 import {
   createFlowPlaybackController,
@@ -61,6 +62,31 @@ describe('flow UI model', () => {
     </svg>`;
 
     expect(flowPlaybackOrders(host, 'checkout')).toEqual([1, 2, 3]);
+  });
+
+  it('resolves a compact route only for the selected flow and reuses it across steps', () => {
+    const routeId = `route-${'a'.repeat(32)}`;
+    const step = { ...flowStep(1, undefined, undefined, undefined), routeId };
+    const host = document.createElement('div');
+    const edge = (source: string, target: string, hop: number) => {
+      const token = flowRouteClassToken({
+        routeId, traversalDirection: 'reverse', environment: 'eu', physicalOrder: hop,
+        physicalContinuousFromPrevious: hop === 2,
+      }, hop);
+      return `<g id="${renderIdentity('edge', [`edge-${hop}`, source, target])}" class="edge ${token}"><path /></g>`;
+    };
+    host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${edge('api', 'gateway', 2)}${edge('gateway', 'worker', 1)}</svg>`;
+    host.querySelectorAll<SVGPathElement>('path').forEach((path) => { path.getTotalLength = () => 10; });
+    expect(flowIdsForEdge(host.querySelector('g')!.classList, [
+      { ...flows[0]!, steps: [step] },
+      { ...flows[1]!, steps: [flowStep(1, undefined, undefined, undefined)] },
+    ])).toEqual(['checkout']);
+    const path = resolveFlowPlaybackPath(host, 'checkout', [step, { ...step, ordinal: 3 }]);
+    expect(path.occurrences.map(({ ordinal, playbackOrder, traversalDirection, playbackContinuousFromPrevious }) =>
+      [ordinal, playbackOrder, traversalDirection, playbackContinuousFromPrevious])).toEqual([
+      [1, 1, 'reverse', false], [1, 2, 'reverse', true],
+      [3, 3, 'reverse', false], [3, 4, 'reverse', true],
+    ]);
   });
 
   it('keeps flow selection and toolbar status in a pure state machine', () => {

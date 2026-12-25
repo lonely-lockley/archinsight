@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   buildLanguageSnapshotResultFromSources,
   coreLanguageSnapshot,
+  flowIndex,
   linkProject,
   ProjectLinkerState,
 } from "../build/runtime/index.js";
@@ -97,9 +98,9 @@ const syncWire = result.edges.find(({ operator, projected }) => operator === "->
 const asyncWire = result.edges.find(({ operator, projected }) => operator === "~>" && projected !== true);
 assert(syncWire !== undefined);
 assert(asyncWire !== undefined);
-assert.deepEqual(result.flowParticipationsByEdge[syncWire.id]?.map(({ ordinal, traversalDirection }) =>
+assert.deepEqual(flowIndex(result).logicalSteps(syncWire.id).map(({ interaction: { ordinal, traversalDirection } }) =>
   [ordinal, traversalDirection]), [[2, "forward"], [3, "reverse"]]);
-assert.deepEqual(result.flowParticipationsByEdge[asyncWire.id]?.map(({ ordinal }) => ordinal), [4]);
+assert.deepEqual(flowIndex(result).logicalSteps(asyncWire.id).map(({ interaction }) => interaction.ordinal), [4]);
 
 assert.deepEqual(result.diagnostics.filter(({ code }) => code.startsWith("FLOW_")), [{
   level: "WARNING",

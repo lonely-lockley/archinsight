@@ -113,7 +113,7 @@ export class InsightLanguageService {
   }
 
   render(request: ServiceRenderRequest): ServiceRenderResult {
-    const graph = this.select(request.result, request.scope, request.query);
+    const graph = selectGraph(request.result, request.scope, request.query, { flowProjection: "routes" });
     return { graph, ...renderGraphvizArtifact(request.result, graph, request.theme ?? "light") };
   }
 

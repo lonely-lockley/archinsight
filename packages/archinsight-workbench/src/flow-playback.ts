@@ -1,5 +1,5 @@
-import type { FlowSequenceStep } from '@insight/language/diagram-viewer-runtime';
-import { parseFlowStepClassToken } from '@insight/language/flow-render-identity';
+import { parseRenderIdentity, type FlowSequenceStep } from '@insight/language/diagram-viewer-runtime';
+import { orderFlowPlayback, parseFlowRouteClassToken, parseFlowStepClassToken } from '@insight/language/flow-render-identity';
 
 export interface FlowPlaybackFrame {
   readonly ordinal: number;
@@ -107,7 +107,33 @@ export function resolveFlowPlaybackPath(
   flowId: string,
   steps: readonly FlowSequenceStep[] = [],
 ): FlowPlaybackPath {
-  return { host, occurrences: flowOccurrences(host, flowId), steps };
+  const compact = compactFlowOccurrences(host, steps);
+  return { host, occurrences: compact.length > 0 ? compact : flowOccurrences(host, flowId), steps };
+}
+
+function compactFlowOccurrences(host: Element, steps: readonly FlowSequenceStep[]): readonly FlowPlaybackPathOccurrence[] {
+  const stepsByRoute = new Map<string, number[]>();
+  for (const { routeId, ordinal } of steps) {
+    if (routeId === undefined) continue;
+    const ordinals = stepsByRoute.get(routeId) ?? [];
+    ordinals.push(ordinal);
+    stepsByRoute.set(routeId, ordinals);
+  }
+  if (stepsByRoute.size === 0) return [];
+  const occurrences = [...host.querySelectorAll<SVGGElement>('g.edge')].flatMap((group) => {
+    const identity = parseRenderIdentity(group.id);
+    const [, source, target] = identity?.provenance ?? [];
+    if (identity?.kind !== 'edge' || source === undefined || target === undefined) return [];
+    const routes = Array.from(group.classList, parseFlowRouteClassToken).flatMap((route) => {
+      if (route === undefined) return [];
+      return (stepsByRoute.get(route.routeId) ?? []).map((ordinal) => ({ ...route, ordinal }));
+    });
+    const path = group.querySelector<SVGPathElement>('path:not(.archinsight-edge-hit-target)');
+    if (routes.length === 0 || path === null || typeof path.getTotalLength !== 'function') return [];
+    const length = path.getTotalLength();
+    return routes.map((route) => ({ ...route, source, target, group, path, length }));
+  });
+  return orderFlowPlayback(occurrences).map((occurrence, occurrenceIndex) => ({ ...occurrence, occurrenceIndex }));
 }
 
 export function createFlowPlaybackController(

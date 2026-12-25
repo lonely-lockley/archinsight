@@ -10,11 +10,14 @@ import type {
   RenderGraphEdge,
 } from "./contracts.js";
 import { linkedOpaqueId } from "./linked-edge-id.js";
+import { flowIndex, type FlowStep } from "./flow-deployment-index.js";
 import { parseDiagramOccurrenceId } from "./occurrence-identity.js";
+import { orderFlowPlayback } from "./flow-render-identity.js";
 
 export interface FlowProjectionOptions {
   readonly includeObservedOnly?: boolean;
   readonly projectEndpoint?: (elementId: string) => readonly FlowProjectedEndpoint[];
+  readonly detail?: "routes" | "interactions";
 }
 
 export interface FlowProjectedEndpoint {
@@ -22,39 +25,75 @@ export interface FlowProjectedEndpoint {
   readonly external?: boolean;
 }
 
+export function renderedEdgeFlowParticipations(
+  result: LinkProjectResult,
+  edge: RenderGraphEdge,
+): readonly FlowRenderParticipation[] {
+  if (edge.flowParticipations !== undefined) return edge.flowParticipations;
+  if (edge.flowRoutes === undefined) return [];
+  const index = flowIndex(result);
+  return edge.flowRoutes.flatMap((route) => index.routeSteps(route.routeId).map(({ flow, interaction }) =>
+    renderParticipation(flow.sourceIdentity, interaction, {
+      flowId: flow.id, interactionId: interaction.id, ordinal: interaction.ordinal, ...route,
+    })));
+}
+
 export function projectFlowsOntoRenderGraph(
   result: LinkProjectResult,
   graph: RenderGraph,
   options: FlowProjectionOptions = {},
 ): RenderGraph {
-  const flows = result.flows ?? [];
-  if (flows.length === 0) {
-    return graph;
-  }
+  if (!result.flows?.length) return graph;
+  const index = flowIndex(result);
+  const compact = options.detail === "routes";
+  const steps = compact ? index.routeRepresentatives() : result.flows.flatMap((flow) =>
+    flow.interactions.map((interaction) => ({ flow, interaction })));
   const elementsById = new Map(result.elements.map((element) => [element.id, element]));
   const logicalEdgesById = new Map(result.edges.map((edge) => [edge.id, edge]));
-  const flowsById = new Map(flows.map((flow) => [flow.id, flow]));
-  const interactionsById = new Map(flows.flatMap((flow) => flow.interactions.map((interaction) => [interaction.id, interaction] as const)));
   const visibleByCanonicalId = visibleOccurrencesByCanonicalId(graph);
-  const edges = graph.edges.map((edge) => ({ ...edge }));
+  const edges = [...graph.edges];
   const elements = { ...graph.elements };
   const externalElements = new Set(graph.externalElements);
   const edgesByLogicalId = new Map<string, number[]>();
-  for (const [index, edge] of edges.entries()) {
+  const selections = new Map<number, Map<string, { readonly step: FlowStep; readonly data: FlowRenderParticipation }>>();
+  const attach = (edgeIndex: number, step: FlowStep, item: FlowEdgeParticipation & Partial<FlowDeploymentParticipation>): void => {
+    let selected = selections.get(edgeIndex);
+    if (selected === undefined) {
+      selected = new Map();
+      selections.set(edgeIndex, selected);
+    }
+    const key = JSON.stringify([step.interaction.id, item.environment, item.physicalOrder]);
+    if (!selected.has(key)) {
+      selected.set(key, { step, data: renderParticipation(step.flow.sourceIdentity, step.interaction, item) });
+    }
+  };
+  for (const [edgeIndex, edge] of edges.entries()) {
     const values = edgesByLogicalId.get(edge.edge.id) ?? [];
-    values.push(index);
+    values.push(edgeIndex);
     edgesByLogicalId.set(edge.edge.id, values);
   }
-  const observedByKey = new Map<string, number>();
-
-  for (const edge of Object.values(result.flowDeploymentEdges ?? {})) {
+  const visibleSynthetic = [...index.syntheticEdges.values()].flatMap((edge) => {
     const sources = visibleOccurrences(edge.source, elementsById, visibleByCanonicalId);
     const targets = visibleOccurrences(edge.target, elementsById, visibleByCanonicalId);
-    for (const item of result.flowParticipationsByDeploymentEdge?.[edge.id] ?? []) {
-      const flow = flowsById.get(item.flowId);
-      const interaction = interactionsById.get(item.interactionId);
-      if (flow === undefined || interaction === undefined) continue;
-      const participation = renderParticipation(flow.sourceIdentity, interaction, item);
+    return sources.length === 0 || targets.length === 0 ? [] : [{ edge, sources, targets }];
+  });
+  const visibleEdgeIds = new Set([...edgesByLogicalId.keys(), ...visibleSynthetic.map(({ edge }) => edge.id)]);
+  const byPhysicalEdge = new Map<string, Array<{ step: FlowStep; item: FlowDeploymentParticipation }>>();
+  for (const step of steps) {
+    if (!index.usesVisibleDeploymentEdge(step, visibleEdgeIds)) continue;
+    for (const item of index.deploymentParticipations(step)) {
+      if (!visibleEdgeIds.has(item.deploymentEdgeId)) continue;
+      const values = byPhysicalEdge.get(item.deploymentEdgeId) ?? [];
+      values.push({ step, item });
+      byPhysicalEdge.set(item.deploymentEdgeId, values);
+    }
+  }
+  const observedByKey = new Map<string, number>();
+  for (const [edgeIndex, edge] of edges.entries()) {
+    for (const { step, item } of byPhysicalEdge.get(edge.edge.id) ?? []) attach(edgeIndex, step, item);
+  }
+  for (const { edge, sources, targets } of visibleSynthetic) {
+    for (const { step, item } of byPhysicalEdge.get(edge.id) ?? []) {
       for (const source of sources) {
         for (const target of targets) {
           if (source === target
@@ -62,90 +101,83 @@ export function projectFlowsOntoRenderGraph(
               || !occurrenceMatchesEnvironment(target, item.environment, graph.context, elementsById)) continue;
           const key = ["deployment-use", edge.id, source, target].join("\0");
           const existing = observedByKey.get(key);
-          if (existing !== undefined) {
-            edges[existing] = withFlowParticipation(edges[existing]!, participation);
-            continue;
+          const edgeIndex = existing ?? edges.length;
+          if (existing === undefined) {
+            observedByKey.set(key, edgeIndex);
+            edges.push({ edge, source, target, derived: true, projected: true });
           }
-          const next: RenderGraphEdge = {
-            edge,
-            source,
-            target,
-            derived: true,
-            projected: true,
-            flowParticipations: [participation],
-          };
-          observedByKey.set(key, edges.length);
-          edges.push(next);
+          attach(edgeIndex, step, item);
         }
       }
-    }
-  }
-  for (const [index, edge] of edges.entries()) {
-    for (const item of result.flowParticipationsByDeploymentEdge?.[edge.edge.id] ?? []) {
-      const flow = flowsById.get(item.flowId);
-      const interaction = interactionsById.get(item.interactionId);
-      if (flow === undefined || interaction === undefined) continue;
-      edges[index] = withFlowParticipation(edges[index]!, renderParticipation(flow.sourceIdentity, interaction, item));
     }
   }
   const renderedEdgesByRelationship = indexRenderedEdgesByRelationship(edges);
 
-  for (const flow of flows) {
-    for (const interaction of flow.interactions) {
-      if (interaction.conformance === "local"
+  for (const step of steps) {
+    const { flow, interaction } = step;
+    if (interaction.conformance === "local"
         || interaction.conformance === "deployment"
         || interaction.conformance === "unresolved") continue;
-      const participation = renderParticipation(flow.sourceIdentity, interaction, {
-        flowId: flow.id,
-        interactionId: interaction.id,
-        ordinal: interaction.ordinal,
-        traversalDirection: interaction.traversalDirection,
-      });
-      const matchedIndexes = interaction.matchedEdgeIds.flatMap((id) => edgesByLogicalId.get(id) ?? []);
-      if (matchedIndexes.length > 0) {
-        for (const index of compatibleRenderedEdgeIndexes(edges, matchedIndexes, renderedEdgesByRelationship)) {
-          edges[index] = withFlowParticipation(edges[index]!, participation);
-        }
-        continue;
+    const participation = {
+      flowId: flow.id,
+      interactionId: interaction.id,
+      ordinal: interaction.ordinal,
+      traversalDirection: interaction.traversalDirection,
+    };
+    const matchedIndexes = interaction.matchedEdgeIds.flatMap((id) => edgesByLogicalId.get(id) ?? []);
+    if (matchedIndexes.length > 0) {
+      for (const edgeIndex of compatibleRenderedEdgeIndexes(edges, matchedIndexes, renderedEdgesByRelationship)) {
+        attach(edgeIndex, step, participation);
       }
-      if (options.includeObservedOnly !== true) continue;
-      const sources = projectedEndpoints(interaction.logicalSource, elementsById, visibleByCanonicalId, options);
-      const targets = projectedEndpoints(interaction.logicalTarget, elementsById, visibleByCanonicalId, options);
-      for (const source of sources) {
-        for (const target of targets) {
-          if (source.id === target.id) continue;
-          materializeEndpoint(source, elements, externalElements, elementsById);
-          materializeEndpoint(target, elements, externalElements, elementsById);
-          const carrier = interaction.conformance === "matched"
-            ? logicalEdgesById.get(interaction.matchedEdgeIds[0]!)
-            : undefined;
-          const observedOnly = interaction.conformance === "missing";
-          const key = [source.id, target.id, carrier?.id ?? interaction.type, interaction.operator, observedOnly].join("\0");
-          const existing = observedByKey.get(key);
-          if (existing !== undefined) {
-            edges[existing] = withFlowParticipation(edges[existing]!, participation);
-            continue;
-          }
-          const next: RenderGraphEdge = {
+      continue;
+    }
+    if (options.includeObservedOnly !== true) continue;
+    const sources = projectedEndpoints(interaction.logicalSource, elementsById, visibleByCanonicalId, options);
+    const targets = projectedEndpoints(interaction.logicalTarget, elementsById, visibleByCanonicalId, options);
+    for (const source of sources) {
+      for (const target of targets) {
+        if (source.id === target.id) continue;
+        materializeEndpoint(source, elements, externalElements, elementsById);
+        materializeEndpoint(target, elements, externalElements, elementsById);
+        const carrier = interaction.conformance === "matched"
+          ? logicalEdgesById.get(interaction.matchedEdgeIds[0]!)
+          : undefined;
+        const observedOnly = interaction.conformance === "missing";
+        const key = [source.id, target.id, carrier?.id ?? interaction.type, interaction.operator, observedOnly].join("\0");
+        const existing = observedByKey.get(key);
+        const edgeIndex = existing ?? edges.length;
+        if (existing === undefined) {
+          observedByKey.set(key, edgeIndex);
+          edges.push({
             edge: carrier ?? observedLinkedEdge(interaction, flow.sourceIdentity, source.id, target.id),
             source: source.id,
             target: target.id,
             derived: true,
             projected: source.id !== interaction.logicalSource || target.id !== interaction.logicalTarget,
             ...(observedOnly ? { observedOnly: true } : {}),
-            flowParticipations: [participation],
-          };
-          observedByKey.set(key, edges.length);
-          edges.push(next);
+          });
         }
+        attach(edgeIndex, step, participation);
       }
     }
   }
 
-  const sequencedEdges = withFlowPlaybackSequence(edges);
-  return { ...graph, elements, externalElements: [...externalElements], edges: sequencedEdges.map((edge) => edge.flowParticipations === undefined
-    ? edge
-    : { ...edge, flowParticipations: [...edge.flowParticipations].sort(compareParticipation) }) };
+  const projected = edges.map((edge, edgeIndex): RenderGraphEdge => {
+    const selected = selections.get(edgeIndex);
+    if (selected === undefined) return edge;
+    if (compact) return {
+      ...edge,
+      flowRoutes: [...selected.values()].map(({ step, data }) => ({
+        routeId: index.routeId(step),
+        traversalDirection: data.traversalDirection,
+        ...(data.environment === undefined ? {} : { environment: data.environment }),
+        ...(data.physicalOrder === undefined ? {} : { physicalOrder: data.physicalOrder }),
+        ...(data.physicalContinuousFromPrevious === undefined ? {} : { physicalContinuousFromPrevious: data.physicalContinuousFromPrevious }),
+      })),
+    };
+    return { ...edge, flowParticipations: [...selected.values()].map(({ data }) => data) };
+  });
+  return { ...graph, elements, externalElements: [...externalElements], edges: compact ? projected : withFlowPlaybackSequence(projected) };
 }
 
 function compatibleRenderedEdgeIndexes(
@@ -289,85 +321,30 @@ function observedLinkedEdge(
   };
 }
 
-function withFlowParticipation(edge: RenderGraphEdge, participation: FlowRenderParticipation): RenderGraphEdge {
-  if (edge.flowParticipations?.some((item) => item.interactionId === participation.interactionId
-      && item.environment === participation.environment
-      && item.physicalOrder === participation.physicalOrder) === true) {
-    return edge;
-  }
-  return { ...edge, flowParticipations: [...(edge.flowParticipations ?? []), participation] };
-}
-
 function withFlowPlaybackSequence(edges: readonly RenderGraphEdge[]): readonly RenderGraphEdge[] {
-  const result = edges.map((edge) => edge.flowParticipations === undefined
-    ? edge
-    : { ...edge, flowParticipations: edge.flowParticipations.map((participation) => ({ ...participation })) });
-  const occurrencesByFlow = new Map<string, Array<{
-    readonly edgeIndex: number;
-    readonly participationIndex: number;
-    readonly edge: RenderGraphEdge;
-    readonly participation: FlowRenderParticipation;
-  }>>();
-  result.forEach((edge, edgeIndex) => edge.flowParticipations?.forEach((participation, participationIndex) => {
+  const values = edges.map((edge) => edge.flowParticipations?.slice());
+  type Occurrence = FlowRenderParticipation & {
+    edgeIndex: number;
+    participationIndex: number;
+    source: string;
+    target: string;
+  };
+  const occurrencesByFlow = new Map<string, Occurrence[]>();
+  edges.forEach(({ source, target }, edgeIndex) => values[edgeIndex]?.forEach((participation, participationIndex) => {
     const occurrences = occurrencesByFlow.get(participation.flowId) ?? [];
-    occurrences.push({ edgeIndex, participationIndex, edge, participation });
+    occurrences.push({ ...participation, edgeIndex, participationIndex, source, target });
     occurrencesByFlow.set(participation.flowId, occurrences);
   }));
   for (const occurrences of occurrencesByFlow.values()) {
-    occurrences.sort((left, right) => left.participation.ordinal - right.participation.ordinal
-      || (left.participation.physicalOrder ?? Number.MAX_SAFE_INTEGER)
-        - (right.participation.physicalOrder ?? Number.MAX_SAFE_INTEGER)
-      || (left.participation.environment ?? "").localeCompare(right.participation.environment ?? "")
-      || left.edgeIndex - right.edgeIndex
-      || left.participationIndex - right.participationIndex);
-    const previousByEnvironment = new Map<string, typeof occurrences[number]>();
-    let playbackOrder = 0;
-    let previousPhase: string | undefined;
-    occurrences.forEach((occurrence) => {
-      const phase = `${occurrence.participation.ordinal}\0${occurrence.participation.physicalOrder ?? "logical"}`;
-      if (phase !== previousPhase) {
-        playbackOrder += 1;
-        previousPhase = phase;
-      }
-      const environment = occurrence.participation.environment ?? "";
-      const previous = previousByEnvironment.get(environment);
-      const playbackContinuousFromPrevious = previous !== undefined
-        && renderOccurrencesConnect(previous, occurrence);
-      const edge = result[occurrence.edgeIndex]!;
-      const participations = [...edge.flowParticipations!];
-      participations[occurrence.participationIndex] = {
-        ...occurrence.participation,
-        playbackOrder,
-        playbackContinuousFromPrevious,
-      };
-      result[occurrence.edgeIndex] = { ...edge, flowParticipations: participations };
-      previousByEnvironment.set(environment, occurrence);
-    });
+    for (const ordered of orderFlowPlayback(occurrences)) {
+      const { edgeIndex, participationIndex, source, target, ...participation } = ordered;
+      values[edgeIndex]![participationIndex] = participation;
+    }
   }
-  return result;
-}
-
-function renderOccurrencesConnect(
-  previous: { readonly edge: RenderGraphEdge; readonly participation: FlowRenderParticipation },
-  current: { readonly edge: RenderGraphEdge; readonly participation: FlowRenderParticipation },
-): boolean {
-  const previousParticipation = previous.participation;
-  const currentParticipation = current.participation;
-  if ((previousParticipation.environment ?? "") !== (currentParticipation.environment ?? "")) return false;
-  if (previousParticipation.interactionId === currentParticipation.interactionId) {
-    return currentParticipation.physicalOrder === (previousParticipation.physicalOrder ?? -1) + 1
-      && currentParticipation.physicalContinuousFromPrevious === true;
-  }
-  return currentParticipation.ordinal === previousParticipation.ordinal + 1
-    && renderTraversalEnd(previous.edge, previousParticipation) === renderTraversalStart(current.edge, currentParticipation);
-}
-
-function renderTraversalStart(edge: RenderGraphEdge, participation: FlowRenderParticipation): string {
-  return participation.traversalDirection === "forward" ? edge.source : edge.target;
-}
-
-function renderTraversalEnd(edge: RenderGraphEdge, participation: FlowRenderParticipation): string {
-  return participation.traversalDirection === "forward" ? edge.target : edge.source;
+  return edges.map((edge, index) => {
+    const items = values[index];
+    return items === undefined ? edge : { ...edge, flowParticipations: items.sort(compareParticipation) };
+  });
 }
 
 function compareParticipation(left: FlowRenderParticipation, right: FlowRenderParticipation): number {

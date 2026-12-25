@@ -141,7 +141,6 @@
       diagramNotice={view.activeTab?.diagramNotice}
       quickActionMetadata={view.quickActionMetadata}
       flowDiagrams={view.flowDiagrams}
-      infrastructureFlowImpacts={view.infrastructureFlowImpacts}
       onDisplayedDiagramArtifactChange={(artifact) => displayedDiagramArtifact = artifact}
       findPathMode={view.state.findPathMode}
       isolateMode={view.state.isolateMode}

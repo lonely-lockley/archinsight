@@ -11,7 +11,6 @@ import type {
   LinkedFlowBodyItem,
   LinkedFlowInteraction,
   LinkedFlowParticipant,
-  FlowEdgeParticipation,
   LinkProjectRequest,
   LinkProjectResult,
   ConstructorDefinition,
@@ -40,7 +39,6 @@ import { linkedOpaqueId } from "./linked-edge-id.js";
 import { isOperatorInvocation, operatorInvocationDiagnostic, readOperatorInvocation } from "./operator-invocation.js";
 import { syntheticLinkedLocalId } from "./linked-identity.js";
 import { buildIndexedGraph } from "./linked-project-index.js";
-import { buildFlowDeploymentIndexes } from "./flow-deployment-index.js";
 import { buildPresentationIndex } from "./presentation-resolver.js";
 import {
   CORE_EDGE_IMPLEMENTATION,
@@ -1176,11 +1174,8 @@ function completeLinkingPipeline(
       }),
     }))
   );
-  const { flows, participationsByEdge } = measureLinkPhase(profiler, "link.complete.flows", () =>
+  const flows = measureLinkPhase(profiler, "link.complete.flows", () =>
     linkFlows(documents, linkedImports, linkedElements, linkedEdges, typeSystem, diagnostics)
-  );
-  const deploymentFlowIndexes = measureLinkPhase(profiler, "link.complete.flow-deployment-indexes", () =>
-    buildFlowDeploymentIndexes(contexts, linkedElements, linkedEdges, flows)
   );
   return {
     diagnostics,
@@ -1191,11 +1186,6 @@ function completeLinkingPipeline(
     imports: linkedImports,
     edges: linkedEdges,
     flows,
-    flowParticipationsByEdge: participationsByEdge,
-    flowDeploymentEdges: deploymentFlowIndexes.deploymentEdges,
-    flowParticipationsByDeploymentEdge: deploymentFlowIndexes.participationsByDeploymentEdge,
-    flowExposuresByInfrastructure: deploymentFlowIndexes.exposuresByInfrastructure,
-    flowRealizationsByFlow: deploymentFlowIndexes.realizationsByFlow,
     tabRoots,
     duplicateEdges,
     presentations,
@@ -1215,7 +1205,7 @@ function linkFlows(
   edges: readonly LinkedEdge[],
   typeSystem: TypeSystem,
   diagnostics: LanguageDiagnostic[],
-): { readonly flows: readonly LinkedFlow[]; readonly participationsByEdge: Readonly<Record<string, readonly FlowEdgeParticipation[]>> } {
+): readonly LinkedFlow[] {
   const elementsById = new Map(elements.map((element) => [element.id, element]));
   const comparableElementIds = buildComparableElementIds(elementsById);
   const flowEdgesByOperatorAndSource = buildFlowEdgeIndex(edges, typeSystem);
@@ -1227,7 +1217,6 @@ function linkFlows(
   }
   const flowIds = new Map<string, ParsedFlow>();
   const flows: LinkedFlow[] = [];
-  const participations = new Map<string, FlowEdgeParticipation[]>();
   for (const document of documents) {
     const parsed = document.flow;
     if (parsed === undefined) continue;
@@ -1501,18 +1490,6 @@ function linkFlows(
       };
       interactions.push(linked);
       linkedInteractionByParsed.set(interaction, linked);
-      if (conformance === "matched") {
-        for (const edge of candidateEdges) {
-          const values = participations.get(edge.id) ?? [];
-          values.push({
-            flowId: parsed.id,
-            interactionId: id,
-            ordinal: linked.ordinal,
-            traversalDirection: linked.traversalDirection,
-          });
-          participations.set(edge.id, values);
-        }
-      }
     }
     flows.push({
       id: parsed.id,
@@ -1524,10 +1501,7 @@ function linkFlows(
       body: linkFlowBody(parsed.body, parsed, linkedInteractionByParsed, flowIds, diagnostics),
     });
   }
-  return {
-    flows,
-    participationsByEdge: Object.fromEntries([...participations].map(([edgeId, values]) => [edgeId, values])),
-  };
+  return flows;
 }
 
 function validateReciprocalFlowReferences(

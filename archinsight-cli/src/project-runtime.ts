@@ -167,9 +167,11 @@ export async function selectedGraph(
   project: LoadedProject,
   args: ParsedArgs,
   parameters: Readonly<Record<string, QueryParameterValue>> = {},
+  flowProjection: "routes" | "interactions" = "interactions",
 ): Promise<RenderGraph> {
   const selected = await selectedQuerySource(project, args);
   return selectGraph(project.result, selected.scope, selected.query, {
+    flowProjection,
     parameters,
     limits: {
       ...(args.maxExpansions === undefined ? {} : { maxExpansions: args.maxExpansions }),
@@ -197,6 +199,7 @@ export async function selectedQuery(
 ): Promise<QueryResult> {
   const selected = await selectedQuerySource(project, args);
   return executeQuery(project.result, selected.scope, selected.query, parameters, {
+    flowProjection: "interactions",
     limits: {
       ...(args.maxExpansions === undefined ? {} : { maxExpansions: args.maxExpansions }),
       ...(args.maxRows === undefined ? {} : { maxRows: args.maxRows }),

@@ -5,9 +5,10 @@
     canonicalDiagramElementId,
     diagramElementMetadata,
     parseRenderIdentity,
-    parseFlowClassToken,
+    flowInfrastructureImpactsFromClasses,
     type DiagramQuickActionMetadata,
     type FlowInfrastructureImpactMetadata,
+    type FlowInfrastructureImpact,
     type FlowSequenceDiagram
   } from '@insight/language/diagram-viewer-runtime';
   import DiagramQuickActions from './DiagramQuickActions.svelte';
@@ -33,6 +34,7 @@
   } from './diagram-transitions';
   import type { DiagramMode } from './workspace-types';
   import FlowPicker from './FlowPicker.svelte';
+  import { flowIdsForEdge, hasEdgeFlows } from '@insight/language/flow-render-identity';
   import { selectFlowDiagrams } from './flow-picker-model';
   import { createFlowPlaybackController, resolveFlowPlaybackPath, type FlowPlaybackController } from './flow-playback';
   import AffectedFlowsPicker from './AffectedFlowsPicker.svelte';
@@ -132,7 +134,7 @@
   let flowPlaybackController: FlowPlaybackController | undefined;
   let playbackToken: string | undefined;
   let edgeFlowPicker: { readonly flowIds: readonly string[]; readonly left: number; readonly top: number } | undefined;
-  let infrastructureFlowPicker: { readonly elementId: string; readonly left: number; readonly top: number } | undefined;
+  let infrastructureFlowPicker: { readonly impacts: readonly FlowInfrastructureImpact[]; readonly left: number; readonly top: number } | undefined;
   const edgeHitTolerance = 3;
   const registeredEdgePaths = new WeakSet<SVGPathElement>();
 
@@ -143,6 +145,7 @@
   $: svgViewportToken = `${diagramIdentity}\u0000${sanitizedSvg ?? ''}`;
   $: {
     if (svgViewportToken !== lastSvgViewportToken) {
+      infrastructureFlowPicker = undefined;
       const identityChanged = lastDiagramIdentity !== diagramIdentity;
       const previousSvg = lastDisplayedSvg;
       lastDiagramIdentity = diagramIdentity;
@@ -572,7 +575,7 @@
   function registerEdgeInteractionTargets(): void {
     if (!(svgHost instanceof Element)) return;
     for (const edge of svgHost.querySelectorAll<SVGGElement>('g[id]')) {
-      if (parseRenderIdentity(edge.id)?.kind !== 'edge' || edgeFlowIds(edge).length === 0) continue;
+      if (parseRenderIdentity(edge.id)?.kind !== 'edge' || !hasEdgeFlows(edge.classList)) continue;
       for (const path of edge.querySelectorAll<SVGPathElement>('path:not(.archinsight-edge-hit-target)')) {
         if (registeredEdgePaths.has(path)) continue;
         registeredEdgePaths.add(path);
@@ -637,14 +640,14 @@
       }
       return;
     }
-    const infrastructureImpacts = elementId === undefined ? undefined
-      : infrastructureFlowImpacts[elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(elementId)];
-    if (findPathMode.status === 'idle' && elementId !== undefined && infrastructureImpacts !== undefined && infrastructureImpacts.length > 0) {
+    const infrastructureImpacts = findPathMode.status === 'idle' && elementId !== undefined
+      ? affectedFlows(event, elementId) : [];
+    if (infrastructureImpacts.length > 0) {
       event.preventDefault();
       event.stopPropagation();
       const bounds = previewPane.getBoundingClientRect();
       infrastructureFlowPicker = {
-        elementId,
+        impacts: infrastructureImpacts,
         left: Math.max(8, event.clientX - bounds.left + previewPane.scrollLeft),
         top: Math.max(8, event.clientY - bounds.top + previewPane.scrollTop),
       };
@@ -670,6 +673,13 @@
     event.stopPropagation();
     selectedElementId = selectedElementId === elementId ? undefined : elementId;
     syncDiagramNodeState();
+  }
+
+  function affectedFlows(event: MouseEvent, elementId: string): readonly FlowInfrastructureImpact[] {
+    const canonicalId = canonicalDiagramElementId(elementId);
+    const node = eventElements(event).find((element) => element.classList.contains('archinsight-flow-impact'));
+    const fromRoutes = node === undefined ? [] : flowInfrastructureImpactsFromClasses(canonicalId, node.classList, flowDiagrams);
+    return fromRoutes.length > 0 ? fromRoutes : infrastructureFlowImpacts[elementId] ?? infrastructureFlowImpacts[canonicalId] ?? [];
   }
 
   function diagramElementIdFromEvent(event: MouseEvent): string | undefined {
@@ -717,13 +727,9 @@
     for (const current of eventElements(event)) {
       if (current === svgHost) break;
       if (!(current instanceof SVGGElement) || parseRenderIdentity(current.id)?.kind !== 'edge') continue;
-      return edgeFlowIds(current);
+      return flowIdsForEdge(current.classList, flowDiagrams);
     }
     return [];
-  }
-
-  function edgeFlowIds(edge: Element): readonly string[] {
-    return [...new Set(Array.from(edge.classList, parseFlowClassToken).filter((value): value is string => value !== undefined))];
   }
 
   function openEdgeFlowPicker(event: MouseEvent, flowIds: readonly string[]): void {
@@ -932,7 +938,7 @@
   {#if infrastructureFlowPicker !== undefined}
     <div class="edge-flow-picker" style={`left: ${infrastructureFlowPicker.left}px; top: ${infrastructureFlowPicker.top}px;`}>
       <AffectedFlowsPicker
-        impacts={infrastructureFlowImpacts[infrastructureFlowPicker.elementId] ?? infrastructureFlowImpacts[canonicalDiagramElementId(infrastructureFlowPicker.elementId)] ?? []}
+        impacts={infrastructureFlowPicker.impacts}
         sourceNavigationAvailable={declarationNavigationAvailable}
         onSelect={(flowId) => { infrastructureFlowPicker = undefined; onSelectFlow(flowId); }}
         onOpenSource={(flowId) => { infrastructureFlowPicker = undefined; onOpenFlowSource(flowId); }}
