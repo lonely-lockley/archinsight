@@ -90,6 +90,17 @@ repository -> unused
   const unused = graph.edges.find(({ edge }) => edge.source === "shop/api" && edge.target === "shop/unused");
   assert(used, "the fixture must expose the used logical edge");
   assert(unused, "the fixture must expose the unused logical edge");
+  assert.equal(used.flowCount, 2);
+  assert.equal(unused.flowCount, 0);
+  const observed = graph.edges.find(({ observedOnly }) => observedOnly === true);
+  assert.equal(observed?.flowCount, 1);
+  assert(graph.edges.every(({ flowRoutes, flowParticipations }) => flowRoutes === undefined && flowParticipations === undefined));
+  const outputBudget = Buffer.byteLength(JSON.stringify({ kind: "graph", graph }));
+  success("query", root, "-s", "model.ai", "-v", "c2", "--max-output-bytes", String(outputBudget));
+  failure("query", root, "-s", "model.ai", "-v", "c2", "--max-output-bytes", String(outputBudget - 1), /AIQ_OUTPUT_TOO_LARGE/);
+  const rendered = JSON.parse(successCovered("render", root, "-s", "model.ai", "-v", "c2", "--format", "json").stdout);
+  assert.deepEqual(rendered.graph, graph);
+  assert.match(rendered.dot, /archinsight-flow-route-/);
 
   const exact = JSON.parse(successCovered("flow", "list", root, "--edge", used.edge.id, "--format", "json").stdout);
   assert.equal(exact.schemaVersion, "flow-edge-participation.v1");
@@ -109,19 +120,31 @@ repository -> unused
   assert.deepEqual(scoped.flows.map(({ id }) => id), ["checkout", "refresh"]);
   assert.equal(scoped.occurrences.length, 1);
   assert.equal(scoped.occurrences[0].source, "shop/api");
+  const scopedObserved = JSON.parse(success("flow", "list", root, "--edge", observed.edge.id, "-s", "model.ai", "-v", "c2", "-f", "json").stdout);
+  assert.deepEqual(scopedObserved.flows.map(({ id }) => id), ["unmatched"]);
 
   const empty = JSON.parse(successCovered("flow", "list", root, "--edge", unused.edge.id, "--format", "json").stdout);
   assert.deepEqual(empty.flows, []);
+  const exactBatch = JSON.parse(successCovered(
+    "flow", "list", root, "--edge", unused.edge.id, "--edge", used.edge.id, "--edge", unused.edge.id, "-f", "json",
+  ).stdout);
+  assert.equal(exactBatch.schemaVersion, "flow-edge-participation-batch.v1");
+  assert.deepEqual(unpackBatch(exactBatch), [empty, exact]);
   failure("flow", "list", root, "--format", "json", /Flow list requires --edge <id>/);
   failure("flow", "list", root, "--edge", "edge-does-not-exist", "--format", "json", /EDGE_NOT_FOUND|not declared/);
+  const unknown = failure("flow", "list", root, "--edge", "missing-1", "--edge", used.edge.id, "--edge", "missing-2",
+    "-s", "model.ai", "-v", "c1", "-f", "json", /EDGE_NOT_FOUND.*missing-1.*missing-2/);
+  assert(unknown.stderr.includes(used.edge.id));
+  assert.equal(unknown.stdout, "");
   failure(
     "flow", "list", root, "--edge", used.edge.id,
     "--source", "model.ai", "--view", "c1", "--format", "json",
     /EDGE_OUTSIDE_SCOPE|outside the selected diagram scope/,
   );
 
-  const textList = successCovered("flow", "list", root, "--edge", used.edge.id, "--format", "text");
+  const textList = successCovered("flow", "list", root, "--edge", used.edge.id, "--edge", unused.edge.id, "--format", "text");
   assert.match(textList.stdout, /^edge\t/);
+  assert.equal(textList.stdout.match(/^edge\t/gm).length, 2);
   assert.match(textList.stdout, /flow\tcheckout\tCheckout\t1\tforward/);
   assert.match(textList.stdout, /flow\tcheckout\tCheckout\t2\treverse/);
 
@@ -202,14 +225,18 @@ repository -> unused
     "--environment", "sa",
     "--format", "json", "--no-cache",
   ).stdout);
-  const d2Edge = d2Graph.edges.find(({ flowParticipations }) =>
-    flowParticipations?.some(({ physicalOrder, traversalDirection }) =>
-      physicalOrder !== undefined && traversalDirection === "reverse"
-    )
-  );
+  const d2Scope = ["-s", "components/frontend_components.ai", "-v", "deployment-container", "-e", "sa", "-f", "json", "--no-cache"];
+  const d2Batch = JSON.parse(successCovered("flow", "list", exampleProject,
+    ...d2Graph.edges.flatMap(({ edge }) => ["--edge", edge.id]), ...d2Scope).stdout);
+  const d2Reports = new Map(unpackBatch(d2Batch).map((report) => [report.edge.id, report]));
+  for (const { edge, flowCount } of d2Graph.edges) assert.equal(flowCount, d2Reports.get(edge.id)?.flows.length);
+  assert(d2Batch.edges.reduce((sum, { flows }) => sum + flows.length, 0) > d2Batch.flows.length);
+  const d2Edge = [...d2Reports.values()].find(({ flows }) => flows.some(({ interactions }) =>
+    interactions.some(({ physicalOrder, physicalTraversalDirection }) => physicalOrder !== undefined && physicalTraversalDirection === "reverse")
+  ))?.edge;
   assert(d2Edge, "the deployment fixture must expose a reverse physical flow hop");
   const exactDeployment = JSON.parse(successCovered(
-    "flow", "list", exampleProject, "--edge", d2Edge.edge.id, "--format", "json", "--no-cache",
+    "flow", "list", exampleProject, "--edge", d2Edge.id, "--format", "json", "--no-cache",
   ).stdout);
   assert.equal(exactDeployment.edge.kind, "deployment");
   assert(exactDeployment.flows.some(({ interactions }) => interactions.some((interaction) =>
@@ -218,18 +245,14 @@ repository -> unused
       && interaction.physicalTraversalDirection === "reverse"
   )));
   const scopedDeployment = JSON.parse(successCovered(
-    "flow", "list", exampleProject,
-    "--edge", d2Edge.edge.id,
-    "--source", "components/frontend_components.ai",
-    "--view", "deployment-container",
-    "--environment", "sa",
-    "--format", "json", "--no-cache",
+    "flow", "list", exampleProject, "--edge", d2Edge.id, ...d2Scope,
   ).stdout);
+  assert.deepEqual(scopedDeployment, d2Reports.get(d2Edge.id));
   assert.equal(scopedDeployment.edge.kind, "deployment");
   assert(scopedDeployment.occurrences.some(({ environments }) => environments.includes("sa")));
   assert.deepEqual(scopedDeployment.flows.map(({ id }) => id), exactDeployment.flows.map(({ id }) => id));
-  const unusedDeploymentEdge = d2Graph.edges.find(({ edge, flowParticipations }) =>
-    edge.projected === true && (flowParticipations?.length ?? 0) === 0
+  const unusedDeploymentEdge = d2Graph.edges.find(({ edge, flowCount }) =>
+    edge.projected === true && flowCount === 0
   );
   assert(unusedDeploymentEdge, "the deployment fixture must expose a known edge without flow participation");
   const emptyDeployment = JSON.parse(successCovered(
@@ -245,7 +268,7 @@ repository -> unused
     "--view", "deployment-system",
     "--format", "json", "--no-cache",
   ).stdout);
-  const d1Edge = d1Graph.edges.find(({ flowParticipations }) => (flowParticipations?.length ?? 0) > 0);
+  const d1Edge = d1Graph.edges.find(({ flowCount }) => flowCount > 0);
   assert(d1Edge, "the deployment fixture must expose a D1 edge with flow participation");
   const scopedD1 = JSON.parse(success(
     "flow", "list", exampleProject,
@@ -254,11 +277,20 @@ repository -> unused
     "--view", "deployment-system",
     "--format", "json", "--no-cache",
   ).stdout);
-  assert(scopedD1.flows.length > 0);
+  assert.equal(scopedD1.flows.length, d1Edge.flowCount);
 
   console.log("CLI flow rendering and edge participation contracts passed");
 } finally {
   rmSync(root, { recursive: true, force: true });
+}
+
+function unpackBatch(batch) {
+  const flowDetails = new Map(batch.flows.map((flow) => [flow.id, flow]));
+  return batch.edges.map(({ flows, ...edge }) => ({
+    schemaVersion: "flow-edge-participation.v1",
+    ...edge,
+    flows: flows.map(({ flowId, interactions }) => ({ ...flowDetails.get(flowId), interactions })),
+  }));
 }
 
 function write(name, content) {

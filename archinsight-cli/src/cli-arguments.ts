@@ -37,7 +37,7 @@ export interface ParsedArgs {
   readonly theme?: ThemeOption;
   readonly target?: string;
   readonly element?: string;
-  readonly edge?: string;
+  readonly edges: readonly string[];
   readonly from?: string;
   readonly to?: string;
   readonly parameters?: readonly string[];
@@ -58,6 +58,7 @@ export interface ParsedArgs {
 export function parseArgs(argv: readonly string[]): ParsedArgs {
   const options: Record<string, string | boolean> = {};
   const parameters: string[] = [];
+  const edges: string[] = [];
   const positional: string[] = [];
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index]!;
@@ -84,6 +85,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         throw new CliError(`Option '${arg}' expects a value`);
       }
       if (key === "param") parameters.push(value);
+      else if (key === "edge") edges.push(value);
       else options[key] = value;
       index++;
       continue;
@@ -109,7 +111,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     theme: themeOption(options.theme),
     target: stringOption(options.target),
     element: stringOption(options.element),
-    edge: stringOption(options.edge),
+    edges,
     from: stringOption(options.from),
     to: stringOption(options.to),
     parameters,
@@ -318,7 +320,7 @@ Usage:
   archinsight quick-action find-path [project-dir] --from <id> --to <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-t system|light|dark] [-f text|json|dot|svg|png|html] [-o file]
   archinsight quick-action declaration [project-dir] --element <id> [-t system|light|dark] [-f text|json|dot|svg|png|html] [-o file]
   archinsight flow roots [project-dir] [--format text|json] [--out file]
-  archinsight flow list [project-dir] --edge <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [--format text|json] [--out file]
+  archinsight flow list [project-dir] --edge <id> [--edge <id> ...] [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [--format text|json] [--out file]
   archinsight skill init [project-dir] [--target generic|codex|claude] [--out dir] [--force]
 
 Options:

@@ -123,6 +123,7 @@ export interface QueryExecutionOptions {
   readonly signal?: AbortSignal;
   readonly parameters?: Readonly<Record<string, QueryParameterValue>>;
   readonly flowProjection?: FlowProjectionOptions["detail"];
+  readonly graphOutput?: (graph: RenderGraph) => RenderGraph;
 }
 
 export const DEFAULT_QUERY_EXECUTION_LIMITS: QueryExecutionLimits = Object.freeze({
@@ -386,9 +387,10 @@ export function executeQuery(
     const parsed = parseQuery(source);
     if (parsed.kind === "graph") {
       const limits = normalizedLimits(options.limits);
+      const graph = selectGraph(result, scope, source, { flowProjection: "routes", ...options, parameters });
       const graphResult: QueryResult = {
         kind: "graph",
-        graph: selectGraph(result, scope, source, { flowProjection: "routes", ...options, parameters }),
+        graph: options.graphOutput?.(graph) ?? graph,
       };
       assertOutputBudget(graphResult, limits);
       return graphResult;

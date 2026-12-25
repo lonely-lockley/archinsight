@@ -66,11 +66,11 @@ edge before interpreting flow participation:
 
 1. Validate the project.
 2. Select the relevant logical or deployment view with `query --format json`.
-3. Identify the edge by its linked `edge.id`, not by its rendered label or SVG
-   geometry.
-4. Run `archinsight flow list . --edge <id> --format json` for the exact linked
-   wire, or repeat the source, view, and environment options to reproduce the
-   flows visible on that rendered edge.
+3. Use `flowCount` to choose edges and take their `edge.id` values from the
+   fresh query. Edits and file moves can change edge ids.
+4. Run `archinsight flow list . --edge <id> --format json` with the same scope
+   and query parameters to get the interactions visible on that rendered
+   edge. Repeat `--edge` to look up several edges at once.
 5. Report flow id and name, interaction ordinal and direction, and environment
    and physical order when the result is a deployment realization.
 6. Render a returned flow with `archinsight render . --source <flow-source.ai>

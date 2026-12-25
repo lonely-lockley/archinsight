@@ -52,7 +52,7 @@ project by concatenating sources or parsing imports yourself.
 | `icons` | List or search valid technology-icon ids. |
 | `skill init` | Generate or deliberately replace an agent skill package. |
 | `flow roots` | Inventory supported technical activation roots and measure how many have a flow. |
-| `flow list` | Return the flows and ordered interactions associated with an exact or rendered edge. |
+| `flow list` | Return the flows and ordered interactions associated with exact or rendered edges. |
 
 ```shell
 archinsight link [project-dir] [--format text|json] [--out file]
@@ -65,7 +65,7 @@ archinsight diff [project-dir] --from revision --to revision [-s source.ai] [-c 
 archinsight icons [search] [--format text|json]
 archinsight skill init [project-dir] --target <codex|claude|generic> [--out dir] [--force]
 archinsight flow roots [project-dir] [--format text|json] [--out file]
-archinsight flow list [project-dir] --edge edge-id [-s source.ai] [-c context] [-v view] [-e environment] [-q query.aiq] [--format text|json] [--out file]
+archinsight flow list [project-dir] --edge edge-id [--edge edge-id ...] [-s source.ai] [-c context] [-v view] [-e environment] [-q query.aiq] [--format text|json] [--out file]
 ```
 
 Current-project analysis commands also accept `--no-cache` or
@@ -100,27 +100,33 @@ export a model graph as HTML.
 
 ## Find Flows for an Edge
 
-Resolve the exact linked edge id from the appropriate graph query, then use the
-linker's participation index:
+Use `flowCount` in graph JSON from `query` or `render` to select edges. It
+counts distinct flows in that scope and is `0` for an unused edge. Take the
+`edge.id` values from a fresh `query` because edits or file moves can change
+them. Use `flow list` for the interaction details.
 
 ```shell
 archinsight query . --source models/storefront.ai --view c2 --format json
-archinsight flow list . --edge edge-... --format json
+archinsight flow list . --edge edge-... --source models/storefront.ai --view c2 --format json
 ```
 
-The result uses schema `flow-edge-participation.v1`. It groups every matching
+One edge uses schema `flow-edge-participation.v1`. It groups every matching
 interaction under its flow, preserving ordinal and traversal direction. A
 deployment edge also reports environment, logical and deployment edge ids,
 physical order, physical traversal direction, and continuity.
 
-Pass the same graph scope when the answer must match an edge as shown in one
-diagram:
+Repeat `--edge` to look up multiple edges in one command. Pass the same source,
+view or query, context, environment, and parameters to match the graph scope.
 
 ```shell
-archinsight flow list . --edge edge-... \
+archinsight flow list . --edge edge-a --edge edge-b \
   --source models/storefront.ai --view deployment-container \
   --environment production --format json
 ```
+
+Batch JSON uses `flow-edge-participation-batch.v1`. The top-level `flows`
+contains metadata once per flow. Each entry in `edges` contains the edge and
+the matching interactions grouped by `flowId`.
 
 Without scope, `flow list` resolves an exact linked logical or deployment
 edge. With scope, it runs the ordinary graph selection and flow projection and
