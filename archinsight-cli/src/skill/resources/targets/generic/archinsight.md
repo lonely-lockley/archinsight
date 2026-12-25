@@ -2,7 +2,8 @@
 
 Use this guide when creating, analyzing, or repairing Insight `.ai` models and
 behavioral flows, working with `.aiq` custom views, or importing an existing
-architecture description into Insight.
+architecture description into Insight. Use it to document architecture from code
+or compare implementation with an agreed model.
 
 Insight is its own typed architecture-as-code language. Do not infer its syntax
 from YAML, Mermaid, PlantUML, Structurizr, or C4 DSL.
@@ -14,7 +15,8 @@ queries match the runtime.
 
 ## Required Tool
 
-Use the Archinsight CLI as the validation source of truth:
+Use the Archinsight CLI to validate the model. The commands below assume the
+working directory is the intended Insight project root:
 
 ```shell
 archinsight --help
@@ -55,8 +57,14 @@ Choose one mode before acting:
   that the model is wrong. Request the current image or rendered output when it
   is not available, make the smallest model or query change, and validate the
   same semantic path again before rendering.
-- **Build or rebuild:** perform discovery before editing, then model from the
-  outside inward and validate after each architectural layer.
+- **Develop a model interactively:** follow the user's modeling approach.
+  For top-down work, start with context and boundaries and refine them
+  into containers and components. Validate each architectural layer in scope.
+- **Document architecture from code or review implementation against a
+  specification:** follow `references/architecture-from-code.md`. Trace
+  behavior bottom-up. In as-is mode, build or refresh the model from evidence.
+  In governance, compare implementation and specification in both directions
+  and report findings for the user to resolve.
 - **Extend an existing model:** inventory existing ids, imports, edges, and view
   scope; preserve stable identities and compare linked/query results before and
   after each focused change.
@@ -67,9 +75,8 @@ Choose one mode before acting:
 - **Write, edit, or review a flow:** follow `references/flow-authoring.md`.
   Treat the flow as an ordered behavioral scenario over the existing logical
   model, preserve `links:`, and validate its syntax and model conformance.
-- **Generate flows from code:** follow `references/flows.md`. Inventory the
-  deterministic root denominator, trace one root at a time, emit ordinary
-  valid flow sources with provenance, and never mutate `links:` automatically.
+- **Generate only flows from code:** follow `references/flows.md` for discovery
+  and tracing. Preserve the existing model under the flow-only request.
 
 Before any build, rebuild, import, or structural edit, inspect the supplied
 context and every relevant source already available through the repository,
@@ -87,9 +94,9 @@ architecture.
 
 1. Read the existing `.ai` and `.aiq` files before editing.
 2. Preserve indentation and the project's existing naming style.
-3. Model architecture from the outside inward: context, external actors/systems,
-   systems, containers/services, components, project-defined code when needed,
-   and deployment details.
+3. Use the user's chosen approach for interactive modeling. For documentation
+   or verification from implementation evidence, follow the bottom-up workflow
+   in the selected task mode.
 4. Do not ask about deployment depth until the task touches infrastructure,
    runtime placement, regions, brokers, gateways, storage, or deployment.
 5. At that point, decide per system whether pragmatic mixed C2 or explicit

@@ -5,6 +5,10 @@ is an ordered behavioral scenario over the logical architecture. It explains
 when existing C1-C3 relationships are used; it is not another architecture
 level and does not add relationships to the model.
 
+For documenting an as-is model from code or reviewing governed architecture,
+apply the model-editing and acceptance rules in
+[Architecture from Implementation Evidence](architecture-from-code.md).
+
 ## Authoring workflow
 
 1. Read the existing model and flow sources. Use
@@ -80,8 +84,6 @@ Do not copy the first implementation location into the flow root:
 ```insight
 flow open_project
     name = Open a project
-    activation = ui:src/project-session-controller.ts:loadProject
-    activationKind = ui
     codeSource = src/project-session-controller.ts
     codeSymbol = loadProject
 ```
@@ -374,9 +376,10 @@ An authored `links:` block states that a dependency exists. A flow states that
 one scenario uses it at a particular point. Creating or editing a flow does not
 authorize adding, removing, or rewriting logical relationships.
 
-If no compatible wire exists, keep the interaction and report
-`FLOW_WIRE_MISSING` as drift for review. Do not hide it by inventing a link.
-Conversely, do not delete `links:` because flows mention the same interaction.
+If no compatible wire exists, keep the interaction. For flow-only work or
+governance, report `FLOW_WIRE_MISSING` for review. In an authorized as-is model
+update, reconcile it against the implementation evidence and verify the
+resulting graph. Preserve unsupported or unresolved cases as findings.
 
 When several authored wires are compatible with the same participants and
 operator, Archinsight associates the flow with all of them. Do not add fake
@@ -396,8 +399,7 @@ Before reporting completion:
 - verify that every `ref` resolves and has the required reciprocal transition;
 - keep flow-local participants intentional;
 - use `bind` only for an effective deployment `uses` binding;
-- preserve the logical model and surface drift instead of silently repairing
-  it;
+- apply the selected workflow's rules for model edits and conformance findings;
 - run `archinsight link . --format text` and fix the first real error before
   adding more content.
 
