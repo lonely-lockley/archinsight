@@ -64,7 +64,8 @@ test('the web workspace loads one deduplicated Monaco runtime', async () => {
   assert.doesNotMatch(page, /import\s+['"]monaco-editor['"]/,
     'page composition must not eagerly register Monaco extensions');
   assert.match(session, /await import\('monaco-editor'\)/);
-  assert.match(queryEditor, /await import\('monaco-editor'\)/);
+  assert.match(queryEditor, /await import\('monaco-editor\/editor\/editor\.api'\)/,
+    'the shared query editor must load the Monaco editor API lazily');
   assert.match(viteConfig, /preserveSymlinks:\s*false/);
   assert.match(viteConfig, /dedupe:\s*sharedRuntimeDependencies/);
   assert.match(viteConfig, /sharedRuntimeDependencies[\s\S]*['"]monaco-editor['"]/);
