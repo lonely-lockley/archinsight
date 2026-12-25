@@ -4,11 +4,13 @@
   export let onDownloadSource: () => void;
   export let onDownloadSvg: () => void;
   export let onDownloadPng: () => void;
+  export let onDownloadHtml: () => void;
   export let onDownloadDot: () => void;
   export let onDownloadCsv: () => void;
   export let onDownloadJson: () => void;
   export let canDownloadSvg = false;
   export let canDownloadPng = false;
+  export let canDownloadHtml = false;
   export let canDownloadDot = false;
   export let tableResult = false;
 
@@ -62,6 +64,7 @@
         <button role="menuitem" type="button" on:click={() => download(onDownloadSource)}>download source</button>
         <button disabled={!canDownloadSvg} role="menuitem" type="button" on:click={() => download(onDownloadSvg)}>download diagram as svg</button>
         <button disabled={!canDownloadPng} role="menuitem" type="button" on:click={() => download(onDownloadPng)}>download diagram as png</button>
+        <button disabled={!canDownloadHtml} role="menuitem" type="button" on:click={() => download(onDownloadHtml)}>download interactive diagram as HTML</button>
         <button disabled={!canDownloadDot} role="menuitem" type="button" on:click={() => download(onDownloadDot)}>download diagram as DOT</button>
       {/if}
     </div>

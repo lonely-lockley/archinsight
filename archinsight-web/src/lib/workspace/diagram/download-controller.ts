@@ -1,5 +1,7 @@
 import type { DisplayedDiagramArtifact, WorkspaceTab } from '@archinsight/workbench/types';
 import { formatQueryTableCsv } from '@insight/language';
+import type { FlowSequenceDiagram, LinkProjectResult, QueryScope, RenderTheme } from '@insight/language';
+import { createHtmlDiagramBundle } from '@archinsight/workbench/html-bundle';
 import { errorMessage } from '../messages/message-controller';
 import {
   fileNameWithExtension,
@@ -20,9 +22,20 @@ export type DownloadController = {
   source(): void;
   svg(artifact?: DisplayedDiagramArtifact): void;
   png(artifact?: DisplayedDiagramArtifact): Promise<void>;
+  html(artifact: DisplayedDiagramArtifact | undefined, context: HtmlDownloadContext): Promise<void>;
   dot(): void;
   csv(): void;
   json(): void;
+};
+
+export type HtmlDownloadContext = {
+  readonly title: string;
+  readonly theme: RenderTheme;
+  readonly sourceIdentity?: string;
+  readonly scope?: Readonly<Record<string, string | number | boolean | null | undefined>>;
+  readonly flowDiagrams: readonly FlowSequenceDiagram[];
+  readonly analysis?: LinkProjectResult;
+  readonly queryScope?: QueryScope;
 };
 
 export function createDownloadController(ports: DownloadControllerPorts): DownloadController {
@@ -58,6 +71,34 @@ export function createDownloadController(ports: DownloadControllerPorts): Downlo
         const sanitized = ports.sanitizeSvg(svg);
         if (!sanitized) throw new Error('SVG content is invalid');
         ports.downloadBlob(fileNameWithExtension(artifact?.fileName ?? tab!.title, '.png'), await ports.svgToPngBlob(sanitized));
+      } catch (error) {
+        ports.error(`Download failed: ${errorMessage(error)}`);
+      }
+    },
+
+    async html(artifact, context) {
+      const tab = ports.activeTab();
+      const svg = artifact === undefined ? tab?.svg : artifact.svg;
+      if (svg === undefined || (artifact === undefined && (tab === undefined || !ports.canDownloadDiagram()))) return;
+      try {
+        const sanitized = ports.sanitizeSvg(svg);
+        if (!sanitized) throw new Error('SVG content is invalid');
+        const sequenceFlow = artifact?.sequenceFlow;
+        const flowDiagrams = sequenceFlow === undefined || context.flowDiagrams.some(({ id }) => id === sequenceFlow.id)
+          ? context.flowDiagrams
+          : [...context.flowDiagrams, sequenceFlow];
+        const html = await createHtmlDiagramBundle({
+          title: context.title,
+          svg: sanitized,
+          theme: context.theme,
+          sourceIdentity: context.sourceIdentity,
+          scope: context.scope,
+          flowDiagrams,
+          analysis: context.analysis,
+          queryScope: context.queryScope,
+          ...(sequenceFlow === undefined ? {} : { kind: 'flow-sequence', activeFlowId: sequenceFlow.id }),
+        });
+        ports.downloadText(fileNameWithExtension(artifact?.fileName ?? tab!.title, '.html'), html, 'text/html;charset=utf-8');
       } catch (error) {
         ports.error(`Download failed: ${errorMessage(error)}`);
       }

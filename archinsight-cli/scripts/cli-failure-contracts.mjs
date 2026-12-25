@@ -26,7 +26,7 @@ system application
   assert.match(help.stdout, /quick-action isolate/);
   assert.match(help.stdout, /quick-action find-path/);
   assert.match(help.stdout, /quick-action find-path[^\n]+\[-t system\|light\|dark\]/);
-  assert.match(help.stdout, /text\|json\|dot\|svg\|png/);
+  assert.match(help.stdout, /text\|json\|dot\|svg\|png\|html/);
   assert.match(help.stdout, /--no-cache/);
   assert.match(help.stdout, /--cache-dir <dir>/);
   assertSuccess(run("--help"), /theme: system, light, or dark; default: system/i);

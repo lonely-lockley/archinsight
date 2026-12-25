@@ -5,15 +5,15 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "predev": "svelte-kit sync && node ../packages/insight-language/scripts/ensure-generated.mjs && node scripts/build-project-source-parser-worker.mjs",
+    "predev": "svelte-kit sync && node ../packages/insight-language/scripts/ensure-generated.mjs && node scripts/generate-html-viewer-runtime.mjs --check && node scripts/build-project-source-parser-worker.mjs",
     "dev": "vite --host 0.0.0.0",
-    "prebuild": "node ../packages/insight-language/scripts/ensure-generated.mjs",
+    "prebuild": "node ../packages/insight-language/scripts/ensure-generated.mjs && node scripts/generate-html-viewer-runtime.mjs --check",
     "build": "vite build && node scripts/build-project-source-parser-worker.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "sync:svelte-kit": "svelte-kit sync",
-    "pretest": "node ../packages/insight-language/scripts/ensure-generated.mjs && svelte-kit sync",
-    "pretest:coverage": "node ../packages/insight-language/scripts/ensure-generated.mjs && svelte-kit sync",
-    "precheck": "node ../packages/insight-language/scripts/ensure-generated.mjs",
+    "pretest": "node ../packages/insight-language/scripts/ensure-generated.mjs && node scripts/generate-html-viewer-runtime.mjs --check && svelte-kit sync",
+    "pretest:coverage": "node ../packages/insight-language/scripts/ensure-generated.mjs && node scripts/generate-html-viewer-runtime.mjs --check && svelte-kit sync",
+    "precheck": "node ../packages/insight-language/scripts/ensure-generated.mjs && node scripts/generate-html-viewer-runtime.mjs --check",
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -28,7 +28,8 @@
     "pretest:contracts-package": "node ../packages/insight-language/scripts/ensure-generated.mjs && svelte-kit sync",
     "test:contracts-package": "vitest run src/lib/transport-contracts.test.ts src/lib/source-policy.test.ts",
     "pretest:workbench-package": "node ../packages/insight-language/scripts/ensure-generated.mjs && svelte-kit sync",
-    "test:workbench-package": "vitest run src/lib/diagram-quick-actions.test.ts src/lib/diagram-quick-action-service.test.ts src/lib/diagram-quick-action-coordinator.test.ts src/lib/versioned-diagram-diff.test.ts src/lib/versioned-diagram-diff-service.test.ts"
+    "test:workbench-package": "vitest run src/lib/diagram-quick-actions.test.ts src/lib/diagram-quick-action-service.test.ts src/lib/diagram-quick-action-coordinator.test.ts src/lib/versioned-diagram-diff.test.ts src/lib/versioned-diagram-diff-service.test.ts",
+    "generate:html-viewer": "node scripts/generate-html-viewer-runtime.mjs"
   },
   "dependencies": {
     "@archinsight/contracts": "file:../packages/archinsight-contracts",

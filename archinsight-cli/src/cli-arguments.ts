@@ -15,7 +15,7 @@ type FlowAction = "roots" | "list";
 export type QuickAction = "drill-down" | "isolate" | "deployment" | "find-path" | "declaration";
 export type OutputFormat = "text" | "json";
 export type QueryOutputFormat = OutputFormat | "csv";
-export type DiagramOutputFormat = "text" | "json" | "dot" | "svg" | "png";
+export type DiagramOutputFormat = "text" | "json" | "dot" | "svg" | "png" | "html";
 export type RenderFormat = DiagramOutputFormat;
 export type QuickActionOutputFormat = DiagramOutputFormat;
 export type DiagramView = BuiltinDiagramView;
@@ -273,7 +273,7 @@ export function renderFormat(value: string | undefined, fallback: RenderFormat):
   if (value === undefined) {
     return fallback;
   }
-  if (value === "text" || value === "json" || value === "dot" || value === "svg" || value === "png") {
+  if (value === "text" || value === "json" || value === "dot" || value === "svg" || value === "png" || value === "html") {
     return value;
   }
   throw new CliError(`Unsupported render format '${value}'`);
@@ -284,7 +284,7 @@ export function quickActionOutputFormat(
   fallback: QuickActionOutputFormat,
 ): QuickActionOutputFormat {
   if (value === undefined) return fallback;
-  if (value === "text" || value === "json" || value === "dot" || value === "svg" || value === "png") return value;
+  if (value === "text" || value === "json" || value === "dot" || value === "svg" || value === "png" || value === "html") return value;
   throw new CliError(`Unsupported quick-action format '${value}'`);
 }
 
@@ -306,17 +306,17 @@ export function helpText(): string {
 
 Usage:
   archinsight link [project-dir] [--format text|json] [--out file]
-  archinsight render [project-dir] [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [-f text|json|dot|svg|png] [-o file]
-  archinsight diff [project-dir] --from <commit> --to <commit> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [--param name=<json>] [--params file.json] [-f text|json|dot|svg|png] [-o file]
+  archinsight render [project-dir] [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [-f text|json|dot|svg|png|html] [-o file]
+  archinsight diff [project-dir] --from <commit> --to <commit> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [--param name=<json>] [--params file.json] [-f text|json|dot|svg|png|html] [-o file]
   archinsight query [project-dir] [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [--param name=<json>] [--params file.json] [-f text|json|csv] [-o file]
   archinsight structure [project-dir] [--format text|json] [--out file]
   archinsight environments [project-dir] [-s <source>] [--format text|json] [--out file]
   archinsight icons [search] [--format text|json] [--out file]
-  archinsight quick-action drill-down [project-dir] --element <id> [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
-  archinsight quick-action isolate [project-dir] --element <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
-  archinsight quick-action deployment [project-dir] --element <id> [-e <environment>] [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
-  archinsight quick-action find-path [project-dir] --from <id> --to <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
-  archinsight quick-action declaration [project-dir] --element <id> [-t system|light|dark] [-f text|json|dot|svg|png] [-o file]
+  archinsight quick-action drill-down [project-dir] --element <id> [-t system|light|dark] [-f text|json|dot|svg|png|html] [-o file]
+  archinsight quick-action isolate [project-dir] --element <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-t system|light|dark] [-f text|json|dot|svg|png|html] [-o file]
+  archinsight quick-action deployment [project-dir] --element <id> [-e <environment>] [-t system|light|dark] [-f text|json|dot|svg|png|html] [-o file]
+  archinsight quick-action find-path [project-dir] --from <id> --to <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-t system|light|dark] [-f text|json|dot|svg|png|html] [-o file]
+  archinsight quick-action declaration [project-dir] --element <id> [-t system|light|dark] [-f text|json|dot|svg|png|html] [-o file]
   archinsight flow roots [project-dir] [--format text|json] [--out file]
   archinsight flow list [project-dir] --edge <id> [-s <source>] [-c <context>] [-v ${viewUsage}] [-e <environment>] [-q query.aiq] [--format text|json] [--out file]
   archinsight skill init [project-dir] [--target generic|codex|claude] [--out dir] [--force]

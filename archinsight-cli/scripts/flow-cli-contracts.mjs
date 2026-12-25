@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { htmlPayload } from "./html-export-test-payload.mjs";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "archinsight-flow-cli-"));
 const cli = path.resolve("build/index.js");
@@ -135,6 +136,24 @@ repository -> unused
   assert.match(lightSvg.stdout, /fill="#f4f4f4" stroke="none"/);
   assert.notEqual(lightSvg.stdout, svg.stdout);
 
+  const flowHtml = success("render", root, "--source", "checkout.ai", "--format", "html", "--theme", "dark");
+  assert.match(flowHtml.stdout, /^<!doctype html>/);
+  const sequencePayload = htmlPayload(flowHtml.stdout);
+  assert.equal(sequencePayload.diagram.kind, "flow-sequence");
+  assert.equal(sequencePayload.diagram.activeFlowId, "checkout");
+  assert.match(sequencePayload.diagram.svg, /flow-sequence-step-reply/);
+  assert.doesNotMatch(flowHtml.stdout, /<(?:script|link)[^>]+src=/i);
+
+  const graphHtml = success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark");
+  assert.match(graphHtml.stdout, /^<!doctype html>/);
+  const graphPayload = htmlPayload(graphHtml.stdout);
+  assert.deepEqual(graphPayload.flows.map(({ id }) => id), ["checkout", "refresh", "unmatched"]);
+  assert(graphPayload.flows.every((flow) => !Object.hasOwn(flow, "svg")));
+  assert.equal(
+    success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark").stdout,
+    graphHtml.stdout,
+  );
+
   const unmatchedSvg = success("render", root, "--source", "unmatched.ai", "--format", "svg");
   assert.match(unmatchedSvg.stdout, /flow-sequence-step-missing/);
   assert.match(unmatchedSvg.stderr, /FLOW_WIRE_MISSING/);
@@ -159,7 +178,7 @@ repository -> unused
   assert.match(single.stdout, /Local ping/);
   assert.match(single.stdout, /Sends a local ping/);
 
-  failure("render", root, "--source", "checkout.ai", "--format", "dot", /DOT output is not supported/);
+  failure("render", root, "--source", "checkout.ai", "--format", "dot", /DOT output is not supported.*html/);
   failure(
     "render", root, "--source", "checkout.ai", "--view", "c2", "--format", "svg",
     /Flow sources do not accept graph scope options: --view/,
@@ -247,7 +266,9 @@ function write(name, content) {
 function run(instrumentCoverage, ...args) {
   const env = instrumentCoverage ? process.env : { ...process.env };
   if (!instrumentCoverage) delete env.NODE_V8_COVERAGE;
-  return spawnSync(process.execPath, [cli, ...args], { cwd: path.resolve(".."), encoding: "utf8", env });
+  return spawnSync(process.execPath, [cli, ...args], {
+    cwd: path.resolve(".."), encoding: "utf8", env, maxBuffer: 16 * 1024 * 1024,
+  });
 }
 
 function success(...args) {

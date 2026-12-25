@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { decodeHtmlViewerPayload } from '@archinsight/workbench/html-viewer-payload';
 import type { WorkspaceTab } from '@archinsight/workbench/types';
 import {
   createDownloadController,
@@ -108,6 +109,40 @@ describe('download controller', () => {
 
     expect(subject.svgToPngBlob).toHaveBeenCalledWith('<svg>safe</svg>');
     expect(subject.downloadBlob).toHaveBeenCalledWith('Architecture.png', subject.pngBlob);
+  });
+
+  it('exports a sanitized self-contained HTML diagram', async () => {
+    const subject = fixture();
+
+    await subject.controller.html(undefined, {
+      title: 'Architecture',
+      theme: 'dark',
+      sourceIdentity: 'architecture.ai',
+      scope: { view: 'c2' },
+      flowDiagrams: []
+    });
+
+    expect(subject.downloadText).toHaveBeenCalledOnce();
+    const [fileName, html, type] = subject.downloadText.mock.calls[0]!;
+    expect(fileName).toBe('Architecture.html');
+    expect(type).toBe('text/html;charset=utf-8');
+    expect(html).toContain('<!doctype html>');
+    const encoded = /data-encoding="gzip-base64">([A-Za-z0-9+/=]+)<\/script>/u.exec(html)?.[1];
+    expect(encoded).toBeDefined();
+    await expect(decodeHtmlViewerPayload(encoded!)).resolves.toMatchObject({ diagram: { svg: '<svg>safe</svg>' } });
+    expect(html).toContain("connect-src 'none'");
+  });
+
+  it('reports invalid HTML diagram SVG and skips unavailable diagrams', async () => {
+    const invalid = fixture({ sanitizeSvg: vi.fn(() => undefined) });
+    const context = { title: 'Architecture', theme: 'light' as const, flowDiagrams: [] };
+    await invalid.controller.html(undefined, context);
+    expect(invalid.error).toHaveBeenCalledWith('Download failed: SVG content is invalid');
+
+    const unavailable = fixture();
+    unavailable.setCanDownloadDiagram(false);
+    await unavailable.controller.html(undefined, context);
+    expect(unavailable.downloadText).not.toHaveBeenCalled();
   });
 
   it('exports the displayed diagram override when the active tab has no rendered architecture', async () => {

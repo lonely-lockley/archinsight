@@ -142,7 +142,7 @@ function verifySharedFiles(output) {
   assert.match(cli, /check for a rename or move with\s+`git log --follow -- <source>`/);
   assert.match(cli, /summary followed by one line for every added, removed,\s+or changed element, edge, and group/);
   assert(cli.includes("-f png -o diagram.png"));
-  assert.match(cli, /Every diagram render accepts `text`, `json`, `dot`, `svg`, or `png`/);
+  assert.match(cli, /^archinsight render .* -v \S+ -f html -o \S+\.html$/m);
   const quickActions = readFileSync(path.join(output, "references", "quick-actions.md"), "utf8");
   for (const action of ["drill-down", "isolate", "deployment", "find-path", "declaration"]) {
     assert(quickActions.includes(`quick-action ${action}`), `quick action docs omit '${action}'`);

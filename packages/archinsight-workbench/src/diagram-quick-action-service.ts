@@ -14,7 +14,7 @@ import {
   type LinkProjectResult,
   type QueryScope,
   type RenderGraph,
-} from '@insight/language';
+} from '@insight/language/diagram-viewer-runtime';
 import {
   beginDeployment,
   beginDrillDown,

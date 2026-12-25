@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./workspace-editor": "./src/WorkspaceEditor.svelte",
+    "./workspace-theme": "./src/WorkspaceTheme.svelte",
     "./query-editor-panel": "./src/QueryEditorPanel.svelte",
     "./monaco": "./src/insight-monaco-language.ts",
     "./monaco-session": "./src/monaco-session.ts",
@@ -32,6 +33,10 @@
     "./affected-flows-picker": "./src/AffectedFlowsPicker.svelte",
     "./flow-playback": "./src/flow-playback.ts",
     "./flow-playback-model": "./src/flow-playback-model.ts",
+    "./html-bundle": "./src/html-bundle.ts",
+    "./html-diagram-viewer": "./src/HtmlDiagramViewer.svelte",
+    "./html-viewer-payload": "./src/html-viewer-payload.ts",
+    "./diagram-viewer-controller": "./src/diagram-viewer-controller.ts",
     "./versioned-diagram-diff": "./src/versioned-diagram-diff.ts",
     "./versioned-diagram-diff-service": "./src/versioned-diagram-diff-service.ts",
     "./diagram-diff-picker": "./src/DiagramDiffRevisionPicker.svelte",

@@ -11,6 +11,7 @@ import {
   flowSequenceDiagram,
   renderDiagramDiffGraphvizArtifact,
   renderGraphvizArtifact,
+  resolveBuiltinView,
   selectDeploymentGraph,
   selectElementDrillDown,
   selectIsolatedElementGraph,
@@ -21,6 +22,9 @@ import {
   type QueryResult,
   type RenderGraph,
   type FlowSequenceDiagram,
+  type FlowSequenceBodyItem,
+  type LinkProjectResult,
+  type QueryScope,
 } from "@insight/language";
 import { openGitVersionedRepository } from "@archinsight/git";
 import { searchTechnologyIcons, technologyIconCatalog } from "@archinsight/icons";
@@ -29,6 +33,7 @@ import {
   buildVersionedDiagramDiff,
 } from "@archinsight/workbench/versioned-diagram-diff-service";
 import { createFlowSequenceRenderer } from "@archinsight/workbench/flow-sequence-renderer";
+import type { HtmlDiagramBundleInput } from "@archinsight/workbench/html-bundle";
 import {
   outputFormat,
   quickActionOutputFormat,
@@ -156,7 +161,8 @@ export async function runRender(args: ParsedArgs): Promise<void> {
       return;
     }
     const graph = await selectedGraph(project, args);
-    const artifact = renderGraphvizArtifact(project.result, graph, await resolveRenderTheme(args.theme));
+    const theme = await resolveRenderTheme(args.theme);
+    const artifact = renderGraphvizArtifact(project.result, graph, theme);
     const dot = artifact.dot;
     const format = renderFormat(args.format, "dot");
     if (format === "text") {
@@ -177,6 +183,17 @@ export async function runRender(args: ParsedArgs): Promise<void> {
     const svg = await renderSvg(dot, artifact.icons);
     if (format === "svg") {
       await writeOutput(args.output, svg);
+    } else if (format === "html") {
+      await writeOutput(args.output, await createHtmlDiagramBundle({
+        title: diagramTitle(args, graph),
+        svg,
+        theme,
+        sourceIdentity: args.tab,
+        scope: diagramScope(args, graph),
+        flowDiagrams: flowBundleDiagrams(project.result, visibleGraphFlowIds(graph)),
+        analysis: project.result,
+        queryScope: htmlQueryScope(args, graph),
+      }));
     } else {
       await writeBinaryOutput(args.output, await renderPng(svg));
     }
@@ -205,7 +222,7 @@ async function renderFlow(project: LoadedProject, args: ParsedArgs, flowId: stri
   }
   const format = renderFormat(args.format, "svg");
   if (format === "dot") {
-    throw new CliError("DOT output is not supported for flow sequence diagrams; use text, json, svg, or png");
+    throw new CliError("DOT output is not supported for flow sequence diagrams; use text, json, svg, png, or html");
   }
   const diagram = flowSequenceDiagram(project.result, flowId);
   if (diagram === undefined) throw new CliError(`Flow '${flowId}' is not linked`, "FLOW_NOT_FOUND");
@@ -224,6 +241,15 @@ async function renderFlow(project: LoadedProject, args: ParsedArgs, flowId: stri
   const renderer = await createFlowSequenceRenderer({ theme });
   const { svg } = await renderer.render({ diagram, renderId: `flow-${flowId}` });
   if (format === "svg") await writeOutput(args.output, svg);
+  else if (format === "html") await writeOutput(args.output, await createHtmlDiagramBundle({
+    title: diagram.title,
+    svg,
+    theme,
+    kind: "flow-sequence",
+    sourceIdentity: diagram.sourceIdentity,
+    flowDiagrams: flowBundleDiagrams(project.result, [flowId]),
+    activeFlowId: flowId,
+  }));
   else await writeBinaryOutput(args.output, await renderPng(svg, 200));
 }
 
@@ -314,11 +340,12 @@ export async function runDiff(args: ParsedArgs): Promise<void> {
   if (warnings.length > 0) process.stderr.write(formatDiagnostics(warnings));
   const attributedDiff = await attributeVersionedDiagramDiff(repository, semantic, signal);
   const diff = semantic.diff;
+  const theme = await resolveRenderTheme(args.theme);
   const artifact = renderDiagramDiffGraphvizArtifact(
     semantic.before.result,
     semantic.after.result,
     diff,
-    await resolveRenderTheme(args.theme),
+    theme,
   );
   const dot = artifact.dot;
   const format = renderFormat(args.format, "dot");
@@ -336,6 +363,19 @@ export async function runDiff(args: ParsedArgs): Promise<void> {
   } else {
     const svg = await renderSvg(dot, artifact.icons);
     if (format === "svg") await writeOutput(args.output, svg);
+    else if (format === "html") await writeOutput(args.output, await createHtmlDiagramBundle({
+      title: `Diagram diff ${beforeRevision}..${afterRevision}`,
+      svg,
+      theme,
+      sourceIdentity: args.tab,
+      scope: { from: beforeRevision, to: afterRevision, ...diagramScope(args, diff.graph) },
+      flowDiagrams: flowBundleDiagramsFromResults(
+        [semantic.after.result, semantic.before.result],
+        visibleGraphFlowIds(diff.graph),
+      ),
+      analysis: semantic.after.result,
+      queryScope: htmlQueryScope(args, diff.graph),
+    }));
     else await writeBinaryOutput(args.output, await renderPng(svg));
   }
   process.stderr.write(renderFinishedLine(true, "diagram diff rendered successfully"));
@@ -755,7 +795,8 @@ async function writeQuickActionGraph(
     await writeOutput(args.output, `${header}${header.length === 0 ? "" : "\n"}${formatGraph(graph)}`);
     return;
   }
-  const artifact = renderGraphvizArtifact(project, graph, await resolveRenderTheme(args.theme));
+  const theme = await resolveRenderTheme(args.theme);
+  const artifact = renderGraphvizArtifact(project, graph, theme);
   const dot = artifact.dot;
   if (format === "dot") {
     await writeOutput(args.output, dot);
@@ -766,7 +807,110 @@ async function writeQuickActionGraph(
     await writeOutput(args.output, svg);
     return;
   }
+  if (format === "html") {
+    await writeOutput(args.output, await createHtmlDiagramBundle({
+      title: quickActionTitle(metadata),
+      svg,
+      theme,
+      sourceIdentity: args.tab,
+      scope: simpleScope(metadata),
+      flowDiagrams: flowBundleDiagrams(project, visibleGraphFlowIds(graph)),
+      analysis: project,
+      queryScope: htmlQueryScope(args, graph),
+    }));
+    return;
+  }
   await writeBinaryOutput(args.output, await renderPng(svg));
+}
+
+function diagramTitle(args: ParsedArgs, graph: RenderGraph): string {
+  const source = args.tab === undefined ? graph.context : path.basename(args.tab);
+  const view = args.queryFile === undefined ? args.view ?? "c1" : path.basename(args.queryFile);
+  return `${source} · ${view}`;
+}
+
+function diagramScope(args: ParsedArgs, graph: RenderGraph): Readonly<Record<string, string | undefined>> {
+  return {
+    context: graph.context,
+    source: args.tab,
+    view: args.queryFile === undefined ? args.view ?? "c1" : undefined,
+    query: args.queryFile,
+    environment: args.environment,
+  };
+}
+
+function htmlQueryScope(args: ParsedArgs, graph: RenderGraph): QueryScope {
+  const view = args.queryFile === undefined ? resolveBuiltinView(args.view ?? "c1", true)?.id : undefined;
+  return {
+    ...(graph.context.length === 0 ? {} : { context: graph.context }),
+    ...(args.tab === undefined ? {} : { tab: args.tab }),
+    ...(view === undefined ? {} : { view }),
+    ...(args.environment === undefined ? {} : { environment: args.environment }),
+  };
+}
+
+function quickActionTitle(metadata: Readonly<Record<string, unknown>>): string {
+  const action = typeof metadata.action === "string" ? metadata.action : "quick action";
+  return `Archinsight · ${action}`;
+}
+
+function simpleScope(metadata: Readonly<Record<string, unknown>>): Readonly<Record<string, string | number | boolean | null>> {
+  return Object.fromEntries(Object.entries(metadata).filter((entry): entry is [string, string | number | boolean | null] =>
+    entry[0] !== "schemaVersion" && (entry[1] === null || ["string", "number", "boolean"].includes(typeof entry[1]))
+  ));
+}
+
+function visibleGraphFlowIds(graph: RenderGraph): readonly string[] {
+  return [...new Set(graph.edges.flatMap(({ flowParticipations = [] }) =>
+    flowParticipations.map(({ flowId }) => flowId)
+  ))].sort();
+}
+
+function flowBundleDiagrams(result: LinkProjectResult, seedFlowIds: readonly string[]): readonly FlowSequenceDiagram[] {
+  return flowBundleDiagramsFromResults([result], seedFlowIds);
+}
+
+function flowBundleDiagramsFromResults(
+  results: readonly LinkProjectResult[],
+  seedFlowIds: readonly string[],
+): readonly FlowSequenceDiagram[] {
+  const owningResult = new Map<string, LinkProjectResult>();
+  for (const result of results) {
+    for (const flow of result.flows) if (!owningResult.has(flow.id)) owningResult.set(flow.id, result);
+  }
+  const included = new Map<string, FlowSequenceDiagram>();
+  const pending = [...new Set(seedFlowIds)].sort();
+  while (pending.length > 0) {
+    const flowId = pending.shift()!;
+    const result = owningResult.get(flowId);
+    if (included.has(flowId) || result === undefined) continue;
+    const diagram = flowSequenceDiagram(result, flowId);
+    if (diagram === undefined) continue;
+    included.set(flowId, diagram);
+    for (const reference of flowReferenceIds(diagram.body ?? [])) {
+      if (!included.has(reference) && owningResult.has(reference)) pending.push(reference);
+    }
+    pending.sort();
+  }
+  return [...included.values()].sort((left, right) => left.id.localeCompare(right.id));
+}
+
+function flowReferenceIds(body: readonly FlowSequenceBodyItem[]): readonly string[] {
+  const result: string[] = [];
+  const visit = (items: readonly FlowSequenceBodyItem[]): void => {
+    for (const item of items) {
+      if (item.kind === "reference") result.push(item.targetFlowId);
+      if (item.kind === "group" || item.kind === "loop") visit(item.body);
+      if (item.kind === "condition") for (const branch of item.branches) visit(branch.body);
+    }
+  };
+  visit(body);
+  return result;
+}
+
+async function createHtmlDiagramBundle(input: HtmlDiagramBundleInput): Promise<string> {
+  const htmlBundle = await import("@archinsight/workbench/html-bundle");
+  return htmlBundle.createHtmlDiagramBundle(input);
 }
 
 export async function runSkill(args: ParsedArgs): Promise<void> {

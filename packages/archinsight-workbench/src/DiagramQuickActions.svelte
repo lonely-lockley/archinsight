@@ -6,7 +6,7 @@
     parseRenderIdentity,
     type DiagramQuickActionMetadata,
     type FlowSequenceDiagram
-  } from '@insight/language';
+  } from '@insight/language/diagram-viewer-runtime';
   import {
     quickActionRadialOffsets,
     quickActionItems,
@@ -311,7 +311,7 @@
       ? event.target.closest<HTMLButtonElement>('[data-diagram-element-id]')
       : null;
     const elementId = target?.getAttribute('data-diagram-element-id');
-    if (target === null || elementId === null) return;
+    if (target === null || elementId === null || elementId === undefined) return;
     toggleMenu(event, elementId, target);
   }
 

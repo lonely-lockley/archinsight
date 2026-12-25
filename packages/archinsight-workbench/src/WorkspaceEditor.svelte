@@ -52,6 +52,8 @@
   export let deploymentPickerAnchor: DiagramQuickActionAnchor | undefined = undefined;
   export let versioningAvailable = false;
   export let declarationNavigationAvailable = true;
+  export let codeViewAvailable = true;
+  export let queryEditingAvailable = true;
   export let diffPickerState: DiagramDiffPickerState = { status: 'closed' };
   export let diffPickerAnchor: DiagramQuickActionAnchor | undefined = undefined;
   export let viewMode: EditorViewMode = 'split';
@@ -127,7 +129,7 @@
   $: displayedQueryResult = sequenceFlow === undefined ? queryResult : undefined;
   $: onDisplayedDiagramArtifactChange(sequenceTab === undefined
     ? undefined
-    : { fileName: sequenceTab.fileName, svg: sequenceTab.svg });
+    : { fileName: sequenceTab.fileName, svg: sequenceTab.svg, sequenceFlow: sequenceTab.flow });
   $: playbackFlow = flowDiagrams.find(({ id }) => id === flowPlayback.flowId);
   $: {
     const availableFlowIds = new Set(flowDiagrams.map(({ id }) => id));
@@ -318,6 +320,7 @@
       {queryParameters}
       {queryVisible}
       {queryDocument}
+      {queryEditingAvailable}
       diagramControlsDisabled={sequenceFlow !== undefined}
       {projectQueries}
       {selectedQuery}
@@ -390,11 +393,13 @@
         onFitDiagram={onFitDiagram}
         onActualSize={onActualSize}
       />
-      <EditorViewActions
-        slot="view-actions"
-        {viewMode}
-        onSelectViewMode={onSelectViewMode}
-      />
+      {#if codeViewAvailable}
+        <EditorViewActions
+          slot="view-actions"
+          {viewMode}
+          onSelectViewMode={onSelectViewMode}
+        />
+      {/if}
       <RefreshActions
         slot="refresh-actions"
         {refreshDisabled}

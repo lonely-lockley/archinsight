@@ -4,7 +4,7 @@ import { prepareBrowserPng } from './png-fonts';
 
 const defaultFileName = 'untitled';
 
-export type DownloadExtension = '.ai' | '.svg' | '.png' | '.dot' | '.csv' | '.json';
+export type DownloadExtension = '.ai' | '.svg' | '.png' | '.html' | '.dot' | '.csv' | '.json';
 
 export function downloadText(fileName: string, content: string, type: string): void {
   downloadBlob(fileName, new Blob([content], { type }));
@@ -36,7 +36,7 @@ export async function svgToPngBlob(svg: string): Promise<Blob> {
 
 export function fileNameWithExtension(title: string, extension: DownloadExtension): string {
   const cleanTitle = sanitizeFileName(title.trim() || defaultFileName);
-  const base = cleanTitle.replace(/\.(?:aiq?|svg|png|dot|csv|json)$/i, '');
+  const base = cleanTitle.replace(/\.(?:aiq?|svg|png|html|dot|csv|json)$/i, '');
   return `${base}${extension}`;
 }
 

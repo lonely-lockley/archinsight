@@ -10,6 +10,7 @@ const handlers = () => ({
   onDownloadSource: vi.fn(),
   onDownloadSvg: vi.fn(),
   onDownloadPng: vi.fn(),
+  onDownloadHtml: vi.fn(),
   onDownloadDot: vi.fn(),
   onDownloadCsv: vi.fn(),
   onDownloadJson: vi.fn(),
@@ -61,6 +62,7 @@ describe('WorkspaceToolbar', () => {
       'download source',
       'download diagram as svg',
       'download diagram as png',
+      'download interactive diagram as HTML',
       'download diagram as DOT'
     ]);
 

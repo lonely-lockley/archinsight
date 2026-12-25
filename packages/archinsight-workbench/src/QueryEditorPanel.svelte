@@ -1,20 +1,20 @@
 <script context="module" lang="ts">
   import type * as Monaco from 'monaco-editor';
   import type { DiagramMode } from './workspace-types';
-
   import { registerQueryLanguage } from './query-monaco';
 </script>
 
 <script lang="ts">
-  import { onDestroy, onMount, tick } from 'svelte';
-  import { BUILTIN_VIEW_DEFINITIONS, queryVariableOccurrences, type BuiltinViewDefinition, type QueryParameterValue } from '@insight/language';
-  import DeploymentEnvironmentPicker from './DeploymentEnvironmentPicker.svelte';
+  import { onDestroy, tick } from 'svelte';
+  import { queryVariableOccurrences, type QueryParameterValue } from '@insight/language/query-editor-runtime';
+  import DiagramToolbar from './DiagramToolbar.svelte';
 
   export let diagramMode: DiagramMode;
   export let query: string;
   export let queryParameters: Readonly<Record<string, QueryParameterValue>> | undefined = undefined;
   export let queryVisible = false;
   export let queryDocument = false;
+  export let queryEditingAvailable = true;
   export let diagramControlsDisabled = false;
   export let projectQueries: readonly { readonly name: string; readonly paths: readonly string[]; readonly view?: string }[] = [];
   export let selectedQuery: string | undefined = undefined;
@@ -34,23 +34,16 @@
 
   const minQueryPanelHeight = 80;
   const maxQueryPanelHeight = 360;
-  $: viewControls = BUILTIN_VIEW_DEFINITIONS
-    .filter((definition) => definition.lifecycle === 'stable' && (!queryDocument || (definition.environment === 'single-relevant' && definition.id === diagramMode)))
-    .map((definition) => ({ definition, mode: diagramModeForDefinition(definition) }));
-  $: customViews = queryDocument ? [] : projectQueries.filter((query) => query.view === undefined);
-
   let monaco: typeof Monaco | undefined;
   let queryHost: HTMLDivElement;
   let queryEditor: Monaco.editor.IStandaloneCodeEditor | undefined;
   let queryModel: Monaco.editor.ITextModel | undefined;
   let suppressQueryChange = false;
   let resizeStart: { pointerId: number; startY: number; height: number } | undefined;
-  let customViewPickerHost: HTMLDivElement;
-  let customViewPickerOpen = false;
   let invalidParameter: string | undefined;
+
   $: requiredParameters = [...new Set(queryVariableOccurrences(query).map((item) => item.name))]
     .filter((name) => name !== 'context' && name !== 'tab').sort();
-
   $: normalizedQueryPanelHeight = clampQueryPanelHeight(queryPanelHeight);
   $: queryEditorStyle = queryVisible && !queryDocument
     ? requiredParameters.length > 0
@@ -59,68 +52,26 @@
     : requiredParameters.length > 0
       ? 'grid-template-rows: 36px auto;'
       : 'grid-template-rows: 36px;';
-  $: if (queryVisible && !queryDocument) {
-    void ensureQueryEditor();
-  } else {
-    disposeQueryEditor();
+  $: {
+    if (queryVisible && !queryDocument) void ensureQueryEditor();
+    else disposeQueryEditor();
   }
   $: if (queryModel !== undefined && !suppressQueryChange && queryModel.getValue() !== query) {
     suppressQueryChange = true;
     queryModel.setValue(query);
     suppressQueryChange = false;
   }
-  $: if (queryEditor !== undefined) {
-    void tick().then(() => queryEditor?.layout());
-  }
-  $: if (diagramControlsDisabled) customViewPickerOpen = false;
-  onMount(() => {
-    window.addEventListener('pointerdown', handleWindowPointerDown);
-    window.addEventListener('keydown', handleWindowKeydown);
-  });
+  $: if (queryEditor !== undefined) void tick().then(() => queryEditor?.layout());
 
   onDestroy(() => {
     stopQueryResize();
     disposeQueryEditor();
-    window.removeEventListener('pointerdown', handleWindowPointerDown);
-    window.removeEventListener('keydown', handleWindowKeydown);
   });
-
-  function handleWindowPointerDown(event: PointerEvent): void {
-    if (customViewPickerOpen
-      && event.target instanceof Node
-      && !customViewPickerHost?.contains(event.target)) {
-      customViewPickerOpen = false;
-    }
-  }
-
-  function handleWindowKeydown(event: KeyboardEvent): void {
-    if (customViewPickerOpen && event.key === 'Escape') {
-      event.preventDefault();
-      customViewPickerOpen = false;
-    }
-  }
-
-  function toggleCustomViewPicker(): void {
-    customViewPickerOpen = !customViewPickerOpen;
-    if (customViewPickerOpen && deploymentPickerOpen) onCloseDeploymentPicker();
-  }
-
-  function selectProjectQuery(name: string): void {
-    customViewPickerOpen = false;
-    onSelectProjectQuery(name);
-  }
-
-  function openProjectQuery(path: string): void {
-    customViewPickerOpen = false;
-    onOpenQueryFile?.(path);
-  }
 
   async function ensureQueryEditor(): Promise<void> {
     await tick();
-    if (!queryVisible || queryDocument || queryHost === undefined || queryEditor !== undefined) {
-      return;
-    }
-    monaco = await import('monaco-editor');
+    if (!queryVisible || queryDocument || queryHost === undefined || queryEditor !== undefined) return;
+    monaco = await import('monaco-editor/editor/editor.api');
     registerQueryLanguage(monaco);
     queryModel = monaco.editor.createModel(query, 'archinsight-query');
     queryEditor = monaco.editor.create(queryHost, {
@@ -133,16 +84,10 @@
       renderLineHighlight: 'none',
       scrollBeyondLastLine: false,
       wordWrap: 'on',
-      scrollbar: {
-        verticalScrollbarSize: 8,
-        horizontalScrollbarSize: 8
-      }
+      scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8 }
     });
     queryModel.onDidChangeContent(() => {
-      if (suppressQueryChange || queryModel === undefined) {
-        return;
-      }
-      onQueryChange(queryModel.getValue());
+      if (!suppressQueryChange && queryModel !== undefined) onQueryChange(queryModel.getValue());
     });
   }
 
@@ -155,19 +100,13 @@
 
   function beginQueryResize(event: PointerEvent): void {
     event.preventDefault();
-    resizeStart = {
-      pointerId: event.pointerId,
-      startY: event.clientY,
-      height: normalizedQueryPanelHeight
-    };
+    resizeStart = { pointerId: event.pointerId, startY: event.clientY, height: normalizedQueryPanelHeight };
     window.addEventListener('pointermove', resizeQueryPanel);
     window.addEventListener('pointerup', stopQueryResize, { once: true });
   }
 
   function resizeQueryPanel(event: PointerEvent): void {
-    if (resizeStart === undefined || event.pointerId !== resizeStart.pointerId) {
-      return;
-    }
+    if (resizeStart === undefined || event.pointerId !== resizeStart.pointerId) return;
     onQueryPanelHeightChange(clampQueryPanelHeight(resizeStart.height + event.clientY - resizeStart.startY));
   }
 
@@ -200,103 +139,33 @@
       || (typeof value === 'number' && Number.isFinite(value))
       || (Array.isArray(value) && value.every(validParameter));
   }
-
-  function diagramModeForDefinition(definition: BuiltinViewDefinition): DiagramMode {
-    return definition.id === 'no-filter' ? 'default' : definition.id;
-  }
 </script>
 
 <section class:query-open={queryVisible} class="query-editor" style={queryEditorStyle}>
-  <header class="toolbar">
-    <slot name="leading-actions"></slot>
-
-    <div class:has-custom-views={customViews.length > 0} class="diagram-modes tool-group" aria-label="View query preset">
-      {#each viewControls as control (control.definition.id)}
-        {#if control.definition.environment === 'single-relevant'}
-          <div class="deployment-picker-host">
-            <button aria-expanded={deploymentPickerOpen && !diagramControlsDisabled} aria-haspopup="listbox" aria-label={`${control.definition.label} view`} class:active-mode={selectedQuery === undefined && diagramMode === control.mode} class="has-tooltip" data-tooltip={control.definition.label} disabled={diagramControlsDisabled} type="button" on:click={() => onSelectDiagramMode(control.mode)}>
-              <span aria-hidden="true">{control.definition.shortLabel}</span>
-            </button>
-            {#if deploymentPickerOpen && !diagramControlsDisabled}
-              <div class="environment-picker-position">
-                <DeploymentEnvironmentPicker
-                  environments={deploymentEnvironments}
-                  selectedEnvironment={deploymentEnvironment}
-                  onSelect={onSelectDeploymentEnvironment}
-                  onClose={onCloseDeploymentPicker}
-                />
-              </div>
-            {/if}
-          </div>
-        {:else}
-          <button aria-label={`${control.definition.label} view`} class:active-mode={selectedQuery === undefined && diagramMode === control.mode} class="has-tooltip" data-tooltip={control.definition.label} disabled={diagramControlsDisabled} type="button" on:click={() => onSelectDiagramMode(control.mode)}>
-            <span aria-hidden="true">{control.definition.shortLabel}</span>
-          </button>
-        {/if}
-      {/each}
-      {#if customViews.length > 0}
-        <div class="custom-view-picker-host" bind:this={customViewPickerHost}>
-          <button
-            aria-expanded={customViewPickerOpen}
-            aria-haspopup="listbox"
-            aria-label="Custom view"
-            class:active-mode={selectedQuery !== undefined}
-            class="custom-view-trigger"
-            disabled={diagramControlsDisabled}
-            type="button"
-            on:click={toggleCustomViewPicker}
-          >
-            <span>{customViews.some((query) => query.name === selectedQuery) ? selectedQuery : 'Custom'}</span>
-            <i class="codicon codicon-chevron-down" aria-hidden="true"></i>
-          </button>
-          {#if customViewPickerOpen}
-            <div class="custom-view-picker" role="listbox" aria-label="Project views">
-              {#each customViews as projectQuery (projectQuery.name)}
-                <div class:selected={projectQuery.name === selectedQuery} class="custom-view-option">
-                  <button
-                    aria-selected={projectQuery.name === selectedQuery}
-                    class="custom-view-choice"
-                    role="option"
-                    type="button"
-                    on:click={() => selectProjectQuery(projectQuery.name)}
-                  >
-                    <span>{projectQuery.name}</span>
-                    {#if projectQuery.paths.length > 1}<small>conflict</small>{/if}
-                  </button>
-                  {#if onOpenQueryFile !== undefined}
-                    <button
-                      aria-label={`Go to ${projectQuery.name} query file`}
-                      class="custom-view-open has-tooltip"
-                      data-tooltip={projectQuery.paths.length === 1 ? 'Go to query file' : 'Query name is ambiguous'}
-                      disabled={projectQuery.paths.length !== 1}
-                      type="button"
-                      on:click={() => openProjectQuery(projectQuery.paths[0]!)}
-                    >
-                      <span class="declaration-icon" aria-hidden="true">⌘</span>
-                    </button>
-                  {/if}
-                </div>
-              {/each}
-            </div>
-          {/if}
-        </div>
-      {/if}
-    </div>
-
-    {#if !queryDocument}
-    <div class="query-actions tool-group" aria-label="Query actions">
-      <button aria-label="Edit query" class:active-tool={queryVisible} class="icon-button has-tooltip" data-tooltip="Edit query" disabled={diagramControlsDisabled} type="button" on:click={onToggleQuery}>
-        <span aria-hidden="true" class="query-icon"></span>
-      </button>
-    </div>
-
-    {/if}
-
-    <slot name="diagram-actions"></slot>
-    <slot name="view-actions"></slot>
-    <slot name="refresh-actions"></slot>
-    <slot name="mode-actions"></slot>
-  </header>
+  <DiagramToolbar
+    {diagramMode}
+    {queryDocument}
+    {queryEditingAvailable}
+    {queryVisible}
+    {diagramControlsDisabled}
+    {projectQueries}
+    {selectedQuery}
+    {onSelectProjectQuery}
+    {onOpenQueryFile}
+    {onSelectDiagramMode}
+    {deploymentEnvironments}
+    {deploymentEnvironment}
+    {deploymentPickerOpen}
+    {onSelectDeploymentEnvironment}
+    {onCloseDeploymentPicker}
+    {onToggleQuery}
+  >
+    <svelte:fragment slot="leading-actions"><slot name="leading-actions"></slot></svelte:fragment>
+    <svelte:fragment slot="diagram-actions"><slot name="diagram-actions"></slot></svelte:fragment>
+    <svelte:fragment slot="view-actions"><slot name="view-actions"></slot></svelte:fragment>
+    <svelte:fragment slot="refresh-actions"><slot name="refresh-actions"></slot></svelte:fragment>
+    <svelte:fragment slot="mode-actions"><slot name="mode-actions"></slot></svelte:fragment>
+  </DiagramToolbar>
 
   {#if requiredParameters.length > 0}
     <section class="query-parameters" aria-label="Query parameters">
@@ -308,362 +177,19 @@
   {/if}
 
   {#if queryVisible && !queryDocument}
-    <section class="query-panel" aria-label="Graph query">
-      <div bind:this={queryHost} class="query-monaco"></div>
-    </section>
-    <div
-      class="query-resize"
-      role="separator"
-      aria-orientation="horizontal"
-      aria-label="Resize query editor"
-      on:pointerdown={beginQueryResize}
-    ></div>
+    <section class="query-panel" aria-label="Graph query"><div bind:this={queryHost} class="query-monaco"></div></section>
+    <div class="query-resize" role="separator" aria-orientation="horizontal" aria-label="Resize query editor" on:pointerdown={beginQueryResize}></div>
   {/if}
 </section>
 
 <style>
-  .query-editor {
-    display: grid;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 1px;
-    height: 36px;
-    box-sizing: border-box;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--archinsight-border, #333333);
-    background: var(--archinsight-toolbar-bg, #242424);
-  }
-
+  .query-editor { display: grid; min-width: 0; min-height: 0; }
   .query-parameters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--archinsight-border, #333); background: var(--archinsight-toolbar-bg, #242424); font-size: 12px; }
   .query-parameters label { display: inline-flex; gap: 6px; align-items: center; }
   .query-parameters input { width: 150px; padding: 3px 6px; color: inherit; background: var(--archinsight-control-bg, #2a2a2a); border: 1px solid var(--archinsight-border, #444); }
   .parameter-error { color: var(--archinsight-danger, var(--vscode-errorForeground, #f48771)); }
-
-  .icon-button {
-    display: inline-grid;
-    place-items: center;
-    width: 32px;
-    height: 26px;
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
-    background: var(--archinsight-control-bg, #2a2a2a);
-    color: var(--archinsight-foreground, #eeeeee);
-    font-size: 14px;
-    line-height: 1;
-  }
-
-  .icon-button:hover {
-    background: var(--archinsight-control-hover-bg, #343434);
-  }
-
-  .icon-button.active-tool {
-    background: var(--archinsight-control-active-bg, #354436);
-    color: var(--archinsight-control-active-fg, #ffffff);
-  }
-
-  .has-tooltip {
-    position: relative;
-  }
-
-  .has-tooltip::after {
-    position: absolute;
-    top: calc(100% + 8px);
-    left: 50%;
-    z-index: 30;
-    max-width: 220px;
-    padding: 6px 8px;
-    border: 1px solid var(--archinsight-tooltip-border, #444444);
-    border-radius: 4px;
-    background: var(--archinsight-tooltip-bg, #181818);
-    color: var(--archinsight-tooltip-fg, var(--archinsight-foreground, #eeeeee));
-    content: attr(data-tooltip);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.25;
-    opacity: 0;
-    pointer-events: none;
-    text-align: center;
-    transform: translate(-50%, -2px);
-    transition: opacity 120ms ease, transform 120ms ease;
-    transition-delay: 0ms;
-    white-space: nowrap;
-  }
-
-  .has-tooltip:hover::after,
-  .has-tooltip:focus-visible::after {
-    opacity: 1;
-    transform: translate(-50%, 0);
-    transition-delay: 300ms;
-  }
-
-  .tool-group {
-    display: inline-flex;
-    align-items: center;
-    flex: 0 0 auto;
-    height: 28px;
-    margin-left: 6px;
-    border: 1px solid var(--archinsight-border, #3a3a3a);
-    border-radius: 4px;
-    background: var(--archinsight-control-group-bg, #202020);
-  }
-
-  .tool-group button {
-    height: 26px;
-    border: 0;
-    border-radius: 0;
-    background: var(--archinsight-control-bg, #2a2a2a);
-    color: var(--archinsight-foreground, #eeeeee);
-  }
-
-  .tool-group button + button {
-    border-left: 1px solid var(--archinsight-border, #3a3a3a);
-  }
-
-  .tool-group button:first-child {
-    border-radius: 3px 0 0 3px;
-  }
-
-  .tool-group button:last-child {
-    border-radius: 0 3px 3px 0;
-  }
-
-  .tool-group button:only-child {
-    border-radius: 3px;
-  }
-
-  .tool-group button:disabled {
-    background: var(--archinsight-control-bg, #2a2a2a);
-    color: var(--archinsight-disabled-foreground, #666666);
-    cursor: not-allowed;
-  }
-
-  .diagram-modes {
-    margin-right: 0;
-  }
-
-  .diagram-modes button {
-    width: auto;
-    min-width: 32px;
-    padding: 0 7px;
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0;
-  }
-
-  .diagram-modes button.active-mode {
-    background: var(--archinsight-control-active-bg, #354436);
-    color: var(--archinsight-control-active-fg, #ffffff);
-    font-weight: 500;
-  }
-
-  .diagram-modes button:hover {
-    background: var(--archinsight-control-hover-bg, #343434);
-    color: var(--archinsight-foreground, #eeeeee);
-  }
-
-  .diagram-modes button:disabled:hover,
-  .diagram-modes button.active-mode:disabled,
-  .diagram-modes button.active-mode:disabled:hover {
-    background: var(--archinsight-control-bg, #2a2a2a);
-    color: var(--archinsight-disabled-foreground, #666666);
-  }
-
-  .diagram-modes button.active-mode:hover {
-    background: var(--archinsight-control-active-bg, #354436);
-    color: var(--archinsight-control-active-fg, #ffffff);
-  }
-
-  .custom-view-picker-host {
-    position: relative;
-    align-self: stretch;
-    border-left: 1px solid var(--archinsight-border, #3a3a3a);
-  }
-
-  .diagram-modes .custom-view-trigger {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    width: 88px;
-    border-radius: 0 3px 3px 0;
-  }
-
-  .custom-view-trigger > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .custom-view-trigger .codicon {
-    flex: 0 0 auto;
-    margin-left: auto;
-    font-size: 12px;
-  }
-
-  .custom-view-picker {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 80;
-    min-width: 220px;
-    padding: 4px;
-    border: 1px solid var(--archinsight-border, #454545);
-    border-radius: 4px;
-    background: var(--archinsight-toolbar-bg, #242424);
-    box-shadow: var(--archinsight-shadow, 0 10px 28px rgb(0 0 0 / 35%));
-  }
-
-  .custom-view-option {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 30px;
-    min-height: 32px;
-    border-radius: 3px;
-  }
-
-  .custom-view-option:hover,
-  .custom-view-option.selected {
-    background: var(--archinsight-control-hover-bg, #343434);
-  }
-
-  .custom-view-option.selected {
-    background: var(--archinsight-control-active-bg, #354436);
-  }
-
-  .diagram-modes .custom-view-option button {
-    width: auto;
-    height: auto;
-    min-width: 0;
-    min-height: 32px;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .diagram-modes .custom-view-choice {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    justify-content: space-between;
-    overflow: hidden;
-    padding: 0 8px;
-    text-align: left;
-  }
-
-  .custom-view-choice > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .custom-view-choice small {
-    color: var(--archinsight-muted, #a8a8a8);
-    font-size: 10px;
-  }
-
-  .diagram-modes .custom-view-open {
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border-left: 1px solid var(--archinsight-border, #454545);
-  }
-
-  .diagram-modes .custom-view-open:hover,
-  .diagram-modes .custom-view-open:focus-visible {
-    background: var(--archinsight-selection-overlay, rgb(255 255 255 / 8%));
-    outline: none;
-  }
-
-  .diagram-modes .custom-view-open:disabled {
-    color: var(--archinsight-muted, #666666);
-    cursor: default;
-  }
-
-  .declaration-icon {
-    font: 600 16px/1 system-ui, sans-serif;
-  }
-
-  .deployment-picker-host {
-    position: relative;
-    align-self: stretch;
-    border-left: 1px solid var(--archinsight-border, #3a3a3a);
-  }
-
-  .deployment-picker-host > button {
-    height: 26px;
-    border-radius: 0 3px 3px 0;
-  }
-
-  .diagram-modes.has-custom-views .deployment-picker-host > button {
-    border-radius: 0;
-  }
-
-  .environment-picker-position {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 80;
-  }
-
-  .query-icon {
-    position: relative;
-    display: block;
-    width: 14px;
-    height: 14px;
-  }
-
-  .query-icon::before {
-    position: absolute;
-    top: 2px;
-    left: 1px;
-    width: 10px;
-    height: 11px;
-    border: 1.25px solid currentColor;
-    border-radius: 50% / 18%;
-    content: "";
-  }
-
-  .query-icon::after {
-    position: absolute;
-    right: -1px;
-    bottom: 1px;
-    width: 9px;
-    height: 7px;
-    background: currentColor;
-    clip-path: polygon(0 0, 100% 0, 62% 45%, 62% 100%, 38% 100%, 38% 45%);
-    content: "";
-  }
-
-  .query-panel {
-    display: grid;
-    min-width: 0;
-    min-height: 0;
-    background: var(--archinsight-toolbar-bg, #242424);
-  }
-
-  .query-monaco {
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    background: var(--archinsight-panel-bg, #1f1f1f);
-  }
-
-  .query-resize {
-    position: relative;
-    z-index: 4;
-    min-height: 6px;
-    cursor: row-resize;
-    border-top: 1px solid var(--archinsight-border, #151515);
-    border-bottom: 1px solid var(--archinsight-border-strong, #3b3b3b);
-    background: var(--archinsight-resize-bg, #262626);
-  }
-
-  .query-resize:hover {
-    background: color-mix(in srgb, var(--archinsight-resize-hover-bg, var(--color-primary)) 27%, transparent);
-  }
+  .query-panel { display: grid; min-width: 0; min-height: 0; background: var(--archinsight-toolbar-bg, #242424); }
+  .query-monaco { width: 100%; height: 100%; min-height: 0; overflow: hidden; background: var(--archinsight-panel-bg, #1f1f1f); }
+  .query-resize { position: relative; z-index: 4; min-height: 6px; cursor: row-resize; border-top: 1px solid var(--archinsight-border, #151515); border-bottom: 1px solid var(--archinsight-border-strong, #3b3b3b); background: var(--archinsight-resize-bg, #262626); }
+  .query-resize:hover { background: color-mix(in srgb, var(--archinsight-resize-hover-bg, var(--color-primary)) 27%, transparent); }
 </style>

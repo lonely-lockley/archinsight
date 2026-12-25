@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { htmlPayload } from "./html-export-test-payload.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -117,6 +118,11 @@ system c
 
   const svg = success("diff", project, "--from", before, "--to", after, "--view", "c1", "--format", "svg");
   assert.match(svg.stdout, /<svg\b/);
+  const html = success("diff", project, "--from", before, "--to", after, "--view", "c1", "--format", "html");
+  assert.match(html.stdout, /^<!doctype html>/);
+  const scope = htmlPayload(html.stdout).diagram.scope;
+  assert.equal(scope.from, before);
+  assert.equal(scope.to, after);
   const png = path.join(root, "diff.png");
   success("diff", project, "--from", before, "--to", after, "--view", "c1", "--format", "png", "--out", png);
   assert.deepEqual([...readFileSync(png).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
@@ -178,7 +184,9 @@ function git(...args) {
 }
 
 function run(...args) {
-  return spawnSync(process.execPath, [cli, ...args], { cwd: path.resolve(".."), encoding: "utf8" });
+  return spawnSync(process.execPath, [cli, ...args], {
+    cwd: path.resolve(".."), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+  });
 }
 
 function success(...args) {

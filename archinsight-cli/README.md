@@ -17,14 +17,14 @@ and option reference.
 archinsight link [project-dir] [--format text|json] [--out file]
 archinsight structure [project-dir] [--format text|json] [--out file]
 archinsight query [project-dir] [-s <source>] [-c <context>] [-v c1|c2|c3|c4|deployment-system|deployment-container|deployment|no-filter] [-e <environment>] [-q <query.aiq>] [--param name=<json>] [--params file.json] [-f text|json|csv] [-o file]
-archinsight render [project-dir] [-s <source>] [-c <context>] [-v c1|c2|c3|c4|deployment-system|deployment-container|deployment|no-filter] [-e <environment>] [-q <query.aiq>] [-f text|json|dot|svg|png] [-o file]
-archinsight diff [project-dir] --from <commit> --to <commit> [-s <source>] [-c <context>] [-v c1|c2|c3|c4|deployment-system|deployment-container|deployment|no-filter] [-e <environment>] [-q <query.aiq>] [--param name=<json>] [--params file.json] [-f text|json|dot|svg|png] [-o file]
+archinsight render [project-dir] [-s <source>] [-c <context>] [-v c1|c2|c3|c4|deployment-system|deployment-container|deployment|no-filter] [-e <environment>] [-q <query.aiq>] [-f text|json|dot|svg|png|html] [-o file]
+archinsight diff [project-dir] --from <commit> --to <commit> [-s <source>] [-c <context>] [-v c1|c2|c3|c4|deployment-system|deployment-container|deployment|no-filter] [-e <environment>] [-q <query.aiq>] [--param name=<json>] [--params file.json] [-f text|json|dot|svg|png|html] [-o file]
 archinsight environments [project-dir] [-s <source>] [--format text|json] [--out file]
-archinsight quick-action drill-down [project-dir] --element <id> [-f text|json|dot|svg|png] [-o file]
-archinsight quick-action isolate [project-dir] --element <id> [-v <view>] [-s <source>] [-c <context>] [-f text|json|dot|svg|png] [-o file]
-archinsight quick-action deployment [project-dir] --element <id> [-e <environment>] [-f text|json|dot|svg|png] [-o file]
-archinsight quick-action find-path [project-dir] --from <id> --to <id> [-v <view>] [-s <source>] [-c <context>] [-e <environment>] [-f text|json|dot|svg|png] [-o file]
-archinsight quick-action declaration [project-dir] --element <id> [-f text|json|dot|svg|png] [-o file]
+archinsight quick-action drill-down [project-dir] --element <id> [-f text|json|dot|svg|png|html] [-o file]
+archinsight quick-action isolate [project-dir] --element <id> [-v <view>] [-s <source>] [-c <context>] [-f text|json|dot|svg|png|html] [-o file]
+archinsight quick-action deployment [project-dir] --element <id> [-e <environment>] [-f text|json|dot|svg|png|html] [-o file]
+archinsight quick-action find-path [project-dir] --from <id> --to <id> [-v <view>] [-s <source>] [-c <context>] [-e <environment>] [-f text|json|dot|svg|png|html] [-o file]
+archinsight quick-action declaration [project-dir] --element <id> [-f text|json|dot|svg|png|html] [-o file]
 archinsight flow roots [project-dir] [--format text|json] [--out file]
 archinsight flow list [project-dir] --edge <id> [-s <source>] [-c <context>] [-v <view>] [-e <environment>] [-q <query.aiq>] [--format text|json] [--out file]
 archinsight skill init [project-dir] [--target generic|codex|claude] [--out dir] [--force]
@@ -94,10 +94,10 @@ Output formats follow the kind of result:
 | `link`, `structure`, `environments`, `icons`, `flow roots` | `text`, `json` |
 | `flow list` | `text`, `json` |
 | `query` | `text`, `json`, `csv` for tables; `text`, `json` for graphs |
-| `render`, `diff`, every `quick-action` | `text`, `json`, `dot`, `svg`, `png` |
+| `render`, `diff`, every `quick-action` | `text`, `json`, `dot`, `svg`, `png`, `html` |
 
 Use `render --query <file.aiq>` when a graph-returning custom query must be
-exported as DOT, SVG, or PNG. Table-returning queries are data rather than
+exported as DOT, SVG, PNG, or self-contained interactive HTML. Table-returning queries are data rather than
 diagrams and remain available through `query` as text, JSON, or CSV.
 
 SVG and PNG rendering automatically include technology icons resolved from the
@@ -107,9 +107,14 @@ for selection and override rules.
 
 When `--source` selects a flow source, `render` produces its native sequence
 diagram instead of selecting a graph view. Flow sequences support text, JSON,
-SVG, and PNG; DOT is unavailable because sequence layout does not use
+SVG, PNG, and HTML; DOT is unavailable because sequence layout does not use
 Graphviz. Do not combine a flow source with `--context`, `--view`,
 `--environment`, or `--query`.
+
+HTML output opens as a single interactive file in a browser. Graph exports
+embed the linked model for C/D views, diagram quick actions, and flow playback
+where flows participate. See the [interactive export guide](https://github.com/lonely-lockley/archinsight/blob/master/docs/cli.md#export-a-portable-interactive-diagram)
+for the CLI command and how to select the starting view.
 
 Resolve an edge id from `query --format json`, then list the behavioral
 scenarios using that exact linked edge:
@@ -146,7 +151,8 @@ Element identity is its canonical linked id. Relationships are matched by their
 rendered endpoints and semantic content, so a source line shift alone does not
 create a false removal and addition.
 
-The default format is DOT. SVG and PNG produce a ready-to-view diagram; text
+The default format is DOT. SVG and PNG produce a ready-to-view image, while
+HTML produces a self-contained interactive diagram; text
 prints counts by change kind followed by one line for every added, removed, or
 changed element, edge, and group. JSON returns `diagram-diff.v1` together with an
 `attributed-diagram-diff.v1` result: stable change ids, semantic source origins,
@@ -226,8 +232,8 @@ Find path never treats edges as undirected. `--from A --to B` and
 `--from B --to A` are separate requests and may produce different results. To
 reverse the search, swap the two arguments explicitly.
 
-Every quick action also supports text, DOT, SVG, and PNG. Write binary output to a
-file:
+Every quick action also supports text, JSON, DOT, SVG, PNG, and HTML. Write
+binary output to a file:
 
 ```shell
 archinsight quick-action find-path . \

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import type { FlowInfrastructureImpact } from '@insight/language';
+  import type { FlowInfrastructureImpact } from '@insight/language/diagram-viewer-runtime';
   import './overlay-picker.css';
 
   export let impacts: readonly FlowInfrastructureImpact[] = [];
+  export let sourceNavigationAvailable = true;
   export let onSelect: (flowId: string) => void = () => {};
   export let onOpenSource: (flowId: string) => void = () => {};
   export let onClose: () => void = () => {};
@@ -38,13 +39,15 @@
   {#if impacts.length > 1}<input class="archinsight-picker__control" bind:value={filter} aria-label="Filter affected flows" placeholder="Filter affected flows" type="search" />{/if}
   <div class="archinsight-picker__options" role="listbox">
     {#each filtered as impact (`${impact.flowId}\0${impact.environment ?? ''}`)}
-      <div class="impact-row">
+      <div class:without-source={!sourceNavigationAvailable} class="impact-row">
         <button aria-selected="false" class="archinsight-picker__option impact-choice" role="option" type="button" on:click={() => onSelect(impact.flowId)}>
           <span>{impact.title}</span>
           <small class="archinsight-picker__muted">{impact.environment ?? 'unknown environment'} · {impact.kinds.join(', ')} · steps {impact.ordinals.join(', ')}</small>
           <small class="impact-path">{impact.evidencePaths[0]?.join(' → ') ?? impact.infrastructureId}</small>
         </button>
-        <button aria-label={`Go to ${impact.title} flow source`} class="impact-source" title="Go to flow source" type="button" on:click={() => onOpenSource(impact.flowId)}><span class="archinsight-picker__source-icon" aria-hidden="true">⌘</span></button>
+        {#if sourceNavigationAvailable}
+          <button aria-label={`Go to ${impact.title} flow source`} class="impact-source" title="Go to flow source" type="button" on:click={() => onOpenSource(impact.flowId)}><span class="archinsight-picker__source-icon" aria-hidden="true">⌘</span></button>
+        {/if}
       </div>
     {/each}
     {#if filtered.length === 0}<div class="archinsight-picker__message">No matching affected flows</div>{/if}
@@ -56,6 +59,7 @@
   .affected-flow-picker { --archinsight-picker-width: 360px; }
   .archinsight-picker__control { margin-bottom: 6px; }
   .impact-row { display: grid; grid-template-columns: minmax(0, 1fr) 32px; border-radius: 4px; background: var(--archinsight-control-bg, #2a2a2a); }
+  .impact-row.without-source { grid-template-columns: minmax(0, 1fr); }
   .impact-row + .impact-row { margin-top: 3px; }
   .impact-choice { margin: 0; background: transparent; }
   .impact-path { max-width: 100%; overflow: hidden; color: var(--archinsight-muted, #aaa); text-overflow: ellipsis; white-space: nowrap; }

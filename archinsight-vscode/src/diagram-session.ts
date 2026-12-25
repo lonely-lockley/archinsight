@@ -3,7 +3,7 @@ import type { QueryTableResult } from "@insight/language";
 import type { DiagramQuickActionMetadata } from "@insight/language";
 import type { DiagramNotice } from "@archinsight/contracts";
 
-export type DiagramArtifactKind = "source" | "svg" | "png" | "dot" | "csv" | "json";
+export type DiagramArtifactKind = "source" | "svg" | "png" | "html" | "dot" | "csv" | "json";
 
 export interface DiagramQueryState<TView extends string> {
   readonly view: TView;
@@ -67,6 +67,7 @@ export interface DiagramSourceArtifact {
 export interface DiagramDownloadArtifact {
   readonly fileName: string;
   readonly svg: string;
+  readonly html?: string;
 }
 
 export class DiagramSession<
@@ -178,6 +179,14 @@ export class DiagramSession<
         return false;
       }
       await this.saveText(diagramOverride?.fileName ?? state!.fileName, ".svg", svg);
+      return true;
+    }
+    if (kind === "html") {
+      if (diagramOverride?.html === undefined) {
+        this.ports.warn("No interactive HTML bundle is available.");
+        return false;
+      }
+      await this.saveText(diagramOverride.fileName, ".html", diagramOverride.html);
       return true;
     }
     if (kind === "dot") {

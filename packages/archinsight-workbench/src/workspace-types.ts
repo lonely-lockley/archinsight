@@ -1,5 +1,5 @@
 import type { DiagnosticDto, DiagramNotice, FileTreeNode } from '@archinsight/contracts';
-import type { BuiltinDiagramView, QueryParameterValue, QueryTableResult, RenderTheme } from '@insight/language';
+import type { BuiltinDiagramView, FlowSequenceDiagram, QueryParameterValue, QueryTableResult, RenderTheme } from '@insight/language';
 
 export type ProjectUiState = {
   sidebarVisible: boolean;
@@ -56,6 +56,7 @@ export type EditorViewMode = 'split' | 'code' | 'diagram';
 export type DisplayedDiagramArtifact = {
   fileName: string;
   svg?: string;
+  sequenceFlow?: FlowSequenceDiagram;
 };
 
 export type TreeNode = FileTreeNode;

@@ -191,6 +191,21 @@ describe('shared transport contracts', () => {
     expect(() => parseWorkbenchWebviewToHostMessage({
       command: 'download', kind: 'png', diagram: { fileName: 'checkout.ai', svg: 42 }
     })).toThrow(ContractValidationError);
+    expect(parseWorkbenchWebviewToHostMessage({
+      command: 'download', kind: 'html', diagram: {
+        fileName: 'checkout.ai', svg: '<svg />', html: '<!doctype html>', activeFlowId: 'checkout'
+      }
+    })).toEqual({
+      command: 'download', kind: 'html', diagram: {
+        fileName: 'checkout.ai', svg: '<svg />', html: '<!doctype html>', activeFlowId: 'checkout'
+      }
+    });
+    expect(() => parseWorkbenchWebviewToHostMessage({
+      command: 'download', kind: 'html', diagram: { fileName: 'checkout.ai', svg: '<svg />', html: 42 }
+    })).toThrow(ContractValidationError);
+    expect(() => parseWorkbenchWebviewToHostMessage({
+      command: 'download', kind: 'html', diagram: { fileName: 'checkout.ai', svg: '<svg />', activeFlowId: 42 }
+    })).toThrow(ContractValidationError);
   });
 
   it('validates diagram quick-action messages and state', () => {

@@ -5,6 +5,7 @@ import { loadTechnologyIconSvg, technologyIconCatalog } from '../../packages/arc
 
 for (const output of [
   'dist/extension.cjs',
+  'dist/html-bundle-host.cjs',
   'dist/project-analysis-worker.cjs',
   'dist/project-source-parser-worker.cjs',
   'dist/diagram-viz-worker.cjs',
@@ -23,6 +24,10 @@ const shared = {
   alias: {
     // Package-local file dependencies otherwise give each workspace package
     // its own copy of the complete language runtime in the extension bundle.
+    '@insight/language/diagram-runtime': path.resolve('../packages/insight-language/src/diagram-runtime.ts'),
+    '@insight/language/diagram-viewer-runtime': path.resolve('../packages/insight-language/src/diagram-viewer-runtime.ts'),
+    '@insight/language/flow-render-identity': path.resolve('../packages/insight-language/src/flow-render-identity.ts'),
+    '@insight/language/indexed-graph-runtime': path.resolve('../packages/insight-language/src/indexed-graph-runtime.ts'),
     '@insight/language': path.resolve('../packages/insight-language/src/index.ts'),
     '@insight/language/node-parallel-parser': path.resolve('../packages/insight-language/src/node-parallel-parser.ts'),
     '@insight/language/query-result-format': path.resolve('../packages/insight-language/src/query-result-format.ts'),
@@ -33,6 +38,7 @@ await build({
   ...shared,
   entryPoints: {
     extension: 'src/extension.ts',
+    'html-bundle-host': '../packages/archinsight-workbench/src/html-bundle.ts',
     'project-analysis-worker': 'src/project-analysis-worker.ts',
     'project-source-parser-worker': '../packages/insight-language/src/node-parallel-parser-worker.ts',
   },

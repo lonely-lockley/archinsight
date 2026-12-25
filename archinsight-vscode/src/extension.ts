@@ -24,6 +24,7 @@ import {
   elementCompletionDocumentation,
   completionDeploymentEnvironments,
   filterTypeHierarchy,
+  flowSequenceDiagrams,
   insightSemanticTokenModifiers,
   insightSemanticTokenTypes,
   InsightLanguageService,
@@ -74,6 +75,7 @@ import {
   type TransientDiagramResultKind,
 } from "@archinsight/workbench/diagram-quick-actions";
 import { technologyIconEdit, technologyIconQuery } from "@archinsight/workbench/technology-icon-picker-model";
+import type { HtmlDiagramBundleInput } from "@archinsight/workbench/html-bundle";
 import {
   technologyIconDataUri as technologyIconDataUriString,
 } from "@archinsight/workbench/technology-icon-preview";
@@ -2653,10 +2655,28 @@ class ArchinsightWorkbenchEditorSession {
 
   async download(
     kind: DiagramArtifactKind,
-    diagramOverride?: { readonly fileName: string; readonly svg: string },
+    diagramOverride?: { readonly fileName: string; readonly svg: string; readonly html?: string; readonly activeFlowId?: string },
   ): Promise<void> {
     const current = this.project.current;
     const sourceName = this.sourceName(current);
+    let html = diagramOverride?.html;
+    if (kind === "html" && diagramOverride !== undefined && current !== undefined) {
+      const flowDiagrams = flowSequenceDiagrams(current.result);
+      const sequenceFlow = diagramOverride.activeFlowId === undefined
+        ? undefined
+        : flowDiagrams.find(({ id }) => id === diagramOverride.activeFlowId);
+      html = await createHtmlDiagramBundle({
+        title: sequenceFlow?.title ?? path.basename(diagramOverride.fileName),
+        svg: diagramOverride.svg,
+        theme: renderThemeForColorThemeKind(vscode.window.activeColorTheme.kind),
+        kind: sequenceFlow === undefined ? "graph" : "flow-sequence",
+        sourceIdentity: sourceName,
+        flowDiagrams,
+        activeFlowId: sequenceFlow?.id,
+        analysis: current.result,
+        queryScope: this.quickActionScope(current),
+      });
+    }
     await this.diagram.download(
       kind,
       kind === "source" ? {
@@ -2666,6 +2686,7 @@ class ArchinsightWorkbenchEditorSession {
       diagramOverride === undefined ? undefined : {
         fileName: path.basename(diagramOverride.fileName),
         svg: diagramOverride.svg,
+        ...(html === undefined ? {} : { html }),
       },
     );
   }
@@ -3304,6 +3325,14 @@ function projectStructureLocation(
   return source === undefined
     ? undefined
     : location(project, { sourceName: source.source, line: source.line, column: source.column });
+}
+
+async function createHtmlDiagramBundle(input: HtmlDiagramBundleInput): Promise<string> {
+  const modulePath = path.join(__dirname, "html-bundle-host.cjs");
+  const htmlBundle = await import(modulePath) as {
+    readonly createHtmlDiagramBundle: (value: HtmlDiagramBundleInput) => Promise<string>;
+  };
+  return htmlBundle.createHtmlDiagramBundle(input);
 }
 
 function location(project: LinkedProject, source: { readonly sourceName: string; readonly line: number; readonly column: number } | undefined): vscode.Location | undefined {

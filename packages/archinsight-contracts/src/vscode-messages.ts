@@ -136,8 +136,8 @@ export type WorkbenchWebviewToHostMessage =
   | { command: 'refresh' }
   | {
     command: 'download';
-    kind: 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json';
-    diagram?: { fileName: string; svg: string };
+    kind: 'source' | 'svg' | 'png' | 'html' | 'dot' | 'csv' | 'json';
+    diagram?: { fileName: string; svg: string; html?: string; activeFlowId?: string };
   }
   | { command: 'editQuery'; view: BuiltinDiagramView; query: string }
   | { command: 'png'; dataUrl: string }
@@ -224,15 +224,17 @@ export function parseWorkbenchWebviewToHostMessage(value: unknown): WorkbenchWeb
     case 'editQuery': return { command: 'editQuery', view: view(input.view), query: string(input.query, 'query') };
     case 'download': {
       const kind = string(input.kind, 'kind');
-      if (!['source', 'svg', 'png', 'dot', 'csv', 'json'].includes(kind)) throw new ContractValidationError('download kind is invalid');
+      if (!['source', 'svg', 'png', 'html', 'dot', 'csv', 'json'].includes(kind)) throw new ContractValidationError('download kind is invalid');
       const diagram = input.diagram === undefined ? undefined : record(input.diagram, 'diagram');
       return {
         command: 'download',
-        kind: kind as 'source' | 'svg' | 'png' | 'dot' | 'csv' | 'json',
+        kind: kind as 'source' | 'svg' | 'png' | 'html' | 'dot' | 'csv' | 'json',
         ...(diagram === undefined ? {} : {
           diagram: {
             fileName: string(diagram.fileName, 'diagram.fileName'),
-            svg: string(diagram.svg, 'diagram.svg')
+            svg: string(diagram.svg, 'diagram.svg'),
+            ...(diagram.html === undefined ? {} : { html: string(diagram.html, 'diagram.html') }),
+            ...(diagram.activeFlowId === undefined ? {} : { activeFlowId: string(diagram.activeFlowId, 'diagram.activeFlowId') })
           }
         })
       };

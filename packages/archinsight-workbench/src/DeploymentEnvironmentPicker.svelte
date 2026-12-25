@@ -76,6 +76,19 @@
 </div>
 
 <style>
+  .environment-picker {
+    display: flex;
+    flex-direction: column;
+    max-width: 100%;
+    max-height: var(--archinsight-environment-picker-max-height, none);
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .environment-filter, .environment-picker > .archinsight-picker__footer {
+    flex: none;
+  }
+
   .environment-filter {
     margin-bottom: 6px;
   }
