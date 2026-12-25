@@ -20,13 +20,13 @@ assert.match(authoring, /Counterexample: implementation metadata in the flow hea
 assert.match(authoring, /Do not wrap the entire flow or an entire condition branch/i);
 assert.match(authoring, /Do not replace an explicit transition with metadata such as `referencedBy`/i);
 assert.match(reference, /archinsight flow roots \. --format json/);
-assert.match(reference, /one untraced root at a time/i);
-assert.match(reference, /never invent/i);
-assert.match(reference, /never rewrite the curated model automatically/i);
+assert(reference.includes('Treat `0/0` as no roots detected by this scan'));
+assert.match(reference, /Resolve interface implementations, dispatch, feature flags, targets/);
+assert.match(reference, /For a flow-only change, preserve the existing model/);
 assert.match(reference, /codeSource/);
 assert.match(reference, /codeSymbol/);
 assert.match(reference, /codeCommit/);
-assert.match(reference, /structural exposure,\s*not a guaranteed outage/i);
+assert.match(reference, /structural exposure and does not predict an outage/i);
 assert.match(authoring, /archinsight render \. --source flows\/<flow-source>\.ai --format svg/);
 
 const cli = readFileSync(path.join(root, 'shared/references/cli.md'), 'utf8');

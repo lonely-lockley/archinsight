@@ -246,3 +246,10 @@ dedicated location. Replacing an existing generated package requires an
 explicit `--force`; keep project-authored instructions outside that generated
 directory.
 
+The generated skill includes a workflow for building or refreshing an as-is
+model from code and a governance workflow for comparing implementation with
+an agreed model. Both trace behavioral flows and keep verification checkpoints
+for the scenarios and environments actually covered. Governance reports
+differences in both directions and identifies where incomplete coverage limits
+the conclusions.
+

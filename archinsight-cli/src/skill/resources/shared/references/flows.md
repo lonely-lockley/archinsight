@@ -1,84 +1,61 @@
-# Generating Flows from Code
+# Tracing Flows from Code
 
-Flows are behavioral facts over the curated architecture. They describe which
-activation drives ordered C1-C3 interactions; they do not replace `links:` and
-must never rewrite the curated model automatically.
+Use this reference for evidence collection and tracing. For as-is documentation
+or governance, see [Architecture from Implementation Evidence](architecture-from-code.md).
+For a flow-only change, preserve the existing model and its `links:`.
 
-## Inventory the denominator
+## Inventory the evidence and entry points
 
-Start with the deterministic root inventory:
+Identify the Insight project root independently of the implementation roots.
+Point model commands at the intended Insight project. A larger repository
+root may contain unrelated models and example fixtures. Inventory accessible
+repositories and revisions, code, effective configuration and IaC, and available
+models, diagrams and documentation. Record gaps in access and scope.
+
+Use code and effective configuration as primary evidence of implementation.
+Existing diagrams and documents can clarify names, boundaries and intent.
+In governance, the selected model supplies the expected architecture.
+Record conflicts and unresolved targets explicitly.
+
+Start at real UI actions, API/RPC handlers, scheduled jobs, incoming events,
+or transitions from another flow. Inspect the framework's actual registration
+mechanisms and UI handlers. When the working directory is the Insight project
+root and contains relevant implementation sources, use the inventory as an
+additional input:
 
 ```shell
 archinsight flow roots . --format json
 ```
 
-The result is `flow-root-inventory.v1`. It detects supported HTTP/RPC,
-scheduler, CronJob, and event-listener registrations, records exact source
-evidence, and reports `traced / total` coverage. Treat the inventory as a
-bounded work queue, not proof that unsupported frameworks have no roots.
+`flow-root-inventory.v1` counts only the supported registrations found under
+that directory and their linked flows. For example, an HTTP route detector may
+miss a handler declared through a framework's file naming convention.
+Treat `0/0` as no roots detected by this scan. Track relevant roots located
+manually, traced scenarios, unchecked variants and unresolved segments in the
+project notes or report. If the project uses the CLI inventory's activation
+mapping, keep the exact detected root id in `activation`. Keep source, symbol
+and revision provenance on interactions.
 
-Work on one untraced root at a time. Do not combine roots merely because they
-share code. Use the root's exact `id` as the flow's `activation` value so the
-next inventory run can measure coverage deterministically.
+## Trace one scenario at a time
 
-## Trace one root
-
-1. Read the root registration and its target symbol.
-2. Follow calls and configuration only as far as architectural C1-C3
-   participants. Do not emit statement, method, or class participants.
-3. Resolve DI/interface implementations and configured destinations from
-   repository evidence. If a target remains uncertain, stop that branch and
-   report it; never invent an import or silently omit the uncertainty.
-4. Preserve sync/async behavior and source order. Use reverse arrows for reply
-   or reverse traversal. Duplicate a shared fragment in the first version
-   instead of inventing a reusable abstraction.
-5. Compare every imported-to-imported interaction with existing `links:`.
-   Missing-wire drift is a review result, not permission to add or edit a
-   structural link.
-
-Create an ordinary `.ai` source:
-
-```insight
-flow checkout
-    name = Checkout
-    activation = http:src/CheckoutController.java:POST:/checkout
-    activationKind = http
-    codeSource = src/CheckoutController.java
-    codeSymbol = checkout
-    codeCommit = <git-commit>
-
-import api from context shop
-import payments from context billing
-
-api -> payments
-    call = authorize
-    codeSource = src/CheckoutService.java
-    codeSymbol = authorize
-    codeCommit = <git-commit>
-```
-
-Every generated interaction must carry `codeSource`, `codeSymbol`, and
-`codeCommit` when those facts are available. These attributes are provenance;
-they do not affect structural-wire matching. Keep flow ids deterministic and
-human-readable from the activation identity. Authors never add step ids or
-ordinals.
-
-## Validate and review
-
-After each generated source:
-
-```shell
-archinsight link . --format text
-archinsight flow roots . --format json
-```
-
-Fix syntax and resolution errors. Surface missing-wire and ambiguous-wire
-diagnostics for human review; do not suppress them or mutate `links:`. Review
-the semantic diff of the generated `.ai` file, including reordered steps and
-provenance changes. Re-run the inventory and report the exact coverage count,
-unresolved targets, and unsupported root mechanisms.
-
-Static tracing means “may interact”, not “always interacts”. A flow passing
-through Redis or another deployment resource establishes structural exposure,
-not a guaranteed outage. Retry, fallback, circuit breaker, and degradation
-outcomes require explicit later semantics.
+1. Follow the actual path from trigger to an observable result. Verify relevant
+   success, failure and partial-success paths. Follow meaningful continuations
+   after the core operation, such as a save that persists data before a later
+   refresh fails. Keep asynchronous result delivery separate from synchronous
+   responses.
+2. Resolve interface implementations, dispatch, feature flags, targets and
+   environment-specific behavior from source and configuration evidence.
+   Record uncertainty at the point where a path becomes unverified. Keep
+   evidence and flow participants at architectural C1–C3 granularity. Use files
+   and symbols as provenance instead of modeling their names as participants.
+3. Use [Authoring Flows](flow-authoring.md) for the actual source. Keep a stable
+   human-readable flow id, preserve source order and data direction, and use
+   `ref` for known transitions to separately modeled flows. Carry `codeSource`,
+   `codeSymbol` and `codeCommit` on the implementation interaction when
+   available. Record shared verification scope and revisions separately.
+   Authors never add step ids or ordinals.
+4. Link the selected Insight project and inspect diagnostics. Review the
+   semantic changes in participants, branch structure, interactions and
+   provenance. Report traced coverage and evidence gaps. Treat static evidence
+   of a configured path as possible behavior within that scope. A flow's use of
+   a resource establishes structural exposure and does not predict an outage.

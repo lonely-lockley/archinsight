@@ -5,6 +5,10 @@ an inventory, or prose. Import is a semantic reconstruction: the objective is
 to preserve supported architecture facts in Insight, not to reproduce the
 source file line by line or preserve its drawing coordinates.
 
+For a separate pass to verify an imported model against code or refresh it
+from current implementation, choose the workflow in
+[Architecture from Implementation Evidence](architecture-from-code.md).
+
 ## Establish the Source Contract
 
 Before writing Insight, identify which inputs are authoritative and what each
