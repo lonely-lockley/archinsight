@@ -3,7 +3,6 @@ import {
   diagramQuickActionMetadata,
   discoverDeploymentEnvironments,
   flowSequenceDiagrams,
-  flowInfrastructureImpactMetadata,
   type BuiltinDiagramView,
   type LanguageDiagnostic,
   type LinkProjectResult,
@@ -12,7 +11,6 @@ import {
   type RenderTheme,
   type DiagramDiff,
   type FlowSequenceDiagram,
-  type FlowInfrastructureImpactMetadata,
 } from "@insight/language";
 import type { DiagramPreviewState, DiagramQueryState } from "./diagram-session.js";
 import {
@@ -36,7 +34,6 @@ export interface PreviewState extends DiagramPreviewState<DiagramView> {
   readonly sourceName: string;
   readonly queryResult?: QueryTableResult;
   readonly flowDiagrams: readonly FlowSequenceDiagram[];
-  readonly infrastructureFlowImpacts: FlowInfrastructureImpactMetadata;
 }
 
 interface DiagramLinkedProject {
@@ -298,12 +295,10 @@ function previewBase(
   state: DiagramQueryState<DiagramView>,
 ): DiagramQueryState<DiagramView> & {
   readonly flowDiagrams: readonly FlowSequenceDiagram[];
-  readonly infrastructureFlowImpacts: FlowInfrastructureImpactMetadata;
 } {
   return {
     ...state,
     flowDiagrams: flowSequenceDiagrams(input.current.result),
-    infrastructureFlowImpacts: flowInfrastructureImpactMetadata(input.current.result),
   };
 }
 

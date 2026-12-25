@@ -17,7 +17,7 @@ export {
   selectIsolatedRenderGraph,
   selectPathGraph,
 } from './diagram-quick-actions.js';
-export { flowSequenceDiagram } from './flow-sequence.js';
+export { flowSequenceDiagram } from './graphviz-renderer.js';
 export { renderGraphvizArtifact } from './graphviz-renderer.js';
 export { renderGraphvizArtifactWithIconIds } from './graphviz-renderer-core.js';
 export { IndexedGraph } from './indexed-graph.js';

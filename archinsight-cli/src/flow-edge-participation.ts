@@ -1,14 +1,16 @@
-import type {
-  FlowDeploymentParticipation,
-  FlowEdgeParticipation,
-  FlowRenderParticipation,
-  LinkedEdge,
-  LinkedFlow,
-  LinkedFlowInteraction,
-  LinkProjectResult,
-  RenderGraph,
-  RenderGraphEdge,
-  SourceLocation,
+import {
+  flowIndex as participationIndex,
+  renderedEdgeFlowParticipations,
+  type FlowDeploymentParticipation,
+  type FlowEdgeParticipation,
+  type FlowRenderParticipation,
+  type LinkedEdge,
+  type LinkedFlow,
+  type LinkedFlowInteraction,
+  type LinkProjectResult,
+  type RenderGraph,
+  type RenderGraphEdge,
+  type SourceLocation,
 } from "@insight/language";
 import { CliError } from "./cli-error.js";
 
@@ -60,46 +62,102 @@ export interface FlowEdgeInteraction {
   readonly physicalContinuousFromPrevious?: boolean;
 }
 
-export function exactFlowEdgeParticipation(
+export function graphWithFlowCounts(result: LinkProjectResult, graph: RenderGraph): RenderGraph {
+  const routesByEdge = new Map<string, Set<string>>();
+  for (const { edge, flowRoutes } of graph.edges) {
+    if (flowRoutes === undefined) continue;
+    const routes = routesByEdge.get(edge.id) ?? new Set<string>();
+    for (const { routeId } of flowRoutes) routes.add(routeId);
+    routesByEdge.set(edge.id, routes);
+  }
+  const countsByEdge = new Map<string, number>();
+  const countsByRouteSet = new Map<string, number>();
+  for (const [edgeId, routes] of routesByEdge) {
+    const key = [...routes].sort().join("\0");
+    let count = countsByRouteSet.get(key);
+    if (count === undefined) {
+      const flows = new Set<string>();
+      for (const route of routes) {
+        for (const { flow } of participationIndex(result).routeSteps(route)) flows.add(flow.id);
+      }
+      count = flows.size;
+      countsByRouteSet.set(key, count);
+    }
+    countsByEdge.set(edgeId, count);
+  }
+  return {
+    ...graph,
+    edges: graph.edges.map(({ flowRoutes, ...occurrence }) => ({ ...occurrence, flowCount: countsByEdge.get(occurrence.edge.id) ?? 0 })),
+  };
+}
+
+export function flowEdgeParticipationReports(
   result: LinkProjectResult,
-  edgeId: string,
-): FlowEdgeParticipationReport {
-  const logical = result.edges.find(({ id }) => id === edgeId);
-  const deployment = result.flowDeploymentEdges[edgeId];
-  const edge = logical ?? deployment;
-  if (edge === undefined) throw new CliError(`Edge '${edgeId}' is not declared in the linked project`, "EDGE_NOT_FOUND");
+  edgeIds: readonly string[],
+  scope?: { readonly graph: RenderGraph; readonly description: string },
+): readonly FlowEdgeParticipationReport[] {
+  const requested = new Set(edgeIds);
+  const lookup = participationIndex(result);
+  const known = new Map(result.edges.filter(({ id }) => requested.has(id)).map((edge) => [edge.id, edge]));
+  for (const id of requested) {
+    const synthetic = lookup.syntheticEdges.get(id);
+    if (synthetic !== undefined) known.set(id, synthetic);
+  }
+  const visible = new Map<string, RenderGraphEdge[]>();
+  for (const occurrence of scope?.graph.edges ?? []) {
+    const id = occurrence.edge.id;
+    if (!requested.has(id)) continue;
+    const occurrences = visible.get(id) ?? [];
+    occurrences.push(occurrence);
+    visible.set(id, occurrences);
+  }
+  const unknown = [...requested].filter((id) => !known.has(id) && !visible.has(id));
+  const outside = scope === undefined ? [] : [...requested].filter((id) => known.has(id) && !visible.has(id));
+  if (unknown.length > 0 || outside.length > 0) {
+    const quoted = (ids: readonly string[]) => ids.map((id) => `'${id}'`).join(", ");
+    const messages = [];
+    if (unknown.length > 0) messages.push(`Unknown edge ids ${quoted(unknown)}`);
+    if (outside.length > 0) messages.push(`Edge ids ${quoted(outside)} outside the selected diagram scope (${scope?.description})`);
+    throw new CliError(messages.join(". "), unknown.length > 0 ? "EDGE_NOT_FOUND" : "EDGE_OUTSIDE_SCOPE");
+  }
   const index = flowIndex(result.flows);
-  const deploymentParticipations = result.flowParticipationsByDeploymentEdge[edgeId];
-  const participations = deploymentParticipations === undefined
-    ? (result.flowParticipationsByEdge[edgeId] ?? []).map((item) => logicalParticipation(item, index))
+  return [...requested].map((id) => scope === undefined
+    ? exactFlowEdgeParticipation(lookup, known.get(id)!, index)
+    : scopedFlowEdgeParticipation(result, visible.get(id)!, index));
+}
+
+function exactFlowEdgeParticipation(
+  lookup: ReturnType<typeof participationIndex>,
+  edge: LinkedEdge,
+  index: FlowIndex,
+): FlowEdgeParticipationReport {
+  const edgeId = edge.id;
+  const deploymentParticipations = lookup.participationsOnDeploymentEdge(edgeId);
+  const participations = deploymentParticipations.length === 0
+    ? lookup.logicalSteps(edgeId).map(({ flow, interaction }) => logicalParticipation({
+      flowId: flow.id,
+      interactionId: interaction.id,
+      ordinal: interaction.ordinal,
+      traversalDirection: interaction.traversalDirection,
+    }, index))
     : deploymentParticipations.map((item) => deploymentParticipation(item, index));
   return report(
     edge,
-    edge.projected === true || deployment !== undefined || deploymentParticipations !== undefined ? "deployment" : "logical",
+    edge.projected === true || lookup.syntheticEdges.has(edgeId) || deploymentParticipations.length > 0 ? "deployment" : "logical",
     participations,
     index.flowsById,
   );
 }
 
-export function scopedFlowEdgeParticipation(
+function scopedFlowEdgeParticipation(
   result: LinkProjectResult,
-  graph: RenderGraph,
-  edgeId: string,
-  scopeDescription: string,
+  occurrences: readonly RenderGraphEdge[],
+  index: FlowIndex,
 ): FlowEdgeParticipationReport {
-  const occurrences = graph.edges.filter(({ edge }) => edge.id === edgeId);
-  if (occurrences.length === 0) {
-    const known = result.edges.some(({ id }) => id === edgeId) || result.flowDeploymentEdges[edgeId] !== undefined;
-    if (known) {
-      throw new CliError(`Edge '${edgeId}' is outside the selected diagram scope (${scopeDescription})`, "EDGE_OUTSIDE_SCOPE");
-    }
-    throw new CliError(`Edge '${edgeId}' is not present in the selected diagram scope (${scopeDescription})`, "EDGE_NOT_FOUND");
-  }
-  const index = flowIndex(result.flows);
-  const participations = occurrences.flatMap(({ flowParticipations = [] }) =>
-    flowParticipations.map((item) => renderedParticipation(item, index, edgeId))
-  );
   const edge = occurrences[0]!.edge;
+  const participations = occurrences.flatMap((occurrence) =>
+    renderedEdgeFlowParticipations(result, occurrence).map((item) => renderedParticipation(item, index, edge.id))
+  );
   return {
     ...report(edge, renderedEdgeKind(occurrences), participations, index.flowsById),
     occurrences: occurrences.map((occurrence) => ({
@@ -107,10 +165,28 @@ export function scopedFlowEdgeParticipation(
       target: occurrence.target,
       derived: occurrence.derived,
       projected: occurrence.projected,
-      environments: [...new Set((occurrence.flowParticipations ?? []).flatMap(({ environment }) =>
+      environments: [...new Set((occurrence.flowRoutes ?? occurrence.flowParticipations ?? []).flatMap(({ environment }) =>
         environment === undefined ? [] : [environment]
       ))].sort(),
     })).sort((left, right) => left.source.localeCompare(right.source) || left.target.localeCompare(right.target)),
+  };
+}
+
+export function flowEdgeParticipationJson(reports: readonly FlowEdgeParticipationReport[]) {
+  if (reports.length === 1) return reports[0]!;
+  const flowDetails = new Map<string, Omit<FlowEdgeFlow, "interactions">>();
+  const edges = reports.map(({ edge, occurrences, flows }) => ({
+    edge,
+    ...(occurrences === undefined ? {} : { occurrences }),
+    flows: flows.map(({ interactions, ...flow }) => {
+      flowDetails.set(flow.id, flow);
+      return { flowId: flow.id, interactions };
+    }),
+  }));
+  return {
+    schemaVersion: "flow-edge-participation-batch.v1",
+    flows: [...flowDetails.values()].sort((left, right) => left.id.localeCompare(right.id)),
+    edges,
   };
 }
 
@@ -234,13 +310,12 @@ function report(
   participations: readonly IndexedParticipation[],
   flowsById: ReadonlyMap<string, LinkedFlow>,
 ): FlowEdgeParticipationReport {
-  const byFlow = new Map<string, FlowEdgeInteraction[]>();
-  for (const participation of participations) {
-    const values = byFlow.get(participation.flowId) ?? [];
-    if (!values.some((candidate) => participationIdentity(candidate) === participationIdentity(participation.interaction))) {
-      values.push(participation.interaction);
-      byFlow.set(participation.flowId, values);
-    }
+  const byFlow = new Map<string, Map<string, FlowEdgeInteraction>>();
+  for (const { flowId, interaction } of participations) {
+    const values = byFlow.get(flowId) ?? new Map<string, FlowEdgeInteraction>();
+    const key = participationIdentity(interaction);
+    if (!values.has(key)) values.set(key, interaction);
+    byFlow.set(flowId, values);
   }
   const flows = [...byFlow].sort(([left], [right]) => left.localeCompare(right)).map(([flowId, interactions]) => {
     const flow = flowsById.get(flowId);
@@ -251,7 +326,7 @@ function report(
       ...(flow.attributes.description?.[0] === undefined ? {} : { description: flow.attributes.description[0] }),
       sourceIdentity: flow.sourceIdentity,
       ...(flow.declaration === undefined ? {} : { declaration: flow.declaration }),
-      interactions: [...interactions].sort(compareInteractions),
+      interactions: [...interactions.values()].sort(compareInteractions),
     };
   });
   return {

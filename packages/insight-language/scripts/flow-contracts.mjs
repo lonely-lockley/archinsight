@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { coreLanguageSnapshot, linkProject, ProjectLinkerState } from "../build/runtime/index.js";
+import {
+  buildLanguageSnapshotResultFromSources,
+  coreLanguageSnapshot,
+  flowIndex,
+  linkProject,
+  ProjectLinkerState,
+} from "../build/runtime/index.js";
 
 const result = linkProject({
   snapshot: coreLanguageSnapshot,
@@ -92,9 +98,9 @@ const syncWire = result.edges.find(({ operator, projected }) => operator === "->
 const asyncWire = result.edges.find(({ operator, projected }) => operator === "~>" && projected !== true);
 assert(syncWire !== undefined);
 assert(asyncWire !== undefined);
-assert.deepEqual(result.flowParticipationsByEdge[syncWire.id]?.map(({ ordinal, traversalDirection }) =>
+assert.deepEqual(flowIndex(result).logicalSteps(syncWire.id).map(({ interaction: { ordinal, traversalDirection } }) =>
   [ordinal, traversalDirection]), [[2, "forward"], [3, "reverse"]]);
-assert.deepEqual(result.flowParticipationsByEdge[asyncWire.id]?.map(({ ordinal }) => ordinal), [4]);
+assert.deepEqual(flowIndex(result).logicalSteps(asyncWire.id).map(({ interaction }) => interaction.ordinal), [4]);
 
 assert.deepEqual(result.diagnostics.filter(({ code }) => code.startsWith("FLOW_")), [{
   level: "WARNING",
@@ -392,6 +398,35 @@ assert.deepEqual(invalid.diagnostics.filter(({ code }) => [
     endColumn: 8,
   },
 ]);
+
+const infrastructureTypes = buildLanguageSnapshotResultFromSources([
+  source("framework.ai", `
+define type RedisCache of Storage
+    constructor redisCache
+`),
+], [coreLanguageSnapshot]);
+assert.deepEqual(infrastructureTypes.diagnostics, []);
+const bindHint = ". Use 'bind <use> from <owner>' when an imported logical owner has a matching effective deployment use.";
+for (const [constructor, hint] of [["storage", bindHint], ["redisCache", bindHint], ["deployment", ""]]) {
+  const result = linkProject({
+    snapshot: infrastructureTypes.snapshot,
+    sources: [source("local-infrastructure.ai", `
+flow example
+
+${constructor} resource
+    name = Resource
+`)],
+  });
+  assert.deepEqual(result.diagnostics, [{
+    code: "FLOW_PARTICIPANT_TYPE_INVALID",
+    message: `Flow-local participant constructor '${constructor}' must create a C1-C3 flow participant${hint}`,
+    sourceName: "local-infrastructure.ai",
+    line: 3,
+    column: 1,
+    endLine: 3,
+    endColumn: constructor.length + 1,
+  }]);
+}
 
 console.log("flow contracts passed");
 

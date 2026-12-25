@@ -87,7 +87,7 @@ archinsight render . --source models/storefront.ai --view c2 \
 | `diff` | Compare the same semantic diagram between two Git revisions. |
 | `icons` | List or search the technology-icon catalog. |
 | `flow roots` | Inventory supported technical entry points and report which ones are associated with flows. |
-| `flow list` | List the flows and ordered interactions associated with one linked or rendered edge. |
+| `flow list` | List the flows and ordered interactions associated with linked or rendered edges. |
 | `skill init` | Generate an Archinsight skill package for an AI agent. |
 
 The [query documentation](graph-queries.md) describes built-in and custom
@@ -154,25 +154,32 @@ accept graph scope options such as `--view`, `--context`, `--environment`, or
 
 ### Find the flows using an edge
 
-First resolve the exact edge id from graph-query JSON, then inspect its linked
-participations:
+Graph JSON from `query` and `render` reports the number of distinct flows for
+each `edge.id` as `flowCount`, including `0` for unused edges. Use `flow list`
+to get interaction details. Get edge ids from a fresh graph query because
+model edits or file moves can change them.
 
 ```shell
 archinsight query . --source models/storefront.ai --view c2 --format json
-archinsight flow list . --edge edge-... --format json
+archinsight flow list . --edge edge-... --source models/storefront.ai --view c2 --format json
 ```
 
 The result groups ordered interactions under each flow and preserves traversal
 direction. Deployment edges also include environment, logical and physical
 edge identities, physical order, physical direction, and continuity.
 
-To reproduce the flow picker for one rendered diagram, pass the same scope:
+Repeat `--edge` to inspect several edges. Pass the same graph scope and query
+parameters to reproduce the flow picker for one rendered diagram.
 
 ```shell
-archinsight flow list . --edge edge-... \
+archinsight flow list . --edge edge-a --edge edge-b \
   --source models/storefront.ai --view deployment-container \
   --environment production --format json
 ```
+
+One edge returns `flow-edge-participation.v1`. Multiple edges return
+`flow-edge-participation-batch.v1` with top-level `flows` metadata and an
+`edges` list whose entries hold interactions grouped by `flowId`.
 
 An unscoped lookup reads the exact linker indexes. A scoped lookup uses the
 ordinary graph-selection and flow-projection pipeline. A known edge with no

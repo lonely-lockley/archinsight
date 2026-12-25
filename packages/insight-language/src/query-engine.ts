@@ -14,7 +14,7 @@ import type {
 } from "./contracts.js";
 import type { GraphNode, GraphRelation } from "./indexed-graph.js";
 import { linkedElementIsExplicitlyExternal } from "./externality.js";
-import { projectFlowsOntoRenderGraph } from "./flow-projection.js";
+import { projectFlowsOntoRenderGraph, type FlowProjectionOptions } from "./flow-projection.js";
 import {
   queryViewPipeline,
   type ViewBoundaryDefinition,
@@ -122,6 +122,8 @@ export interface QueryExecutionOptions {
   readonly limits?: Partial<QueryExecutionLimits>;
   readonly signal?: AbortSignal;
   readonly parameters?: Readonly<Record<string, QueryParameterValue>>;
+  readonly flowProjection?: FlowProjectionOptions["detail"];
+  readonly graphOutput?: (graph: RenderGraph) => RenderGraph;
 }
 
 export const DEFAULT_QUERY_EXECUTION_LIMITS: QueryExecutionLimits = Object.freeze({
@@ -354,6 +356,7 @@ function selectGraphInternal(
     ? new Set<string>()
     : openedViewBoundaries(execution, flowBoundary);
   return projectFlowsOntoRenderGraph(result, projected, {
+    ...(options.flowProjection === undefined ? {} : { detail: options.flowProjection }),
     includeObservedOnly: includesDerivedRelationships,
     ...(flowBoundary === null ? {} : {
       projectEndpoint: (id: string) => {
@@ -384,9 +387,10 @@ export function executeQuery(
     const parsed = parseQuery(source);
     if (parsed.kind === "graph") {
       const limits = normalizedLimits(options.limits);
+      const graph = selectGraph(result, scope, source, { flowProjection: "routes", ...options, parameters });
       const graphResult: QueryResult = {
         kind: "graph",
-        graph: selectGraph(result, scope, source, { ...options, parameters }),
+        graph: options.graphOutput?.(graph) ?? graph,
       };
       assertOutputBudget(graphResult, limits);
       return graphResult;

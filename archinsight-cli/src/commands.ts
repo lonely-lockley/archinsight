@@ -77,9 +77,10 @@ import {
 import { resolveRenderTheme } from "./system-theme.js";
 import { formatFlowRootInventory, inventoryFlowRoots } from "./flow-root-inventory.js";
 import {
-  exactFlowEdgeParticipation,
+  flowEdgeParticipationJson,
+  flowEdgeParticipationReports,
   formatFlowEdgeParticipation,
-  scopedFlowEdgeParticipation,
+  graphWithFlowCounts,
 } from "./flow-edge-participation.js";
 
 function loadCliProject(args: ParsedArgs): Promise<LoadedProject> {
@@ -126,22 +127,19 @@ export async function runFlow(args: ParsedArgs): Promise<void> {
     await writeOutput(args.output, format === "json" ? `${JSON.stringify(inventory, null, 2)}\n` : formatFlowRootInventory(inventory));
     return;
   }
-  const edgeId = requiredOption(args.edge, "--edge", "Flow list");
+  requiredOption(args.edges[0], "--edge", "Flow list");
   const warnings = project.diagnostics.filter((diagnostic) => diagnostic.level === "WARNING" || diagnostic.level === "NOTE");
   if (warnings.length > 0) process.stderr.write(formatDiagnostics(warnings));
   const scoped = args.tab !== undefined || args.context !== undefined || args.view !== undefined
     || args.environment !== undefined || args.queryFile !== undefined;
-  const report = scoped
-    ? scopedFlowEdgeParticipation(
-        project.result,
-        await selectedGraph(project, args, await queryParameters(args)),
-        edgeId,
-        flowScopeDescription(args),
-      )
-    : exactFlowEdgeParticipation(project.result, edgeId);
+  const scope = scoped ? {
+    graph: await selectedGraph(project, args, await queryParameters(args), "routes"),
+    description: flowScopeDescription(args),
+  } : undefined;
+  const reports = flowEdgeParticipationReports(project.result, args.edges, scope);
   await writeOutput(args.output, format === "json"
-    ? `${JSON.stringify(report, null, 2)}\n`
-    : formatFlowEdgeParticipation(report));
+    ? `${JSON.stringify(flowEdgeParticipationJson(reports), null, 2)}\n`
+    : reports.map(formatFlowEdgeParticipation).join(""));
 }
 
 export async function runRender(args: ParsedArgs): Promise<void> {
@@ -160,11 +158,11 @@ export async function runRender(args: ParsedArgs): Promise<void> {
       process.stderr.write(renderFinishedLine(true, "flow sequence rendered successfully"));
       return;
     }
-    const graph = await selectedGraph(project, args);
+    const format = renderFormat(args.format, "dot");
+    const graph = await selectedGraph(project, args, {}, format === "html" || format === "json" ? "routes" : "interactions");
     const theme = await resolveRenderTheme(args.theme);
     const artifact = renderGraphvizArtifact(project.result, graph, theme);
     const dot = artifact.dot;
-    const format = renderFormat(args.format, "dot");
     if (format === "text") {
       await writeOutput(args.output, formatGraph(graph));
       process.stderr.write(renderFinishedLine(true, "diagram rendered successfully"));
@@ -176,7 +174,7 @@ export async function runRender(args: ParsedArgs): Promise<void> {
       return;
     }
     if (format === "json") {
-      await writeOutput(args.output, JSON.stringify({ graph, ...artifact }, null, 2));
+      await writeOutput(args.output, JSON.stringify({ graph: graphWithFlowCounts(project.result, graph), ...artifact }, null, 2));
       process.stderr.write(renderFinishedLine(true, "diagram rendered successfully"));
       return;
     }
@@ -190,7 +188,6 @@ export async function runRender(args: ParsedArgs): Promise<void> {
         theme,
         sourceIdentity: args.tab,
         scope: diagramScope(args, graph),
-        flowDiagrams: flowBundleDiagrams(project.result, visibleGraphFlowIds(graph)),
         analysis: project.result,
         queryScope: htmlQueryScope(args, graph),
       }));

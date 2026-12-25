@@ -99,7 +99,7 @@ export class DiagramQuickActionService {
     return {
       metadata,
       mode: beginIsolate(metadata) as Extract<IsolateMode, { readonly status: 'showing-isolate' }>,
-      graph: selectIsolatedElementGraph(this.result, metadata.elementId, scope),
+      graph: selectIsolatedElementGraph(this.result, metadata.elementId, scope, 'routes'),
     };
   }
 
@@ -133,7 +133,7 @@ export class DiagramQuickActionService {
   deployment(elementId: string, environment: string): PreparedDeployment | undefined {
     const metadata = this.metadata(elementId);
     if (metadata?.hasDeployment !== true) return undefined;
-    const graph = selectDeploymentGraph(this.result, metadata.canonicalElementId, environment);
+    const graph = selectDeploymentGraph(this.result, metadata.canonicalElementId, environment, 'routes');
     return {
       metadata,
       mode: beginDeployment(
@@ -161,6 +161,7 @@ export class DiagramQuickActionService {
           sourceEnvironment: mode.sourceEnvironment,
           targetEnvironment: mode.targetEnvironment,
         },
+        'routes',
       ),
     };
   }

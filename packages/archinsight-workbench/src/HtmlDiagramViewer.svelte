@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import {
     renderGraphvizArtifactWithIconIds,
-    flowInfrastructureImpactMetadata,
+    bundledFlowSequenceDiagrams,
     type BuiltinDiagramView,
     type RenderGraph,
   } from '@insight/language/diagram-viewer-runtime';
@@ -37,9 +37,8 @@
   export let renderDot: (dot: string) => Promise<string>;
 
   const hydratedModel = payload.model === undefined ? undefined : hydrateHtmlDiagramModel(payload.model);
-  const infrastructureFlowImpacts = hydratedModel === undefined
-    ? {}
-    : flowInfrastructureImpactMetadata(hydratedModel.result);
+  const flowDiagrams = hydratedModel === undefined
+    ? payload.flows : bundledFlowSequenceDiagrams(hydratedModel.result, payload.iconIdsByElement);
   let controller: DiagramViewerController | undefined;
   let controllerSnapshot: DiagramViewerSnapshot | undefined;
   let releaseController: (() => void) | undefined;
@@ -92,7 +91,6 @@
   $: isolateMode = controllerSnapshot?.isolateMode ?? { status: 'idle' } as const;
   $: deploymentMode = controllerSnapshot?.deploymentMode ?? { status: 'idle' } as const;
   $: quickActionMetadata = controller?.quickActionMetadata() ?? {};
-  $: flowDiagrams = payload.flows;
   $: playbackFlow = flowDiagrams.find(({ id }) => id === flowPlayback.flowId);
 
   function requestTransition(transition: DiagramTransition | undefined): void {
@@ -293,7 +291,6 @@
     {deploymentEnvironment}
     {deploymentPickerOpen}
     {deploymentPickerAnchor}
-    {infrastructureFlowImpacts}
     declarationNavigationAvailable={false}
     onSelectDeploymentEnvironment={(environment) => void selectDeploymentEnvironment(environment)}
     onCloseDeploymentPicker={closeDeploymentPicker}

@@ -25,6 +25,7 @@ import { createNodeParallelSourceParser } from "@insight/language/node-parallel-
 import { isIgnoredProjectSourceDirectory, normalizeProjectSourceIdentity } from "@archinsight/contracts";
 import type { DiagramView, ParsedArgs } from "./cli-arguments.js";
 import { CliError } from "./cli-error.js";
+import { graphWithFlowCounts } from "./flow-edge-participation.js";
 import {
   configuredAnalysisCacheDirectory,
   restoreProjectAnalysisCache,
@@ -167,9 +168,11 @@ export async function selectedGraph(
   project: LoadedProject,
   args: ParsedArgs,
   parameters: Readonly<Record<string, QueryParameterValue>> = {},
+  flowProjection: "routes" | "interactions" = "interactions",
 ): Promise<RenderGraph> {
   const selected = await selectedQuerySource(project, args);
   return selectGraph(project.result, selected.scope, selected.query, {
+    flowProjection,
     parameters,
     limits: {
       ...(args.maxExpansions === undefined ? {} : { maxExpansions: args.maxExpansions }),
@@ -197,6 +200,8 @@ export async function selectedQuery(
 ): Promise<QueryResult> {
   const selected = await selectedQuerySource(project, args);
   return executeQuery(project.result, selected.scope, selected.query, parameters, {
+    flowProjection: "routes",
+    graphOutput: (graph) => graphWithFlowCounts(project.result, graph),
     limits: {
       ...(args.maxExpansions === undefined ? {} : { maxExpansions: args.maxExpansions }),
       ...(args.maxRows === undefined ? {} : { maxRows: args.maxRows }),

@@ -75,6 +75,48 @@ for (const {inputs, context, system} of scenarios) {
   }
 }
 
+// Placement selects a deployment, while uses and shares select the infrastructure
+// whose route is projected. Moving a slot must preserve both kinds of selection.
+const migrationModel = model(header + ownerSystem + api + consumer + `    service placement_only
+        name = Placement only
+        deployment:
+            uses regional
+    service direct
+        name = Direct
+        deployment:
+            uses regional
+            uses storage
+`);
+const legacy = link(migrationModel);
+for (const [schema, deployments] of [
+  ["extend type Deployment\n    Compute compute\n    Storage storage\n", environments],
+  ["extend type Deployment\n    Compute compute\n    required Storage storage\n", environments],
+  ["extend type Environment\n    Compute compute\nextend type Deployment\n    Storage storage\n", environments],
+  ["extend type Environment\n    Storage storage\nextend type Deployment\n    Compute compute\n", environments],
+  ["extend type Environment\n    Storage storage\nextend type Deployment\n    Compute compute\n    Storage storage\n", environments],
+  ["define type RegionalDeployment of Deployment\n    constructor regionalDeployment\n    Compute compute\n    Storage storage\n",
+    environments.map((doc) => ({...doc, source: doc.source.replace("deployment production", "regionalDeployment production")}))],
+]) {
+  const result = ProjectAnalysisSession.create([{...definitions, source: schema}, ...deployments, migrationModel]).analysis().result;
+  assert.deepEqual(result.diagnostics, []);
+  const expected = regions.flatMap((r) => {
+    const clone = result.elements.find((e) => e.binding === "ledger" && e.infrastructureEnvironment === r);
+    assert.ok(clone, r);
+    return [
+      `shop/api@@${r}/k8s_${r} -> ${clone.id}`,
+      `shop/consumer@@${r}/k8s_${r} -> ${clone.id}`,
+      `shop/direct@@${r}/k8s_${r} -> ${r}/aurora_${r}`,
+    ];
+  }).sort();
+  const storageIds = new Set(result.elements.filter((e) => e.type === "Storage").map((e) => e.id));
+  assert.deepEqual(result.edges.filter((e) => storageIds.has(e.target))
+    .map((e) => `${e.source}@@${e.sourcePlacement} -> ${e.target}`).sort(), expected, schema);
+  for (const view of ["deployment", "deployment-container", "deployment-system"]) {
+    const endpoints = (linked) => graph(linked, view).edges.map((e) => [e.source, e.target]).sort();
+    assert.deepEqual(endpoints(result), endpoints(legacy), view + "\n" + schema);
+  }
+}
+
 const systemDeployment = `    deployment:
         uses regional
         uses storage

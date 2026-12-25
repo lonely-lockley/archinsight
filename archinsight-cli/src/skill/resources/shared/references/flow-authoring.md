@@ -1,9 +1,11 @@
 # Authoring Flows
 
 Use this reference when creating, editing, or reviewing an Insight flow. A flow
-is an ordered behavioral scenario over the logical architecture. It explains
-when existing C1-C3 relationships are used; it is not another architecture
-level and does not add relationships to the model.
+is an ordered behavioral scenario. You can author and render it before a logical
+or deployment model exists by declaring named C1-C3 participants in the flow.
+Import modeled participants to associate steps with existing wires. Treat
+`matched` as a wire association and verify architectural conformance against
+the evidence and the agreed specification.
 
 For documenting an as-is model from code or reviewing governed architecture,
 apply the model-editing and acceptance rules in
@@ -21,10 +23,11 @@ apply the model-editing and acceptance rules in
    asynchronous, and return directions.
 5. Add groups, loops, conditions, and `ref` only where they clarify real
    structure or reuse.
-6. Use `bind` only when the scenario must expose infrastructure already reached
-   through a logical participant's deployment `uses`.
-7. Run `archinsight link . --format text`. Fix errors first and report drift
-   warnings rather than changing the logical model without authorization.
+6. Use `bind` to expose infrastructure through an imported participant's
+   effective deployment use.
+7. Run `archinsight link . --format text`. Fix errors first. Review warnings
+   against the evidence and use the selected workflow to decide whether to
+   propose model changes.
 
 ## Source shape
 
@@ -156,8 +159,8 @@ Import the declared elements and use their local aliases instead.
 
 ### Flow-local participants
 
-A participant may be declared inside the flow when it intentionally exists only
-for that standalone scenario:
+Declare a named C1-C3 participant inside a standalone scenario or a bootstrap
+draft.
 
 ```insight
 actor visitor
@@ -168,6 +171,9 @@ Avoid a local participant when the same element already exists in the logical
 model. Local participants cannot be projected onto C or Deployment diagrams,
 because those diagrams have no corresponding model identity.
 
+For a database, cache, or broker with an effective deployment use, see
+[Include infrastructure at the right level](#include-infrastructure-at-the-right-level).
+
 ## Write interactions in their real direction
 
 Use the four flow operators deliberately:
@@ -177,7 +183,24 @@ Use the four flow operators deliberately:
 | `a -> b` | `a` to `b` | synchronous call |
 | `a <- b` | `b` to `a` | synchronous return |
 | `a ~> b` | `a` to `b` | asynchronous message |
-| `a <~ b` | `b` to `a` | asynchronous message in reverse source order |
+| `a <~ b` | `b` to `a` | asynchronous message traversing the declared dependency in reverse |
+
+Keep the participants in the order of the declared wire. The flow arrow
+specifies the direction of the call, return, or message. With the
+[consumer-owned pub/sub convention](modeling.md#eventing), the dependency
+`mailer ~> order_api` has `via = order_created`. A publish from `order_api`
+to `mailer` uses that dependency in reverse.
+
+```insight
+mailer <~ order_api
+    via = order_created
+    technology = Kafka
+    description = Publishes the order-created event
+```
+
+`order_api ~> mailer` looks for a separate producer-owned dependency.
+`mailer ~> order_api` can match the consumer-owned wire and depicts data
+moving from the mailer to the order API.
 
 A response to `api -> repository` is written with the reverse operator:
 
@@ -219,19 +242,26 @@ really carries that result.
 
 ### Code provenance
 
-Attach implementation evidence to the interaction that performs the work:
+Attach implementation evidence to the interaction that performs the work.
+For a local function call, use the method name in `codeSymbol`. For a remote
+call or message, record the verified transport in `technology` and the
+operation name in `codeSymbol`. Use the protocol evidenced by the call, such as
+HTTP, gRPC or Kafka. Add the HTTP verb and route or the message destination to
+the description when it helps identify the target.
 
 ```insight
 workspace_page -> api
+    technology = HTTP
     codeSource = src/project-session-controller.ts
-    codeSymbol = loadProject
+    codeSymbol = getProject
     codeCommit = 62b4d15
-    description = Requests the selected project
+    description = GET /api/projects/{id}
 ```
 
-Use only known values; do not add placeholders. In a sequence diagram,
-`codeSymbol` is the title, `codeSource` appears below it in brackets, and the
-description supplies the explanatory text.
+Use confirmed values and keep the symbol and protocol in their separate fields.
+The sequence diagram renders this title as `HTTP getProject`. A local call
+with only `codeSymbol = loadProject` renders as `loadProject`. The source
+path and description appear on their own lines.
 
 ## Use structure only when it adds meaning
 
@@ -298,21 +328,28 @@ label to `condition`; the branch labels already explain the alternatives.
 
 ## Reuse coherent scenarios with `ref`
 
-Extract a fragment into another flow when it is a coherent scenario reused in
-several places. Put `ref` exactly in the branch where control crosses the flow
-boundary:
+A `ref` connects a separate subprocess or a coherent scenario reused in
+several places. Keep the interaction that triggers it in the parent flow so the
+reader can see the caller, receiver, operation and purpose. Place the reference
+at the entry, exit, or point of handoff in any branch, including a nested one.
+Use [cross-service tracing](flows.md#connect-cross-service-subprocesses) to
+identify the receiving entry point.
 
 ```insight
 condition
-    if = Browser rendering succeeds
-        preview <- renderer
-            description = Displays the diagram
-    else
+    if = Browser rendering fails
+        preview -> renderer
+            technology = HTTP
+            codeSymbol = renderSvg
+            description = Requests a server render after the browser failure
+
         ref render_fallback
 ```
 
 The target must exist, and connected flows must contain explicit reciprocal
-references. Place the return reference at the actual continuation point:
+references. A receiving flow can use an entry reference to show where a
+one-way invocation came from. When there is a real return, place its reference
+at the continuation point, as in this example.
 
 ```insight
 flow render_fallback
@@ -321,7 +358,7 @@ flow render_fallback
 import renderer from context archinsight
 import preview from context archinsight
 
-renderer -> preview
+preview <- renderer
     description = Returns the server-rendered diagram
 
 ref link_and_render
@@ -336,9 +373,9 @@ branch. An unresolved `ref` or a missing reciprocal `ref` is a linking error.
 If a database, cache, or broker is modeled as an ordinary C2 container in a
 project without Deployment, import it like any other participant.
 
-When infrastructure is modeled through Deployment and an imported logical
-owner already reaches it through `uses`, materialize that effective use with
-`bind`:
+When an imported logical owner has an effective deployment use, expose it with
+`bind`. The use can come from an owner's `uses`, a deployment profile, or
+`shares`.
 
 ```insight
 import backend from context archinsight
@@ -382,8 +419,12 @@ update, reconcile it against the implementation evidence and verify the
 resulting graph. Preserve unsupported or unresolved cases as findings.
 
 When several authored wires are compatible with the same participants and
-operator, Archinsight associates the flow with all of them. Do not add fake
-participants, step ids, or duplicate interactions merely to choose one wire.
+operator at the closest modeled level, Archinsight associates the flow with
+all of them. Supply the evidenced `call` or `via` to select the corresponding
+operation or topic. When supplied, it must also occur on the declared wire.
+`technology`, `description`, and wire annotations are separate review
+evidence. Do not add fake participants, step ids, or duplicate interactions
+merely to choose one wire.
 
 ## Validation checklist
 
@@ -394,11 +435,12 @@ Before reporting completion:
 - confirm that imports are contiguous and every other participant is declared
   locally or through `bind`;
 - check every call, return, and message direction;
+- check the operation and transport on each documented remote call or message;
 - keep implementation provenance on interactions rather than the flow header;
 - remove groups that merely wrap a whole flow or branch;
 - verify that every `ref` resolves and has the required reciprocal transition;
 - keep flow-local participants intentional;
-- use `bind` only for an effective deployment `uses` binding;
+- use `bind` only for an effective deployment use;
 - apply the selected workflow's rules for model edits and conformance findings;
 - run `archinsight link . --format text` and fix the first real error before
   adding more content.

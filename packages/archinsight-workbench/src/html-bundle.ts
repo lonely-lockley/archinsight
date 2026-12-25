@@ -36,6 +36,9 @@ export async function createHtmlDiagramBundle(input: HtmlDiagramBundleInput): Pr
   const bundledIcons = await bundledTechnologyIconAssets(input.analysis);
   const scope = Object.fromEntries(Object.entries(input.scope ?? {})
     .filter((entry): entry is [string, string | number | boolean | null] => entry[1] !== undefined));
+  const model = input.kind !== 'flow-sequence' && input.analysis !== undefined && input.queryScope !== undefined
+    ? portableHtmlDiagramModel(input.analysis, input.queryScope)
+    : undefined;
   const payload: HtmlDiagramBundlePayload = {
     schemaVersion: htmlBundleSchemaVersion,
     title: input.title,
@@ -47,12 +50,10 @@ export async function createHtmlDiagramBundle(input: HtmlDiagramBundleInput): Pr
       ...(Object.keys(scope).length === 0 ? {} : { scope }),
       ...(input.activeFlowId === undefined ? {} : { activeFlowId: input.activeFlowId }),
     },
-    flows: bundledFlows(input),
+    flows: model === undefined ? bundledFlows(input) : [],
     iconIdsByElement: bundledIcons.byElement,
     iconAssets: bundledIcons.assets,
-    ...(input.analysis === undefined || input.queryScope === undefined
-      ? {}
-      : { model: portableHtmlDiagramModel(input.analysis, input.queryScope) }),
+    ...(model === undefined ? {} : { model }),
   };
   const compressedPayload = await encodeHtmlViewerPayload(payload);
   const title = escapeHtml(input.title);

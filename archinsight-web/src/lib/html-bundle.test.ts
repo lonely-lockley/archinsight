@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { InsightLanguageService, flowClassToken, type FlowSequenceDiagram } from '@insight/language';
+import { IndexedGraph, InsightLanguageService, flowClassToken, flowSequenceDiagram, type FlowSequenceDiagram } from '@insight/language';
 import { createHtmlDiagramBundle, type HtmlDiagramBundlePayload } from '@archinsight/workbench/html-bundle';
 import { decodeHtmlViewerPayload } from '@archinsight/workbench/html-viewer-payload';
+import { createDiagramViewerController } from '@archinsight/workbench/diagram-viewer-controller';
 
 const emptyFlow = (
   id: string,
@@ -121,6 +122,56 @@ system database
     });
 
     expect(payload(html).flows).toEqual([referenced, visible]);
+  });
+
+  it('can resolve a flow that becomes visible after changing the offline view', async () => {
+    const service = new InsightLanguageService();
+    const analysis = service.link({ sources: [
+      { sourceName: 'shop.ai', source: `context shop
+system store
+    name = Store
+    service api
+        name = API
+        links:
+            -> db
+    service db
+        name = DB
+` },
+      { sourceName: 'save.ai', source: `flow save
+    name = Save
+import api from context shop
+import db from context shop
+api -> db
+ref audit
+` },
+      { sourceName: 'audit.ai', source: `flow audit
+    name = Audit
+ref save
+` },
+    ] });
+    expect(analysis.diagnostics).toEqual([]);
+    const queryScope = { context: 'shop', tab: 'shop.ai', view: 'c1' as const };
+    const initialSvg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+    expect(service.render({ result: analysis, scope: queryScope }).graph.edges.every(({ flowRoutes }) =>
+      flowRoutes === undefined)).toBe(true);
+    const decoded = payload(await createHtmlDiagramBundle({
+      title: 'Store', svg: initialSvg, theme: 'dark', analysis, queryScope,
+    }));
+    expect(decoded.flows).toEqual([]);
+    expect(decoded.model!.result).not.toHaveProperty('flowExposuresByInfrastructure');
+    const { result, scope } = decoded.model!;
+    const hydrated = { ...result, graph: IndexedGraph.fromSnapshot(result.graph) };
+    const controller = createDiagramViewerController({
+      result: hydrated,
+      initial: { svg: initialSvg, scope },
+      renderGraph: async () => initialSvg,
+    });
+    await expect(controller.selectView('c2')).resolves.toEqual({ kind: 'rendered' });
+    const routes = controller.snapshot().frame.graph?.edges.flatMap(({ flowRoutes }) => flowRoutes ?? []);
+    const save = flowSequenceDiagram(hydrated, 'save');
+    expect(routes?.map(({ routeId }) => routeId)).toEqual([save?.steps[0]?.routeId]);
+    expect(save?.body?.[1]).toMatchObject({ kind: 'reference', targetFlowId: 'audit', resolved: true });
+    expect(flowSequenceDiagram(hydrated, 'audit')?.title).toBe('Audit');
   });
 
   it('bundles an active standalone sequence even without a graph edge', async () => {

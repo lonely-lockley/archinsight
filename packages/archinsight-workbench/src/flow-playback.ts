@@ -1,5 +1,5 @@
-import type { FlowSequenceStep } from '@insight/language/diagram-viewer-runtime';
-import { parseFlowStepClassToken } from '@insight/language/flow-render-identity';
+import { parseRenderIdentity, type FlowSequenceStep } from '@insight/language/diagram-viewer-runtime';
+import { orderFlowPlayback, parseFlowRouteClassToken, parseFlowStepClassToken } from '@insight/language/flow-render-identity';
 
 export interface FlowPlaybackFrame {
   readonly ordinal: number;
@@ -28,6 +28,8 @@ export interface FlowPlaybackOptions {
 }
 
 const DEFAULT_FLOW_PLAYBACK_SPEED_UNITS_PER_SECOND = 250;
+const TARGET_EDGE_TRAVEL_DURATION_MS = 5_000;
+const MAX_EDGE_SPEED_MULTIPLIER = 3;
 
 export interface FlowPlaybackPathOccurrence {
   readonly group: SVGGElement;
@@ -107,7 +109,33 @@ export function resolveFlowPlaybackPath(
   flowId: string,
   steps: readonly FlowSequenceStep[] = [],
 ): FlowPlaybackPath {
-  return { host, occurrences: flowOccurrences(host, flowId), steps };
+  const compact = compactFlowOccurrences(host, steps);
+  return { host, occurrences: compact.length > 0 ? compact : flowOccurrences(host, flowId), steps };
+}
+
+function compactFlowOccurrences(host: Element, steps: readonly FlowSequenceStep[]): readonly FlowPlaybackPathOccurrence[] {
+  const stepsByRoute = new Map<string, number[]>();
+  for (const { routeId, ordinal } of steps) {
+    if (routeId === undefined) continue;
+    const ordinals = stepsByRoute.get(routeId) ?? [];
+    ordinals.push(ordinal);
+    stepsByRoute.set(routeId, ordinals);
+  }
+  if (stepsByRoute.size === 0) return [];
+  const occurrences = [...host.querySelectorAll<SVGGElement>('g.edge')].flatMap((group) => {
+    const identity = parseRenderIdentity(group.id);
+    const [, source, target] = identity?.provenance ?? [];
+    if (identity?.kind !== 'edge' || source === undefined || target === undefined) return [];
+    const routes = Array.from(group.classList, parseFlowRouteClassToken).flatMap((route) => {
+      if (route === undefined) return [];
+      return (stepsByRoute.get(route.routeId) ?? []).map((ordinal) => ({ ...route, ordinal }));
+    });
+    const path = group.querySelector<SVGPathElement>('path:not(.archinsight-edge-hit-target)');
+    if (routes.length === 0 || path === null || typeof path.getTotalLength !== 'function') return [];
+    const length = path.getTotalLength();
+    return routes.map((route) => ({ ...route, source, target, group, path, length }));
+  });
+  return orderFlowPlayback(occurrences).map((occurrence, occurrenceIndex) => ({ ...occurrence, occurrenceIndex }));
 }
 
 export function createFlowPlaybackController(
@@ -117,16 +145,27 @@ export function createFlowPlaybackController(
   const requestFrame = options.requestFrame ?? requestAnimationFrame;
   const cancelFrame = options.cancelFrame ?? cancelAnimationFrame;
   const now = options.now ?? (() => performance.now());
-  const { host, occurrences, steps } = path;
-  const timeline = flowPlaybackTimeline(
-    occurrences,
-    Math.max(1, options.speedUnitsPerSecond ?? DEFAULT_FLOW_PLAYBACK_SPEED_UNITS_PER_SECOND) / 1_000,
-  );
+  const { host, steps } = path;
+  const unitsPerMillisecond = Math.max(1, options.speedUnitsPerSecond ?? DEFAULT_FLOW_PLAYBACK_SPEED_UNITS_PER_SECOND) / 1_000;
+  const occurrences = path.occurrences.map((occurrence) => ({
+    ...occurrence,
+    baseDurationMs: Math.max(1, Math.max(1, occurrence.length) / unitsPerMillisecond),
+  }));
+  const timeline = flowPlaybackTimeline(occurrences, unitsPerMillisecond);
+  const phases = new Map(timeline.map((step) => [playbackPhaseKey(step), step]));
   const participatingGroups = new Set(occurrences.map(({ group }) => group));
   participatingGroups.forEach((group) => group.classList.add('archinsight-flow-participant'));
   const restoreEdgeLabels = hideParticipatingEdgeLabels(participatingGroups);
   const labelLayer = createPlaybackLabels(host, occurrences, steps);
-  const dots = occurrences.map((occurrence) => ({ ...occurrence, token: createPlaybackToken(occurrence.group, occurrence.ordinal) }));
+  const dots = occurrences.map((occurrence) => {
+    const phase = phases.get(playbackPhaseKey(occurrence))!;
+    const edgeDuration = edgeTravelDuration(occurrence.baseDurationMs, phase.targetDurationMs);
+    return {
+      ...occurrence,
+      progressScale: phase.travelDurationMs / edgeDuration,
+      token: createPlaybackToken(occurrence.group, occurrence.ordinal),
+    };
+  });
   const reducedMotion = options.reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   let handle = 0;
   let disposed = false;
@@ -148,8 +187,8 @@ export function createFlowPlaybackController(
       const active = isActiveOccurrence(occurrence, frame);
       occurrence.token.setAttribute('visibility', showAll || (active && frame.visible) ? 'visible' : 'hidden');
       if (!showAll && (!active || !frame.visible)) continue;
-      const frameProgress = showAll ? .5 : frame.progress;
-      const progress = occurrence.traversalDirection === 'reverse' ? 1 - frameProgress : frameProgress;
+      const edgeProgress = showAll ? .5 : Math.min(1, frame.progress * occurrence.progressScale);
+      const progress = occurrence.traversalDirection === 'reverse' ? 1 - edgeProgress : edgeProgress;
       const point = occurrence.path.getPointAtLength(occurrence.length * progress);
       occurrence.token.setAttribute('transform', `translate(${point.x} ${point.y})`);
     }
@@ -274,33 +313,49 @@ function isActiveOccurrence(occurrence: FlowOccurrence, frame: FlowPlaybackFrame
       || frame.occurrenceIndex === occurrence.occurrenceIndex);
 }
 
+function playbackPhaseKey({ playbackOrder, occurrenceIndex }: Pick<FlowPlaybackTimelineStep, 'playbackOrder' | 'occurrenceIndex'>): string {
+  return playbackOrder === undefined ? `occurrence:${occurrenceIndex}` : `playback:${playbackOrder}`;
+}
+
+type TimedFlowOccurrence = FlowOccurrence & { readonly baseDurationMs: number };
+type FlowPlaybackPhase = FlowPlaybackTimelineStep & { readonly targetDurationMs: number };
+
+function edgeTravelDuration(baseDurationMs: number, targetDurationMs: number): number {
+  return Math.max(targetDurationMs, baseDurationMs / MAX_EDGE_SPEED_MULTIPLIER);
+}
+
 function flowPlaybackTimeline(
-  occurrences: readonly FlowOccurrence[],
+  occurrences: readonly TimedFlowOccurrence[],
   unitsPerMillisecond: number,
-): readonly FlowPlaybackTimelineStep[] {
-  const grouped = new Map<string, FlowOccurrence[]>();
+): readonly FlowPlaybackPhase[] {
+  const grouped = new Map<string, TimedFlowOccurrence[]>();
   for (const occurrence of occurrences) {
-    const key = occurrence.playbackOrder === undefined
-      ? `occurrence:${occurrence.occurrenceIndex}`
-      : `playback:${occurrence.playbackOrder}`;
+    const key = playbackPhaseKey(occurrence);
     const values = grouped.get(key) ?? [];
     values.push(occurrence);
     grouped.set(key, values);
   }
-  const segments = [...grouped.values()].map((group) => ({
-    ordinal: group[0]!.ordinal,
-    occurrences: group,
-    playbackOrder: group[0]!.playbackOrder,
-    occurrenceIndex: group[0]!.playbackOrder === undefined ? group[0]!.occurrenceIndex : undefined,
-    pathLength: group.reduce((sum, occurrence) => sum + occurrence.length, 0) / group.length,
-  })).sort((left, right) => {
+  const segments = [...grouped.values()].map((group) => {
+    const targetDurationMs = group.reduce((shortest, { baseDurationMs }) => Math.min(shortest, baseDurationMs),
+      TARGET_EDGE_TRAVEL_DURATION_MS);
+    const travelDurationMs = group.reduce((longest, { baseDurationMs }) =>
+      Math.max(longest, edgeTravelDuration(baseDurationMs, targetDurationMs)), targetDurationMs);
+    return {
+      ordinal: group[0]!.ordinal,
+      occurrences: group,
+      playbackOrder: group[0]!.playbackOrder,
+      occurrenceIndex: group[0]!.playbackOrder === undefined ? group[0]!.occurrenceIndex : undefined,
+      targetDurationMs,
+      travelDurationMs,
+    };
+  }).sort((left, right) => {
     if (left.playbackOrder !== undefined && right.playbackOrder !== undefined) {
       return left.playbackOrder - right.playbackOrder;
     }
     return left.ordinal - right.ordinal
       || (left.occurrenceIndex ?? 0) - (right.occurrenceIndex ?? 0);
   });
-  return segments.map(({ ordinal, occurrences: current, pathLength, playbackOrder, occurrenceIndex }, index) => {
+  return segments.map(({ ordinal, occurrences: current, targetDurationMs, travelDurationMs, playbackOrder, occurrenceIndex }, index) => {
     const next = segments[(index + 1) % segments.length]!;
     const explicitlyContinuous = next.occurrences.filter(({ playbackContinuousFromPrevious }) =>
       playbackContinuousFromPrevious === true
@@ -312,7 +367,8 @@ function flowPlaybackTimeline(
       ordinal,
       ...(playbackOrder === undefined ? {} : { playbackOrder }),
       ...(occurrenceIndex === undefined ? {} : { occurrenceIndex }),
-      travelDurationMs: Math.max(1, pathLength) / unitsPerMillisecond,
+      targetDurationMs,
+      travelDurationMs,
       hiddenDurationMs: (explicitlyContinuous.length > 0 || legacyContinuous)
         ? playbackTransitionDistance(current, explicitlyContinuous.length > 0 ? explicitlyContinuous : next.occurrences)
           / unitsPerMillisecond

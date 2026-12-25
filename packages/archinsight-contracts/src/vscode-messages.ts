@@ -411,6 +411,7 @@ function flowSequenceDiagrams(value: unknown): readonly FlowSequenceDiagram[] {
         return {
           id: string(value.id, `${stepLabel}.id`),
           ordinal: number(value.ordinal, `${stepLabel}.ordinal`),
+          ...(value.routeId === undefined ? {} : { routeId: string(value.routeId, `${stepLabel}.routeId`) }),
           source: string(value.source, `${stepLabel}.source`),
           target: string(value.target, `${stepLabel}.target`),
           label: string(value.label, `${stepLabel}.label`),

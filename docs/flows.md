@@ -23,6 +23,9 @@ A flow is therefore not C4's next level. It is an additional view across the
 logical model: C1-C3 describe the available structure, while flows explain how
 that structure participates in behavior.
 
+A flow with [local C1-C3 participants](#flow-local-participants) can be
+authored and rendered before a logical or deployment model exists.
+
 ## A first flow
 
 The following flow describes opening a project. It begins with a user action,
@@ -62,8 +65,8 @@ user <- workspace_page
 
 Read the source from top to bottom. The header names the scenario. The import
 block makes existing architectural elements available as participants. Each
-following interaction is one ordered step. Forward arrows describe calls or
-messages; reverse arrows describe data returning to an earlier participant.
+following interaction is one ordered step. The arrowhead shows the direction
+of each call, return, or message.
 
 Archinsight generates step identities and display numbers automatically. The
 author writes the scenario, not bookkeeping identifiers.
@@ -147,6 +150,12 @@ Flow interactions use Insight's typed relationship operators:
 | `a ~> b` | `a` to `b` | asynchronous message |
 | `a <~ b` | `b` to `a` | asynchronous message in the reverse direction |
 
+The order of the participants identifies the dependency. The arrow shows the
+direction of the interaction. If a subscriber declares `mailer ~> order_api`
+with `via = order_created`, write the publisher's event as
+`mailer <~ order_api` with the same `via`. The sequence shows the event
+traveling from `order_api` to `mailer` along the subscriber's dependency.
+
 A reverse synchronous interaction is displayed as a dashed return message in
 the sequence diagram:
 
@@ -179,18 +188,21 @@ An interaction can record where its implementation was found:
 
 ```insight
 workspace_page -> api
+    technology = HTTP
     codeSource = src/project-session-controller.ts
-    codeSymbol = loadProject
+    codeSymbol = getProject
     codeCommit = 62b4d15
-    description = Requests the selected project
+    description = GET /api/projects/{id}
 ```
 
 `codeSource` names the source file, `codeSymbol` names the relevant symbol, and
 `codeCommit` records the revision when provenance must be reproducible. These
 attributes usually belong to the forward call. The reply normally needs only a
-description of the returned result. In the sequence diagram, `codeSymbol` is
-shown as the interaction title, `codeSource` appears below it in brackets, and
-the description follows as explanatory text.
+description of the returned result. Set `technology` to the protocol for
+a remote call or message. The sequence diagram combines it with `codeSymbol`
+to show a title such as `HTTP getProject` or `gRPC GetProject`. A local call
+with only `codeSymbol` shows the method name. The source path appears below
+the title in brackets, followed by the description.
 
 ## Groups and loops
 
@@ -243,23 +255,27 @@ Archinsight preserves the structure but does not execute the expressions.
 
 ## Reusing another flow
 
-When the same coherent sequence is used in several scenarios, move it into a
-separate flow and reference it with `ref`:
+Use `ref` to connect a separately modeled subprocess or a sequence reused in
+several scenarios. For a cross-service call, keep the interaction in the parent
+flow so the reader can see who calls whom, how, and why. A reference can appear
+at the entry or exit of a flow or inside any branch, including nested branches.
+Use its position to show when the transition takes place.
 
 ```insight
 condition
-    if = Browser rendering succeeds
-        preview <- renderer
-            description = Displays the diagram
-    else
+    if = Browser rendering fails
+        preview -> renderer
+            technology = HTTP
+            codeSymbol = renderSvg
+            description = Requests a server render after the browser failure
+
         ref render_fallback
 ```
 
-Place the reference exactly where control passes to the other flow. The target
-flow must exist; an unresolved reference is a linking error. Connected flows
-explicitly reference one another so that each transition appears in the branch
-where it actually occurs. For example, the referenced flow can return to the
-first flow at its own control point:
+The target flow must exist and declare a reciprocal reference. For a one-way
+handoff, the receiving flow can put that reference at its entry to identify the
+triggering flow. The example below places the reciprocal reference at a return
+point because the server sends a reply.
 
 ```insight
 flow render_fallback
@@ -268,7 +284,7 @@ flow render_fallback
 import renderer from context archinsight
 import preview from context archinsight
 
-renderer -> preview
+preview <- renderer
     description = Returns the server-rendered diagram
 
 ref link_and_render
@@ -284,8 +300,8 @@ frame opens the referenced flow source and its sequence diagram.
 
 ## Flow-local participants
 
-Sometimes a participant is useful for explaining one scenario but is not part
-of the logical model. It can be declared inside the flow:
+Declare a named C1-C3 participant inside a standalone scenario or a bootstrap
+draft.
 
 ```insight
 actor visitor
@@ -302,9 +318,9 @@ flow-local participant when its standalone-only scope is intentional.
 ## Including deployment infrastructure
 
 A scenario may need to show that a component reads a database, publishes to a
-broker, or uses another infrastructure resource. If the imported logical owner
-already declares that dependency through deployment `uses`, materialize it in
-the flow with `bind`:
+broker, or uses another infrastructure resource. Expose an imported logical
+owner's effective deployment use with `bind`. The use can come from an owner's
+`uses`, a deployment profile, or `shares`.
 
 ```insight
 flow save_source
@@ -332,12 +348,11 @@ bind project_database from backend
 
 The owner after `from` must be an imported logical element. The bound resource
 appears in the standalone sequence and can follow its existing environment
-realizations on deployment diagrams.
+realizations on deployment diagrams. A missing effective use produces
+`FLOW_BINDING_MISSING`.
 
 If a project does not use Deployment and models a database, cache, or broker as
 an ordinary C2 container, import that container like any other participant.
-`bind` is needed only to expose infrastructure reached through deployment
-`uses`.
 
 ## How flows relate to logical relationships
 
@@ -347,16 +362,16 @@ that a particular scenario uses it at a particular moment.
 
 When an interaction corresponds to an existing wire, Archinsight can list the
 flow from that arrow and play the interaction on the current diagram. Many
-flows may use the same architectural relationship. If several authored wires
-are compatible with the interaction's participants and operator, the flow is
-available from each of them rather than being assigned to an arbitrary first
-match.
+flows may use the same architectural relationship. The linker associates a
+step with the closest compatible wires using the declared participant order,
+operator, and any supplied `call` or `via`. A `matched` step records this
+association. Review technology, descriptions, and annotations against the
+evidence when checking conformance.
 
-If no compatible wire exists, the interaction still appears in the standalone
-flow diagram, and Archinsight reports `FLOW_WIRE_MISSING`. This is useful drift
-information: either the architecture model is incomplete, the flow is wrong,
-or the behavior is intentionally known only from extracted evidence. Review
-the source evidence before changing either description.
+If a step between imported logical participants has no compatible wire, it
+still appears in the standalone flow diagram and Archinsight reports
+`FLOW_WIRE_MISSING`. Review the evidence and the intended wire before
+classifying the finding as drift.
 
 ## Viewing a flow
 

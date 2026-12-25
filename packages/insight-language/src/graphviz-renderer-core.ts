@@ -11,7 +11,10 @@ import type {
 import type { DiagramDiff, DiagramDiffStatus } from "./diagram-diff.js";
 import { presentationText, type PresentationTextField } from "./presentation-resolver.js";
 import { renderIdentity } from "./render-identity.js";
-import { flowClassToken, flowStepClassToken } from "./flow-render-identity.js";
+import { flowClassToken, flowImpactClassToken, flowRouteClassToken, flowStepClassToken } from "./flow-render-identity.js";
+import { flowIndex } from "./flow-deployment-index.js";
+import { parseDiagramOccurrenceId } from "./occurrence-identity.js";
+import { TYPE_CAPABILITIES } from "./semantic-capabilities.js";
 
 export type RenderTheme = "light" | "dark";
 
@@ -135,11 +138,11 @@ function renderGraphvizWithHighlight(
   }
   if (graph.layout?.kind === "isolate") writeIsolateLayout(lines, graph.layout, hidden);
   lines.push("");
-  for (const edge of graph.edges) {
+  for (const [edgeIndex, edge] of graph.edges.entries()) {
     if (hidden.has(edge.source) || hidden.has(edge.target)) {
       continue;
     }
-    writeEdge(lines, result, edge, groupByOwner, theme, highlight);
+    writeEdge(lines, result, edge, edgeIndex, groupByOwner, theme, highlight);
   }
   lines.push("}");
   return { dot: lines.join("\n"), icons, empty: Object.values(graph.elements).every((element) => hidden.has(element.id)) };
@@ -323,10 +326,14 @@ function writeElement(lines: string[], result: LinkProjectResult, graph: RenderG
   Object.assign(properties, section(resolvedPresentation, "graphviz"));
   applyAnnotations(properties, element.annotations ?? [], false);
   applyDiffHighlight(properties, highlight?.elements[element.id]);
-  if ((result.flowExposuresByInfrastructure?.[element.id]?.length ?? 0) > 0) {
+  const impacts = element.capabilities?.includes(TYPE_CAPABILITIES.infrastructure) === true
+    ? flowIndex(result).infrastructureRoutes(parseDiagramOccurrenceId(element.id).canonicalId)
+    : [];
+  if (impacts.length > 0) {
     properties.class = [...new Set([
       ...(properties.class?.split(/\s+/).filter(Boolean) ?? []),
       "archinsight-flow-impact",
+      ...impacts.map(flowImpactClassToken),
     ])].join(" ");
   }
   properties.id = nodeDomId(element.id);
@@ -351,6 +358,7 @@ function writeEdge(
   lines: string[],
   result: LinkProjectResult,
   edge: RenderGraphEdge,
+  edgeIndex: number,
   groupByOwner: ReadonlyMap<string, RenderGraphGroup>,
   theme: RenderTheme,
   highlight?: DiffHighlight,
@@ -364,7 +372,8 @@ function writeEdge(
     properties.style = "dotted";
     properties.tooltip = "Observed in a flow; no declared wire";
   }
-  const flowClasses = edge.flowParticipations?.flatMap((participation) => [
+  const flowClasses = edge.flowRoutes?.map((route) => flowRouteClassToken(route, edgeIndex))
+    ?? edge.flowParticipations?.flatMap((participation) => [
     flowClassToken(participation.flowId),
     flowStepClassToken(
       participation.flowId,

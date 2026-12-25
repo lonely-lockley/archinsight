@@ -100,6 +100,22 @@ describe('flow sequence renderer', () => {
     expect(svg).not.toContain('flow-sequence-description');
   });
 
+  it('prefixes remote operation titles with the authored technology', async () => {
+    const renderer = await createFlowSequenceRenderer({ theme: 'light' });
+    const steps = diagram.steps.map((item, index) => {
+      if (index === 0) return { ...item, attributes: { ...item.attributes, technology: ['HTTP'] } };
+      if (index === 2) return { ...item, attributes: { ...item.attributes, technology: ['Kafka'] } };
+      if (index === 3) return { ...item, attributes: { ...item.attributes, technology: ['gRPC'] } };
+      return item;
+    });
+    const { svg } = await renderer.render({ diagram: { ...diagram, steps }, renderId: 'transports' });
+
+    expect(svg).toContain('>1. HTTP submitCheckout</text>');
+    expect(svg).toContain('>2. processOrder</text>');
+    expect(svg).toContain('>3. Kafka publishCompleted</text>');
+    expect(svg).toContain('>4. gRPC retryOrder</text>');
+  });
+
   it('orders lifelines left to right by interaction direction and keeps request/reply cycles together', async () => {
     const renderer = await createFlowSequenceRenderer({ theme: 'light' });
     const participants = [

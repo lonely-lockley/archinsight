@@ -545,11 +545,6 @@ export interface LinkProjectResult {
   readonly imports: readonly LinkedImport[];
   readonly edges: readonly LinkedEdge[];
   readonly flows: readonly LinkedFlow[];
-  readonly flowParticipationsByEdge: Readonly<Record<LinkedEdgeId, readonly FlowEdgeParticipation[]>>;
-  readonly flowDeploymentEdges: Readonly<Record<LinkedEdgeId, LinkedEdge>>;
-  readonly flowParticipationsByDeploymentEdge: Readonly<Record<LinkedEdgeId, readonly FlowDeploymentParticipation[]>>;
-  readonly flowExposuresByInfrastructure: Readonly<Record<string, readonly FlowInfrastructureExposure[]>>;
-  readonly flowRealizationsByFlow: Readonly<Record<string, readonly FlowInteractionRealization[]>>;
   readonly tabRoots: Readonly<Record<string, readonly string[]>>;
   readonly duplicateEdges: readonly DuplicateLinkedEdgeGroup[];
   readonly presentations: Readonly<Record<string, ResolvedPresentation>>;
@@ -580,6 +575,22 @@ export interface RenderGraphEdge {
   readonly projected: boolean;
   readonly observedOnly?: boolean;
   readonly flowParticipations?: readonly FlowRenderParticipation[];
+  readonly flowRoutes?: readonly FlowRenderRoute[];
+}
+
+export interface FlowRenderRoute {
+  readonly routeId: string;
+  readonly traversalDirection: FlowEdgeParticipation["traversalDirection"];
+  readonly environment?: string;
+  readonly physicalOrder?: number;
+  readonly physicalContinuousFromPrevious?: boolean;
+}
+
+export interface FlowInfrastructureRoute {
+  readonly routeId: string;
+  readonly kind: FlowInfrastructureExposureKind;
+  readonly environment?: string;
+  readonly evidencePath: readonly string[];
 }
 
 export interface FlowRenderParticipation extends FlowEdgeParticipation {

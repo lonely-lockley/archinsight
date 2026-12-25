@@ -20,11 +20,12 @@ interface DiagramQuickActionIndex {
   readonly childrenByParent: ReadonlyMap<string, readonly LinkedElement[]>;
   readonly deploymentGraphs: Map<string, RenderGraph>;
   readonly completeGraphs: Map<string, RenderGraph>;
-  completeDeploymentGraph?: RenderGraph;
+  completeDeploymentGraphs?: Map<FlowProjectionDetail, RenderGraph>;
   metadata?: DiagramQuickActionMetadata;
 }
 
 const indexes = new WeakMap<LinkProjectResult, DiagramQuickActionIndex>();
+type FlowProjectionDetail = "routes" | "interactions";
 const deploymentContainerDefinition = builtinViewDefinition("deployment-container");
 const allEnvironmentDeploymentPipeline = {
   boundary: deploymentContainerDefinition.boundary,
@@ -129,6 +130,7 @@ export function selectIsolatedElementGraph(
   result: LinkProjectResult,
   requestedElementId: string,
   scope?: QueryScope,
+  flowProjection: FlowProjectionDetail = "interactions",
 ): RenderGraph {
   const { canonicalId: elementId, qualifier } = parseDiagramOccurrenceId(requestedElementId);
   const index = diagramQuickActionIndex(result);
@@ -140,7 +142,7 @@ export function selectIsolatedElementGraph(
       ...scope,
       context: scope.context ?? root.context,
       tab: scope.tab ?? root.sourceIdentity,
-    }, BUILTIN_VIEW_QUERIES[scope.view]);
+    }, BUILTIN_VIEW_QUERIES[scope.view], { flowProjection });
     if (qualifier !== undefined && graph.elements[elementId] && !graph.elements[requestedElementId]
         && builtinViewHasStage(scope.view, "deployment-materialization")) {
       const rootType = builtinViewHasStage(scope.view, "deployment-system-rollup")
@@ -280,7 +282,7 @@ export function deploymentOccurrenceEnvironmentsForElement(
   const elementId = canonicalDiagramElementId(requestedElementId);
   const index = diagramQuickActionIndex(result);
   if (!index.elementsById.has(elementId)) return [];
-  const graph = completeDeploymentGraph(result);
+  const graph = completeDeploymentGraph(result, "routes");
   const environmentIds = new Set(Object.keys(graph.elements)
     .filter((id) => canonicalDiagramElementId(id) === elementId)
     .flatMap((id) => [...graphOccurrenceEnvironments(graph, id, index.elementsById)]));
@@ -296,16 +298,17 @@ export function selectDeploymentGraph(
   result: LinkProjectResult,
   requestedElementId: string,
   environment: string,
+  flowProjection: FlowProjectionDetail = "interactions",
 ): RenderGraph {
   const elementId = canonicalDiagramElementId(requestedElementId);
   const index = diagramQuickActionIndex(result);
   const root = index.elementsById.get(elementId);
   if (root === undefined) return emptyGraph("-");
-  const cacheKey = `${elementId}\0${environment}`;
+  const cacheKey = `${elementId}\0${environment}\0${flowProjection}`;
   const cached = index.deploymentGraphs.get(cacheKey);
   if (cached !== undefined) return cached;
   const logicalScope = descendantIds(elementId, index.childrenByParent);
-  const complete = completeDeploymentGraph(result);
+  const complete = completeDeploymentGraph(result, flowProjection);
   const graph = filterDeploymentGraph(complete, logicalScope, environment, index.elementsById, root.context);
   index.deploymentGraphs.set(cacheKey, graph);
   return graph;
@@ -341,6 +344,7 @@ export function selectPathGraph(
   requestedTargetId: string,
   scope?: QueryScope,
   endpointEnvironments?: PathEndpointEnvironments,
+  flowProjection: FlowProjectionDetail = "interactions",
 ): RenderGraph {
   const sourceId = canonicalDiagramElementId(requestedSourceId);
   const targetId = canonicalDiagramElementId(requestedTargetId);
@@ -356,7 +360,7 @@ export function selectPathGraph(
   if (sourceEnvironment !== undefined && scope?.view === "deployment-container"
       && !deploymentOccurrenceEnvironmentsForElement(result, sourceId).length) {
     const visible = selectGraph(result, { ...scope, tab: scope.tab ?? source.sourceIdentity,
-      context: scope.context ?? source.context, environment: sourceEnvironment }, BUILTIN_VIEW_QUERIES[scope.view]);
+      context: scope.context ?? source.context, environment: sourceEnvironment }, BUILTIN_VIEW_QUERIES[scope.view], { flowProjection });
     if (!visible.elements[sourceId]) return endpoints;
     return directedPathCorridor(visible, sourceId, targetId,
       targetEnvironment === undefined ? undefined : { targetEnvironment }, index.elementsById) ?? endpoints;
@@ -365,7 +369,7 @@ export function selectPathGraph(
   const allPlacementView = builtinViewHasStage(view, "deployment-materialization")
     && !builtinViewHasStage(view, "deployment-environment");
   if (allPlacementView || sourceEnvironment !== undefined || targetEnvironment !== undefined) {
-    const graph = completeDeploymentGraph(result);
+    const graph = completeDeploymentGraph(result, flowProjection);
     const systemRoot = view !== undefined && builtinViewHasStage(view, "deployment-system-rollup")
       ? builtinViewDefinition(view).deploymentRootType : undefined;
     const pathEndpoints = (element: LinkedElement) => systemRoot !== undefined && elementHasType(element, systemRoot)
@@ -386,7 +390,7 @@ export function selectPathGraph(
       ...scope,
       context: scope.context ?? source.context,
       tab: scope.tab ?? source.sourceIdentity,
-    }, scopedViewQuery);
+    }, scopedViewQuery, { flowProjection });
     const corridor = directedPathCorridor(viewGraph, sourceId, targetId);
     if (corridor !== undefined) return corridor;
     if (builtinViewHasStage(scope.view, "deployment-materialization")) return endpoints;
@@ -772,15 +776,17 @@ function deploymentOccurrenceEnvironment(
   return placements.length === 1 ? elementsById.get(placements[0]!)?.context : undefined;
 }
 
-function completeDeploymentGraph(result: LinkProjectResult): RenderGraph {
+function completeDeploymentGraph(result: LinkProjectResult, flowProjection: FlowProjectionDetail): RenderGraph {
   const index = diagramQuickActionIndex(result);
-  if (index.completeDeploymentGraph !== undefined) return index.completeDeploymentGraph;
+  const cache = index.completeDeploymentGraphs ??= new Map();
+  const cached = cache.get(flowProjection);
+  if (cached !== undefined) return cached;
   const graphs = Object.keys(result.tabRoots).sort().map((tab) => selectGraph(result, {
     context: index.elementsById.get(result.tabRoots[tab]?.[0] ?? "")?.context ?? "",
     tab,
     view: "deployment-container",
     pipeline: allEnvironmentDeploymentPipeline,
-  }, BUILTIN_VIEW_QUERIES["deployment-container"]));
+  }, BUILTIN_VIEW_QUERIES["deployment-container"], { flowProjection }));
   const groupsByOwner = new Map<string, Set<string>>();
   for (const group of graphs.flatMap((graph) => graph.groups)) {
     const owner = canonicalDiagramElementId(group.owner);
@@ -817,7 +823,7 @@ function completeDeploymentGraph(result: LinkProjectResult): RenderGraph {
     externalElements: [...new Set(graphs.flatMap((graph) => graph.externalElements.map(canonicalDiagramElementId)))].sort(),
   };
   const complete = materializeGroupedView(dematerialized);
-  index.completeDeploymentGraph = complete;
+  cache.set(flowProjection, complete);
   return complete;
 }
 

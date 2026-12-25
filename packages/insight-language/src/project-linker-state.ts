@@ -13,7 +13,6 @@ import {
   linkProjectWithSourceCache,
   ProjectLinkerSourceCache,
 } from "./project-linker.js";
-import { buildFlowDeploymentIndexes } from "./flow-deployment-index.js";
 import type { ParsedSource, PortableParsedSource, SourceAnalysisMetadata } from "./parser-facade.js";
 import type { ProjectLinkerProfiler } from "./project-linker-profiler.js";
 
@@ -500,31 +499,6 @@ function mergeResults(
   const imports = replaceBySource(previous.imports, partial.imports, relinkedSources, (item) => item.sourceIdentity);
   const edges = replaceBySource(previous.edges, partial.edges, relinkedSources, (edge) => edge.sourceIdentity);
   const flows = replaceBySource(previous.flows, partial.flows, relinkedSources, (flow) => flow.sourceIdentity);
-  const flowParticipationsByEdge = rebuildFlowIndexes
-    ? Object.fromEntries(flows.flatMap((flow) =>
-      flow.interactions.flatMap((interaction) => interaction.conformance === "matched"
-        ? interaction.matchedEdgeIds.map((edgeId) => [edgeId, {
-            flowId: flow.id,
-            interactionId: interaction.id,
-            ordinal: interaction.ordinal,
-            traversalDirection: interaction.traversalDirection,
-          }] as const)
-        : []))
-      .reduce((entries, [edgeId, participation]) => {
-        const current = entries.get(edgeId) ?? [];
-        current.push(participation);
-        entries.set(edgeId, current);
-        return entries;
-      }, new Map<string, Array<{ flowId: string; interactionId: string; ordinal: number; traversalDirection: "forward" | "reverse" }>>()))
-    : previous.flowParticipationsByEdge;
-  const deploymentFlowIndexes = rebuildFlowIndexes
-    ? buildFlowDeploymentIndexes(contexts, elements, edges, flows)
-    : {
-      deploymentEdges: previous.flowDeploymentEdges,
-      participationsByDeploymentEdge: previous.flowParticipationsByDeploymentEdge,
-      exposuresByInfrastructure: previous.flowExposuresByInfrastructure,
-      realizationsByFlow: previous.flowRealizationsByFlow,
-    };
   const mergedDiagnostics = replaceBySource(
     previous.diagnostics,
     partial.diagnostics,
@@ -550,11 +524,6 @@ function mergeResults(
     imports,
     edges,
     flows,
-    flowParticipationsByEdge,
-    flowDeploymentEdges: deploymentFlowIndexes.deploymentEdges,
-    flowParticipationsByDeploymentEdge: deploymentFlowIndexes.participationsByDeploymentEdge,
-    flowExposuresByInfrastructure: deploymentFlowIndexes.exposuresByInfrastructure,
-    flowRealizationsByFlow: deploymentFlowIndexes.realizationsByFlow,
     tabRoots: mergeTabRoots(previous.tabRoots, partial.tabRoots, relinkedSources),
     duplicateEdges: duplicateLinkedEdges(edges),
     presentations: partial.presentations,

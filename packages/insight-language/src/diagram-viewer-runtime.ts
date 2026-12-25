@@ -21,8 +21,9 @@ export { renderGraphvizArtifactWithIconIds } from './graphviz-renderer-core.js';
 export { IndexedGraph } from './indexed-graph.js';
 export { discoverDeploymentEnvironments, executeQuery } from './query-engine.js';
 export { parseRenderIdentity } from './render-identity.js';
-export { parseFlowClassToken } from './flow-render-identity.js';
-export { flowInfrastructureImpactMetadata } from './flow-infrastructure-impact.js';
+export { parseFlowClassToken, parseFlowRouteClassToken } from './flow-render-identity.js';
+export { bundledFlowSequenceDiagrams } from './flow-sequence.js';
+export { flowInfrastructureImpactMetadata, flowInfrastructureImpactsFromClasses } from './flow-infrastructure-impact.js';
 export type {
   BuiltinDiagramView,
   BuiltinViewDefinition,

@@ -1,5 +1,6 @@
 import { resolveExplicitIcon, resolveTechnologyIcon } from '@archinsight/icons';
-import type { LinkProjectResult, RenderGraph } from './contracts.js';
+import type { LinkedElement, LinkProjectResult, RenderGraph } from './contracts.js';
+import { flowSequenceProjector } from './flow-sequence.js';
 import type { DiagramDiff } from './diagram-diff.js';
 import {
   renderDiagramDiffGraphvizArtifactWithIconIds,
@@ -20,15 +21,21 @@ export type {
 
 export function resolveGraphvizIconIds(result: LinkProjectResult): GraphvizIconIds {
   return Object.fromEntries(result.elements.flatMap((element) => {
-    const explicit = element.annotations?.find(({ name }) => name === 'icon');
-    if (explicit !== undefined) {
-      const resolution = resolveExplicitIcon(explicit.value ?? '');
-      return resolution.status === 'resolved' ? [[element.id, resolution.id] as const] : [];
-    }
-    const resolution = resolveTechnologyIcon(element.attributes.technology ?? []);
-    return resolution === undefined ? [] : [[element.id, resolution.id] as const];
+    const id = resolveIcon(element, element.attributes);
+    return id === undefined ? [] : [[element.id, id] as const];
   }));
 }
+
+function resolveIcon(element: LinkedElement | undefined, attributes: LinkedElement['attributes']): string | undefined {
+  const explicit = element?.annotations?.find(({ name }) => name === 'icon');
+  if (explicit !== undefined) {
+    const resolution = resolveExplicitIcon(explicit.value ?? '');
+    return resolution.status === 'resolved' ? resolution.id : undefined;
+  }
+  return resolveTechnologyIcon(attributes.technology ?? [])?.id;
+}
+
+export const { all: flowSequenceDiagrams, byId: flowSequenceDiagram } = flowSequenceProjector(resolveIcon);
 
 export function renderGraphviz(
   result: LinkProjectResult,

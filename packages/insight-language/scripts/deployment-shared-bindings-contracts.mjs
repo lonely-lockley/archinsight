@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { CompletionEngine, ProjectAnalysisSession, selectGraph, createGeneratedInsightSyntaxProvider } from "../build/runtime/index.js";
+import { CompletionEngine, ProjectAnalysisSession, selectGraph, createGeneratedInsightSyntaxProvider, flowIndex } from "../build/runtime/index.js";
 
 const definitions = { sourceName: "definitions.ai", source: `define type AppEnvironment of Environment
     Compute compute
@@ -87,8 +87,7 @@ const sharedFlowResult = ProjectAnalysisSession.create([...sources, persistenceF
 const sharedFlow = sharedFlowResult.flows.find(({ id }) => id === "shared_persistence");
 assert(sharedFlow);
 assert.equal(sharedFlow.interactions[0]?.conformance, "deployment");
-assert.deepEqual(new Set(Object.values(sharedFlowResult.flowParticipationsByDeploymentEdge).flat()
-  .filter(({ flowId }) => flowId === "shared_persistence")
+assert.deepEqual(new Set(flowIndex(sharedFlowResult).deploymentParticipations({ flow: sharedFlow, interaction: sharedFlow.interactions[0] })
   .map(({ environment }) => environment)), new Set(["eu", "sa"]));
 
 for (const view of ["deployment-container", "deployment-system", "deployment", "c2"]) {

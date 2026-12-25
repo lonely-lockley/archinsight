@@ -5,6 +5,49 @@ import { mount, tick, unmount } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('WorkspaceEditor composition', () => {
+  it.each([undefined, false])('renders layout controls according to code view availability (%s)', async (codeViewAvailable) => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const onSelectViewMode = vi.fn();
+    const component = mount(WorkspaceEditor, {
+      target,
+      props: {
+        active: true,
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+        codeViewAvailable,
+        diagramMode: 'default',
+        query: '',
+        editorHost: document.createElement('div'),
+        messagesPanel: document.createElement('div'),
+        onSelectDiagramMode: vi.fn(), onToggleQuery: vi.fn(), onQueryChange: vi.fn(),
+        onQueryPanelHeightChange: vi.fn(), onZoomIn: vi.fn(), onZoomOut: vi.fn(),
+        onFitDiagram: vi.fn(), onActualSize: vi.fn(), onSelectViewMode,
+        onRefresh: vi.fn(), onEditorSplitRatioChange: vi.fn(),
+        onDiagramVisibleScaleChange: vi.fn(), onOpenDeclaration: vi.fn(),
+        onBeginMessagesResize: vi.fn()
+      }
+    });
+
+    try {
+      await tick();
+      const buttons = Array.from(target.querySelectorAll<HTMLButtonElement>(
+        '.toolbar [aria-label="Editor view mode"] button'
+      ));
+      if (codeViewAvailable === false) {
+        expect(buttons).toEqual([]);
+      } else {
+        expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+          'Code only', 'Split view', 'Diagram only'
+        ]);
+        for (const button of buttons) button.click();
+        expect(onSelectViewMode.mock.calls).toEqual([['code'], ['split'], ['diagram']]);
+      }
+    } finally {
+      await unmount(component);
+      target.remove();
+    }
+  });
+
   it('renders the inactive workbench and forwards its empty-state action', async () => {
     const target = document.createElement('div');
     document.body.append(target);

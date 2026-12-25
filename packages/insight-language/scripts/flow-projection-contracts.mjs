@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   BUILTIN_VIEW_QUERIES,
   coreLanguageSnapshot,
+  flowIndex,
   flowClassToken,
   flowStepClassToken,
   parseFlowClassToken,
@@ -136,9 +137,9 @@ assert.deepEqual(parallelFlow.interactions.map(({ conformance, matchedEdgeIds })
 "one flow interaction must participate in every compatible wire of its own kind");
 const parallelLogicalEdges = parallelResult.edges.filter(({ projected }) => projected !== true);
 assert(parallelLogicalEdges.every((edge) =>
-  JSON.stringify(parallelResult.flowParticipationsByEdge[edge.id]
-    ?.filter(({ flowId }) => flowId === "parallel_calls")
-    .map(({ ordinal }) => ordinal)) === JSON.stringify(edge.operator === "->" ? [1, 2] : [3])
+  JSON.stringify(flowIndex(parallelResult).logicalSteps(edge.id)
+    .filter(({ flow }) => flow.id === "parallel_calls")
+    .map(({ interaction }) => interaction.ordinal)) === JSON.stringify(edge.operator === "->" ? [1, 2] : [3])
 ), "the linker participation index must attach the flow interaction to every compatible logical wire");
 const parallelGraph = selectGraph(parallelResult, {
   context: "parallel",

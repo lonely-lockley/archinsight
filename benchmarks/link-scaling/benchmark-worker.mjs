@@ -93,10 +93,7 @@ if (incrementalAnalysis.reparsedSourceCount !== 1
     `A one-file cosmetic edit reparsed ${incrementalAnalysis.reparsedSourceCount}, relinked ${incrementalAnalysis.relinkedSourceCount}, and loaded ${incrementalAnalysis.supportSourceCount} support sources`,
   );
 }
-if (incrementalAnalysis.result.flows.some((flow, index) => flow !== analysis.result.flows[index])
-  || incrementalAnalysis.result.flowParticipationsByEdge !== analysis.result.flowParticipationsByEdge
-  || incrementalAnalysis.result.flowParticipationsByDeploymentEdge
-    !== analysis.result.flowParticipationsByDeploymentEdge) {
+if (incrementalAnalysis.result.flows.some((flow, index) => flow !== analysis.result.flows[index])) {
   throw new Error(`A C3 cosmetic edit rebuilt flow data for ${serviceCount} services`);
 }
 
