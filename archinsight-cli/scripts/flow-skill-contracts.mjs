@@ -6,7 +6,7 @@ const root = path.resolve('src/skill/resources');
 const reference = readFileSync(path.join(root, 'shared/references/flows.md'), 'utf8');
 const authoring = readFileSync(path.join(root, 'shared/references/flow-authoring.md'), 'utf8');
 
-assert.match(authoring, /ordered behavioral scenario over the logical architecture/i);
+assert.match(authoring, /ordered behavioral scenario/i);
 assert.match(authoring, /one contiguous import block/i);
 assert.match(authoring, /api <- repository/);
 assert.match(authoring, /codeSource/);

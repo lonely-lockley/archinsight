@@ -66,8 +66,9 @@ architectural C1–C3 interactions.
 Use the following sequence to bootstrap a project without a model.
 
 1. Trace each in-scope scenario from its trigger to its result and write a
-   draft `.ai` flow. Import any participants already modeled and declare the
-   others within the flow. Preserve interactions, branches, and provenance.
+   draft `.ai` flow. Import any participants already modeled and declare other
+   C1-C3 participants within the flow. Preserve interactions, branches, and
+   provenance.
 2. Reconcile participant identities across all drafts. Use responsibilities,
    ownership, runtime boundaries, and source evidence to consolidate repeated
    participants. Resolve uncertain mappings before marking the flow complete.
@@ -75,11 +76,11 @@ Use the following sequence to bootstrap a project without a model.
    explicit `links:` for evidenced dependencies at the most specific meaningful
    level and let the view lift them where appropriate. Preserve distinct
    dependencies and all repeated flow occurrences. A synchronous reply uses
-   the original call's wire. An independent interaction keeps its own direction
-   and operator.
+   the original call's wire. Keep the actual data direction for each
+   interaction, including [consumer-owned async wires](flow-authoring.md#write-interactions-in-their-real-direction).
 4. Replace local declarations with imports of canonical elements. For a
    deployment resource, use `bind` when the imported owner already has the
-   corresponding effective `uses`. Check that steps, order, directions,
+   corresponding effective deployment use. Check that steps, order, directions,
    branches, references and provenance survive. Keep unresolved drafts visible
    as incomplete and record what evidence is missing.
 
@@ -119,10 +120,12 @@ Compare in both directions.
 1. **Implementation to specification.** Collect `FLOW_WIRE_MISSING` for
    observed interactions and record unmapped endpoints separately. Local or
    unresolved endpoints can bypass logical wire matching. For a `matched`
-   step, inspect the authored wire and check its purpose, direction and
-   applicability. For example, an editor save can share endpoints with a wire
-   described as public playground analysis. Review competing matches as
-   evidence and retain the ambiguity when the sources cannot resolve it.
+   step, inspect the authored wire and compare its purpose, actual data
+   direction, relevant technology, and applicable annotations such as
+   `@planned` with the evidence and agreed revision. For example, an editor
+   save can share endpoints with a wire described as public playground
+   analysis. Review competing matches and retain the ambiguity when the sources
+   cannot resolve it.
    Keep `observedOnly` query edges separate from specification wires.
 2. **Specification to implementation.** Start from the agreed relationships
    expected for this change and revision. Check the applicable entry points,
@@ -138,6 +141,15 @@ Use deployment sources, effective configuration and scoped D views for physical
 claims. `FLOW_WIRE_MISSING` covers logical wire conformance. Bindings and
 configured routes show how a resource is modeled for an environment. State
 the evidence separately when claiming which configuration was active.
+
+When evidence shows an infrastructure access, check the deployed owner's
+effective uses in the relevant environments, including uses from profiles and
+shared bindings. If the agreed physical scope lacks the use, record the step,
+owner, resource, environment and code or configuration provenance in the drift
+report as a possible gap in the physical specification. If the physical detail
+is out of scope, record it as a limit of the review. Keep the access in the
+report and add it to the linked flow with `bind` once an approved model change
+supplies the effective use.
 
 In the drift report, record the implementation and specification revisions,
 the covered scope and limits, each observed or expected relationship, and why

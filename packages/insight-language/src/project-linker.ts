@@ -2249,9 +2249,13 @@ function collectFlowParticipant(
   }
   if (typeConstructor === undefined
     || !typeSystem.typeHasCapability(typeConstructor.ownerType, TYPE_CAPABILITIES.flowParticipant)) {
+    const bindHint = typeConstructor !== undefined
+      && typeSystem.typeHasCapability(typeConstructor.ownerType, TYPE_CAPABILITIES.infrastructure)
+      ? ". Use 'bind <use> from <owner>' when an imported logical owner has a matching effective deployment use."
+      : "";
     document.diagnostics.push({
       code: "FLOW_PARTICIPANT_TYPE_INVALID",
-      message: `Flow-local participant constructor '${constructor}' must create a C1-C3 flow participant`,
+      message: `Flow-local participant constructor '${constructor}' must create a C1-C3 flow participant${bindHint}`,
       sourceName: document.sourceName,
       ...position(constructorNode, document.sourceName),
     });

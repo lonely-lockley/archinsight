@@ -1,9 +1,11 @@
 # Authoring Flows
 
 Use this reference when creating, editing, or reviewing an Insight flow. A flow
-is an ordered behavioral scenario over the logical architecture. It explains
-when existing C1-C3 relationships are used; it is not another architecture
-level and does not add relationships to the model.
+is an ordered behavioral scenario. You can author and render it before a logical
+or deployment model exists by declaring named C1-C3 participants in the flow.
+Import modeled participants to associate steps with existing wires. Treat
+`matched` as a wire association and verify architectural conformance against
+the evidence and the agreed specification.
 
 For documenting an as-is model from code or reviewing governed architecture,
 apply the model-editing and acceptance rules in
@@ -21,10 +23,11 @@ apply the model-editing and acceptance rules in
    asynchronous, and return directions.
 5. Add groups, loops, conditions, and `ref` only where they clarify real
    structure or reuse.
-6. Use `bind` only when the scenario must expose infrastructure already reached
-   through a logical participant's deployment `uses`.
-7. Run `archinsight link . --format text`. Fix errors first and report drift
-   warnings rather than changing the logical model without authorization.
+6. Use `bind` to expose infrastructure through an imported participant's
+   effective deployment use.
+7. Run `archinsight link . --format text`. Fix errors first. Review warnings
+   against the evidence and use the selected workflow to decide whether to
+   propose model changes.
 
 ## Source shape
 
@@ -156,8 +159,8 @@ Import the declared elements and use their local aliases instead.
 
 ### Flow-local participants
 
-A participant may be declared inside the flow when it intentionally exists only
-for that standalone scenario:
+Declare a named C1-C3 participant inside a standalone scenario or a bootstrap
+draft.
 
 ```insight
 actor visitor
@@ -168,6 +171,9 @@ Avoid a local participant when the same element already exists in the logical
 model. Local participants cannot be projected onto C or Deployment diagrams,
 because those diagrams have no corresponding model identity.
 
+For a database, cache, or broker with an effective deployment use, see
+[Include infrastructure at the right level](#include-infrastructure-at-the-right-level).
+
 ## Write interactions in their real direction
 
 Use the four flow operators deliberately:
@@ -177,7 +183,24 @@ Use the four flow operators deliberately:
 | `a -> b` | `a` to `b` | synchronous call |
 | `a <- b` | `b` to `a` | synchronous return |
 | `a ~> b` | `a` to `b` | asynchronous message |
-| `a <~ b` | `b` to `a` | asynchronous message in reverse source order |
+| `a <~ b` | `b` to `a` | asynchronous message traversing the declared dependency in reverse |
+
+Keep the participants in the order of the declared wire. The flow arrow
+specifies the direction of the call, return, or message. With the
+[consumer-owned pub/sub convention](modeling.md#eventing), the dependency
+`mailer ~> order_api` has `via = order_created`. A publish from `order_api`
+to `mailer` uses that dependency in reverse.
+
+```insight
+mailer <~ order_api
+    via = order_created
+    technology = Kafka
+    description = Publishes the order-created event
+```
+
+`order_api ~> mailer` looks for a separate producer-owned dependency.
+`mailer ~> order_api` can match the consumer-owned wire and depicts data
+moving from the mailer to the order API.
 
 A response to `api -> repository` is written with the reverse operator:
 
@@ -350,9 +373,9 @@ branch. An unresolved `ref` or a missing reciprocal `ref` is a linking error.
 If a database, cache, or broker is modeled as an ordinary C2 container in a
 project without Deployment, import it like any other participant.
 
-When infrastructure is modeled through Deployment and an imported logical
-owner already reaches it through `uses`, materialize that effective use with
-`bind`:
+When an imported logical owner has an effective deployment use, expose it with
+`bind`. The use can come from an owner's `uses`, a deployment profile, or
+`shares`.
 
 ```insight
 import backend from context archinsight
@@ -396,8 +419,12 @@ update, reconcile it against the implementation evidence and verify the
 resulting graph. Preserve unsupported or unresolved cases as findings.
 
 When several authored wires are compatible with the same participants and
-operator, Archinsight associates the flow with all of them. Do not add fake
-participants, step ids, or duplicate interactions merely to choose one wire.
+operator at the closest modeled level, Archinsight associates the flow with
+all of them. Supply the evidenced `call` or `via` to select the corresponding
+operation or topic. When supplied, it must also occur on the declared wire.
+`technology`, `description`, and wire annotations are separate review
+evidence. Do not add fake participants, step ids, or duplicate interactions
+merely to choose one wire.
 
 ## Validation checklist
 
@@ -413,7 +440,7 @@ Before reporting completion:
 - remove groups that merely wrap a whole flow or branch;
 - verify that every `ref` resolves and has the required reciprocal transition;
 - keep flow-local participants intentional;
-- use `bind` only for an effective deployment `uses` binding;
+- use `bind` only for an effective deployment use;
 - apply the selected workflow's rules for model edits and conformance findings;
 - run `archinsight link . --format text` and fix the first real error before
   adding more content.
