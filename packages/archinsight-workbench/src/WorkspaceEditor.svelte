@@ -393,13 +393,14 @@
         onFitDiagram={onFitDiagram}
         onActualSize={onActualSize}
       />
-      {#if codeViewAvailable}
-        <EditorViewActions
-          slot="view-actions"
-          {viewMode}
-          onSelectViewMode={onSelectViewMode}
-        />
-      {/if}
+      <svelte:fragment slot="view-actions">
+        {#if codeViewAvailable}
+          <EditorViewActions
+            {viewMode}
+            onSelectViewMode={onSelectViewMode}
+          />
+        {/if}
+      </svelte:fragment>
       <RefreshActions
         slot="refresh-actions"
         {refreshDisabled}
