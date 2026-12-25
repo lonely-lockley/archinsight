@@ -45,17 +45,46 @@ and revision provenance on interactions.
    responses.
 2. Resolve interface implementations, dispatch, feature flags, targets and
    environment-specific behavior from source and configuration evidence.
+   For remote interactions, resolve the transport and operation separately.
    Record uncertainty at the point where a path becomes unverified. Keep
    evidence and flow participants at architectural C1–C3 granularity. Use files
    and symbols as provenance instead of modeling their names as participants.
 3. Use [Authoring Flows](flow-authoring.md) for the actual source. Keep a stable
-   human-readable flow id, preserve source order and data direction, and use
-   `ref` for known transitions to separately modeled flows. Carry `codeSource`,
-   `codeSymbol` and `codeCommit` on the implementation interaction when
-   available. Record shared verification scope and revisions separately.
+   human-readable flow id and preserve source order and data direction.
+   [Connect cross-service subprocesses](#connect-cross-service-subprocesses).
+   Carry `codeSource`, `codeSymbol` and `codeCommit` on the implementation interaction when
+   available. Record the verified remote transport in `technology` so it
+   appears next to the operation in the diagram. Leave it unset for ordinary
+   local function calls. Record shared verification scope and revisions separately.
    Authors never add step ids or ordinals.
 4. Link the selected Insight project and inspect diagnostics. Review the
    semantic changes in participants, branch structure, interactions and
    provenance. Report traced coverage and evidence gaps. Treat static evidence
    of a configured path as possible behavior within that scope. A flow's use of
    a resource establishes structural exposure and does not predict an outage.
+
+## Connect cross-service subprocesses
+
+At each outbound HTTP or RPC call, message publication, or callback, look for
+the receiving entry point in the in-scope repositories. Match a route and
+method, an RPC service and operation, or an event contract and subscription.
+Check the effective destination and branch conditions in code and configuration.
+A shared service, broker, or topic can lead to several different handlers.
+Record unclear targets as gaps and continue only along evidenced paths.
+
+When the receiving entry point starts a separately modeled subprocess, include
+the boundary interaction in the calling flow. Record who calls whom,
+`technology`, `codeSymbol`, and the purpose in `description`. Place
+`ref <subprocess-id>` where the handoff occurs. A reference can mark the entry
+or exit of a flow or appear inside any branch, including a nested branch.
+Reuse an existing flow for the same entry point when its scope matches.
+When creating a subprocess in scope, give it a name that tells the reader
+what it accomplishes. Keep the root flow readable as the overview, with
+the ordered calls and `ref` frames showing when and why work moves across services.
+
+The linker requires reciprocal references between flows in the same Insight
+project. For a one-way handoff, use the receiving flow's entry reference to
+identify the originating flow. For a synchronous return or later continuation,
+place the reference where that transition occurs. Draw a reply arrow only when
+the implementation sends one. Link the project and inspect both sequences to
+verify the order and branch placement.

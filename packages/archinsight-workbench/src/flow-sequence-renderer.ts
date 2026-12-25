@@ -633,8 +633,9 @@ function stepTextRows(step: FlowSequenceStep): readonly StepTextRow[] {
       ? [{ kind: 'title', value: `${step.ordinal}.`, fontSize: 12, bold: true }]
       : [{ kind: 'description', value: description, ordinalPrefix: step.ordinal, fontSize: 10, bold: false }];
   }
+  const title = [step.attributes.technology?.[0]?.trim(), codeSymbol].filter(Boolean).join(' ');
   return [
-    { kind: 'title', value: codeSymbol === undefined ? `${step.ordinal}.` : `${step.ordinal}. ${codeSymbol}`, fontSize: 12, bold: true },
+    { kind: 'title', value: title ? `${step.ordinal}. ${title}` : `${step.ordinal}.`, fontSize: 12, bold: true },
     ...(codeSource === undefined
       ? []
       : [{ kind: 'source' as const, value: `[ ${codeSource} ]`, fontSize: 10, bold: false }]),

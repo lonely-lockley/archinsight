@@ -219,19 +219,26 @@ really carries that result.
 
 ### Code provenance
 
-Attach implementation evidence to the interaction that performs the work:
+Attach implementation evidence to the interaction that performs the work.
+For a local function call, use the method name in `codeSymbol`. For a remote
+call or message, record the verified transport in `technology` and the
+operation name in `codeSymbol`. Use the protocol evidenced by the call, such as
+HTTP, gRPC or Kafka. Add the HTTP verb and route or the message destination to
+the description when it helps identify the target.
 
 ```insight
 workspace_page -> api
+    technology = HTTP
     codeSource = src/project-session-controller.ts
-    codeSymbol = loadProject
+    codeSymbol = getProject
     codeCommit = 62b4d15
-    description = Requests the selected project
+    description = GET /api/projects/{id}
 ```
 
-Use only known values; do not add placeholders. In a sequence diagram,
-`codeSymbol` is the title, `codeSource` appears below it in brackets, and the
-description supplies the explanatory text.
+Use confirmed values and keep the symbol and protocol in their separate fields.
+The sequence diagram renders this title as `HTTP getProject`. A local call
+with only `codeSymbol = loadProject` renders as `loadProject`. The source
+path and description appear on their own lines.
 
 ## Use structure only when it adds meaning
 
@@ -298,21 +305,28 @@ label to `condition`; the branch labels already explain the alternatives.
 
 ## Reuse coherent scenarios with `ref`
 
-Extract a fragment into another flow when it is a coherent scenario reused in
-several places. Put `ref` exactly in the branch where control crosses the flow
-boundary:
+A `ref` connects a separate subprocess or a coherent scenario reused in
+several places. Keep the interaction that triggers it in the parent flow so the
+reader can see the caller, receiver, operation and purpose. Place the reference
+at the entry, exit, or point of handoff in any branch, including a nested one.
+Use [cross-service tracing](flows.md#connect-cross-service-subprocesses) to
+identify the receiving entry point.
 
 ```insight
 condition
-    if = Browser rendering succeeds
-        preview <- renderer
-            description = Displays the diagram
-    else
+    if = Browser rendering fails
+        preview -> renderer
+            technology = HTTP
+            codeSymbol = renderSvg
+            description = Requests a server render after the browser failure
+
         ref render_fallback
 ```
 
 The target must exist, and connected flows must contain explicit reciprocal
-references. Place the return reference at the actual continuation point:
+references. A receiving flow can use an entry reference to show where a
+one-way invocation came from. When there is a real return, place its reference
+at the continuation point, as in this example.
 
 ```insight
 flow render_fallback
@@ -321,7 +335,7 @@ flow render_fallback
 import renderer from context archinsight
 import preview from context archinsight
 
-renderer -> preview
+preview <- renderer
     description = Returns the server-rendered diagram
 
 ref link_and_render
@@ -394,6 +408,7 @@ Before reporting completion:
 - confirm that imports are contiguous and every other participant is declared
   locally or through `bind`;
 - check every call, return, and message direction;
+- check the operation and transport on each documented remote call or message;
 - keep implementation provenance on interactions rather than the flow header;
 - remove groups that merely wrap a whole flow or branch;
 - verify that every `ref` resolves and has the required reciprocal transition;

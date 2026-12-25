@@ -179,18 +179,21 @@ An interaction can record where its implementation was found:
 
 ```insight
 workspace_page -> api
+    technology = HTTP
     codeSource = src/project-session-controller.ts
-    codeSymbol = loadProject
+    codeSymbol = getProject
     codeCommit = 62b4d15
-    description = Requests the selected project
+    description = GET /api/projects/{id}
 ```
 
 `codeSource` names the source file, `codeSymbol` names the relevant symbol, and
 `codeCommit` records the revision when provenance must be reproducible. These
 attributes usually belong to the forward call. The reply normally needs only a
-description of the returned result. In the sequence diagram, `codeSymbol` is
-shown as the interaction title, `codeSource` appears below it in brackets, and
-the description follows as explanatory text.
+description of the returned result. Set `technology` to the protocol for
+a remote call or message. The sequence diagram combines it with `codeSymbol`
+to show a title such as `HTTP getProject` or `gRPC GetProject`. A local call
+with only `codeSymbol` shows the method name. The source path appears below
+the title in brackets, followed by the description.
 
 ## Groups and loops
 
@@ -243,23 +246,27 @@ Archinsight preserves the structure but does not execute the expressions.
 
 ## Reusing another flow
 
-When the same coherent sequence is used in several scenarios, move it into a
-separate flow and reference it with `ref`:
+Use `ref` to connect a separately modeled subprocess or a sequence reused in
+several scenarios. For a cross-service call, keep the interaction in the parent
+flow so the reader can see who calls whom, how, and why. A reference can appear
+at the entry or exit of a flow or inside any branch, including nested branches.
+Use its position to show when the transition takes place.
 
 ```insight
 condition
-    if = Browser rendering succeeds
-        preview <- renderer
-            description = Displays the diagram
-    else
+    if = Browser rendering fails
+        preview -> renderer
+            technology = HTTP
+            codeSymbol = renderSvg
+            description = Requests a server render after the browser failure
+
         ref render_fallback
 ```
 
-Place the reference exactly where control passes to the other flow. The target
-flow must exist; an unresolved reference is a linking error. Connected flows
-explicitly reference one another so that each transition appears in the branch
-where it actually occurs. For example, the referenced flow can return to the
-first flow at its own control point:
+The target flow must exist and declare a reciprocal reference. For a one-way
+handoff, the receiving flow can put that reference at its entry to identify the
+triggering flow. The example below places the reciprocal reference at a return
+point because the server sends a reply.
 
 ```insight
 flow render_fallback
@@ -268,7 +275,7 @@ flow render_fallback
 import renderer from context archinsight
 import preview from context archinsight
 
-renderer -> preview
+preview <- renderer
     description = Returns the server-rendered diagram
 
 ref link_and_render

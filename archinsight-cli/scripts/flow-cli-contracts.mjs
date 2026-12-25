@@ -41,6 +41,7 @@ import repository from context shop
 group = Load order
     loop = Retry while the repository is temporarily unavailable
         api -> repository
+            technology = HTTP
             codeSource = src/CheckoutService.ts
             codeSymbol = load
             description = Loads the order
@@ -130,6 +131,7 @@ repository -> unused
   assert.match(svg.stdout, /flow-sequence-frame-group/);
   assert.match(svg.stdout, /flow-sequence-frame-loop/);
   assert.match(svg.stdout, /flow-sequence-step-reply/);
+  assert.match(svg.stdout, />1\. HTTP load<\/text>/);
   assert.match(svg.stderr, /RENDER_FINISHED/);
 
   const lightSvg = success("render", root, "--source", "checkout.ai", "--format", "svg", "--theme", "light");
@@ -142,6 +144,7 @@ repository -> unused
   assert.equal(sequencePayload.diagram.kind, "flow-sequence");
   assert.equal(sequencePayload.diagram.activeFlowId, "checkout");
   assert.match(sequencePayload.diagram.svg, /flow-sequence-step-reply/);
+  assert.match(sequencePayload.diagram.svg, />1\. HTTP load<\/text>/);
   assert.doesNotMatch(flowHtml.stdout, /<(?:script|link)[^>]+src=/i);
 
   const graphHtml = success("render", root, "--source", "model.ai", "--view", "c2", "--format", "html", "--theme", "dark");
