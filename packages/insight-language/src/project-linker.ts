@@ -5713,7 +5713,9 @@ function addProjectedEdges(
       if (value.element === undefined) {
         continue;
       }
-      if (!isGraphElement(value.element)) {
+      // A deployment reference selects placement without applying inventory routes.
+      if (!isGraphElement(value.element)
+          || typeSystem.typeHasCapability(value.element.type, TYPE_CAPABILITIES.deployment)) {
         continue;
       }
       const effectiveDeploymentId = value.deploymentId ?? projectionDeploymentId;
@@ -6419,6 +6421,7 @@ function isGraphElement(element: ParsedElement): boolean {
 function isProjectionRoot(element: ParsedElement, slotDomainTypes: ReadonlySet<string>, typeSystem: TypeSystem): boolean {
   return isGraphElement(element)
     && element.projectionRoot !== false
+    && !typeSystem.typeHasCapability(element.type, TYPE_CAPABILITIES.deployment)
     && !typeSystem.typeHasCapability(element.type, TYPE_CAPABILITIES.projection)
     && !typeSystem.typeHasCapability(element.type, TYPE_CAPABILITIES.route)
     && !isSlotDomainElement(element, slotDomainTypes, typeSystem);
