@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { VersionedRepository } from '@archinsight/contracts';
-import type { ProjectSource, RenderGraph } from '@insight/language';
+import { InsightLanguageService, type ProjectSource, type RenderGraph } from '@insight/language';
 import {
   attributeVersionedDiagramDiff,
   buildVersionedDiagramDiff,
   changedDiagramDiffOrigins,
+  linkDiagramDiffRevision,
   loadVersionedModelComparison,
   projectVersionedDiagramDiff
 } from '@archinsight/workbench/versioned-diagram-diff-service';
@@ -31,6 +32,49 @@ function repository(): VersionedRepository {
 }
 
 describe('versioned diagram diff service', () => {
+  it.each(['before', 'after'] as const)('reports the commit with invalid syntax on the %s side', async (invalid) => {
+    const repo = repository();
+    const revisions = { before: '34831ad', after: '6a2184c' };
+    vi.mocked(repo.readProjectAt).mockImplementation(async (revision) => [{
+      sourceName: 'model.ai',
+      source: revision === revisions[invalid]
+        ? 'context shop\n\nsystem {'
+        : 'context shop\n\nsystem storefront\n    name = Storefront\n',
+    }]);
+    const signal = new AbortController().signal;
+    const selectGraph = vi.fn(() => graph('shop', 'Storefront'));
+    await expect(buildVersionedDiagramDiff({
+      repository: repo,
+      beforeRevision: revisions.before,
+      afterRevision: revisions.after,
+      signal,
+      buildRevision: (sources, revision) => linkDiagramDiffRevision(revision, signal,
+        () => new InsightLanguageService().link({ sources })),
+      selectGraph,
+    })).rejects.toHaveProperty('message',
+      `Commit ${revisions[invalid]} contains syntax errors and could not be linked. The diagram diff could not be built.`);
+    expect(selectGraph).not.toHaveBeenCalled();
+  });
+
+  it('hides worker failure details and preserves cancellation', async () => {
+    const failure = new Error('Worker failed\n    at internal stack frame');
+    const link = async () => { throw failure; };
+    const operation = new AbortController();
+    await expect(linkDiagramDiffRevision('34831ad', operation.signal, link)).rejects.toHaveProperty('message',
+      'Commit 34831ad could not be linked. The diagram diff could not be built.');
+    operation.abort();
+    await expect(linkDiagramDiffRevision('34831ad', operation.signal, link)).rejects.toBe(failure);
+  });
+
+  it('reports model errors separately from invalid syntax and allows warnings', async () => {
+    const signal = new AbortController().signal;
+    const diagnostic = { code: 'UNRESOLVED_REFERENCE', message: 'Unknown element', sourceName: 'model.ai', line: 1, column: 1 };
+    await expect(linkDiagramDiffRevision('34831ad', signal, () => ({ diagnostics: [diagnostic] })))
+      .rejects.toHaveProperty('message', 'Commit 34831ad contains model errors and could not be linked. The diagram diff could not be built.');
+    const valid = { diagnostics: [{ ...diagnostic, level: 'WARNING' as const }] };
+    await expect(linkDiagramDiffRevision('34831ad', signal, () => valid)).resolves.toBe(valid);
+  });
+
   it('owns validation, snapshot loading, graph selection and semantic diff construction', async () => {
     const repo = repository();
     const semantic = await buildVersionedDiagramDiff({
