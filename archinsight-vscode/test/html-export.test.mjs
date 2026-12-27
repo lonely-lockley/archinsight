@@ -64,3 +64,41 @@ test('a zoomed HTML export in a cross-origin frame leaves ordinary wheel scrolli
   );
   assert.equal(await page.evaluate(() => window.scrollY), beforeScroll);
 });
+
+test('the exported toolbar opens a blurred modal and copies reusable iframe markup', { timeout: 15_000 }, async (t) => {
+  const html = await htmlExport();
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await context.newPage();
+  page.setDefaultTimeout(3000);
+  await page.route(exportUrl, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto(exportUrl);
+
+  const button = page.locator('button[aria-label="Embed diagram"]');
+  await button.click();
+  assert.equal(await button.getAttribute('data-tooltip'), 'Embed diagram');
+  assert.equal(await button.locator('.codicon-code').count(), 1);
+  const dialog = page.getByRole('dialog', { name: 'Embed diagram' });
+  assert.equal(await dialog.evaluate((node) => node.matches(':modal')), true);
+  assert.match(await dialog.evaluate((node) => getComputedStyle(node, '::backdrop').backdropFilter), /blur\(/);
+  const url = dialog.getByRole('textbox', { name: 'HTML file URL' });
+  const copy = dialog.getByRole('button', { name: 'Copy code' });
+  assert.equal(await url.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await copy.isDisabled(), true);
+  await url.fill('file:///some/local/diagram.html');
+  assert.equal(await copy.isDisabled(), true);
+
+  const hostedFile = `${exportUrl}?version=2&mode=full`;
+  await url.fill(hostedFile);
+  const code = await dialog.getByRole('textbox', { name: 'Embed code' }).inputValue();
+  assert.match(code, /&amp;mode=full/);
+  await copy.click();
+  await dialog.getByRole('status').filter({ hasText: 'Embed code copied' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code);
+  assert.equal(await page.evaluate((markup) => new DOMParser().parseFromString(markup, 'text/html').querySelector('iframe').src, code), hostedFile);
+
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await button.evaluate((node) => node === document.activeElement), true);
+});

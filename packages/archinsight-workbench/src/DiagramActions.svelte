@@ -3,6 +3,7 @@
   export let onZoomOut: () => void;
   export let onFitDiagram: () => void;
   export let onActualSize: () => void;
+  export let onEmbedDiagram: (() => void) | undefined = undefined;
 </script>
 
 <div class="diagram-actions tool-group" aria-label="Diagram actions">
@@ -18,6 +19,11 @@
   <button aria-label="Actual size" class="icon-button has-tooltip" data-tooltip="Actual size" type="button" on:click={onActualSize}>
     <span aria-hidden="true" class="actual-size-icon">1:1</span>
   </button>
+  {#if onEmbedDiagram !== undefined}
+    <button aria-label="Embed diagram" aria-haspopup="dialog" class="icon-button has-tooltip" data-tooltip="Embed diagram" type="button" on:click={onEmbedDiagram}>
+      <span aria-hidden="true" class="codicon codicon-code"></span>
+    </button>
+  {/if}
 </div>
 
 <style>

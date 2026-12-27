@@ -44,6 +44,65 @@ describe('HTML diagram viewer', () => {
     target.remove();
   });
 
+  it('lets the user copy an embed link and select it manually if the clipboard is blocked', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const component = mount(HtmlDiagramViewer, {
+      target,
+      props: {
+        payload: {
+          schemaVersion: htmlBundleSchemaVersion,
+          title: 'Architecture',
+          theme: 'dark',
+          diagram: { kind: 'graph', svg: '<svg xmlns="http://www.w3.org/2000/svg"/>' },
+          flows: [],
+          iconIdsByElement: {},
+          iconAssets: {},
+        },
+        renderDot: async () => '<svg></svg>',
+      },
+    });
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Clipboard blocked'));
+    try {
+      await tick();
+      const button = target.querySelector<HTMLButtonElement>('[aria-label="Embed diagram"]')!;
+      expect(button.getAttribute('data-tooltip')).toBe('Embed diagram');
+      button.click();
+      await tick();
+      const dialog = target.querySelector('dialog')!;
+      expect(dialog.open).toBe(true);
+      const input = dialog.querySelector('input')!;
+      const copy = [...dialog.querySelectorAll('button')].find((item) => item.textContent === 'Copy code')!;
+      expect(copy.disabled).toBe(true);
+      const setUrl = async (value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await tick();
+      };
+      await setUrl('file:///tmp/diagram.html');
+      expect(copy.disabled).toBe(true);
+      expect(dialog.textContent).toContain('Enter an HTTP or HTTPS URL');
+      await setUrl('http://www.example.org/example.html?view=c1&foo=bar');
+      expect(copy.disabled).toBe(false);
+      const output = dialog.querySelector('textarea')!;
+      expect(output.value).toContain('src="http://www.example.org/example.html?view=c1&amp;foo=bar"');
+      copy.click();
+      await vi.waitFor(() => expect(dialog.textContent).toContain('Embed code copied.'));
+      expect(clipboard).toHaveBeenLastCalledWith(output.value);
+
+      copy.click();
+      await vi.waitFor(() => expect(dialog.textContent).toContain('Copy the selected code manually.'));
+      expect(output.selectionEnd - output.selectionStart).toBe(output.value.length);
+      dialog.querySelector<HTMLButtonElement>('button')!.click();
+      expect(dialog.open).toBe(false);
+    } finally {
+      clipboard.mockRestore();
+      await unmount(component);
+      target.remove();
+    }
+  });
+
   it('opens only the environment picker belonging to the deployment action that was clicked', async () => {
     const { snapshot } = buildLanguageSnapshotResultFromSources([
       { sourceName: 'definitions.ai', source: 'define type AppEnvironment of Environment\n    Compute compute\n' },

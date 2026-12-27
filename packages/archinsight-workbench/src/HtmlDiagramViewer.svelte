@@ -7,6 +7,7 @@
     type RenderGraph,
   } from '@insight/language/diagram-viewer-runtime';
   import DiagramActions from './DiagramActions.svelte';
+  import EmbedDiagramDialog from './EmbedDiagramDialog.svelte';
   import FindPathActions from './FindPathActions.svelte';
   import DiagramToolbar from './DiagramToolbar.svelte';
   import SvgPreviewPanel from './SvgPreviewPanel.svelte';
@@ -52,6 +53,7 @@
   let diagramScale = 1;
   let visibleScale = 1;
   let diagramFit = true;
+  let embedDialog: EmbedDiagramDialog;
   let flowPlayback: FlowPlaybackState = payload.diagram.activeFlowId === undefined
     ? idleFlowPlayback
     : updateFlowPlayback(idleFlowPlayback, { type: 'select', flowId: payload.diagram.activeFlowId });
@@ -262,6 +264,7 @@
       onZoomOut={() => zoom(-0.06)}
       onFitDiagram={() => diagramFit = true}
       onActualSize={() => { diagramScale = 1; diagramFit = false; }}
+      onEmbedDiagram={() => embedDialog.open()}
     />
     <FindPathActions
       slot="mode-actions"
@@ -311,6 +314,7 @@
     onSelectFlow={selectFlow}
     onFlowPlaybackControllerChange={updateFlowPlaybackController}
   />
+  <EmbedDiagramDialog bind:this={embedDialog} />
 </section>
 </WorkspaceTheme>
 
