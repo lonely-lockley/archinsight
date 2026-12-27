@@ -41,8 +41,9 @@ describe('diagram downloads', () => {
     expect(rasterDimensionsAtDpi(180, 75)).toEqual({ width: 375, height: 157 });
   });
 
-  it('scales both axes when the longest side would exceed the canvas dimension limit', () => {
-    expect(rasterDimensionsAtDpi(4096, 1024)).toEqual({ width: 8192, height: 2048 });
+  it('refuses full-resolution PNGs over either limit and points to SVG', () => {
+    expect(() => rasterDimensionsAtDpi(4096, 1024)).toThrow(/8534 × 2134.*Export as SVG/);
+    expect(() => rasterDimensionsAtDpi(3000, 3000)).toThrow(/6250 × 6250.*Export as SVG/);
   });
 
   it('rejects invalid or excessively large raster targets', () => {
@@ -52,7 +53,13 @@ describe('diagram downloads', () => {
     expect(() => validateRasterDimensions(undefined, undefined)).not.toThrow();
   });
 
-  it.each([[120, 80], [3399, 1277]])('creates a PNG with inline icons from a %i × %i SVG', async (width, height) => {
+  it.each([
+    { width: 120, height: 80, outputWidth: 250, outputHeight: 167, hasBackingStore: true },
+    { width: 3399, height: 1277, outputWidth: 7082, outputHeight: 2661, hasBackingStore: true },
+    { width: 3399, height: 1277, outputWidth: 7082, outputHeight: 2661, hasBackingStore: false }
+  ])('exports $outputWidth × $outputHeight at full resolution when the canvas can draw ($hasBackingStore)', async ({
+    width, height, outputWidth, outputHeight, hasBackingStore
+  }) => {
     let sourceBlob: Blob | undefined;
     const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
       if (!(blob instanceof Blob)) throw new TypeError('Expected SVG Blob');
@@ -61,8 +68,12 @@ describe('diagram downloads', () => {
     });
     const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const drawImage = vi.fn();
-    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillRect: vi.fn(),
+      getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, hasBackingStore ? 255 : 0]) }),
+      clearRect: vi.fn(),
+      drawImage
+    } as unknown as CanvasRenderingContext2D);
     const png = new Blob(['png-with-icon'], { type: 'image/png' });
     const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')
       .mockImplementation((callback) => callback(png));
@@ -77,17 +88,16 @@ describe('diagram downloads', () => {
 
     const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><g class="technology-icon" pointer-events="none"><svg viewBox="0 0 10 10" color="#f4f4f4"><path fill="currentColor" d="M0 0h10v10z"/></svg></g></svg>`;
     try {
-      await expect(svgToPngBlob(svg)).resolves.toBe(png);
-      expect(await sourceBlob?.text()).toContain('class="technology-icon"');
-      expect(drawImage).toHaveBeenCalledOnce();
-      const [, , , outputWidth, outputHeight] = drawImage.mock.calls[0]!;
-      if (width === 120) {
-        expect([outputWidth, outputHeight]).toEqual([250, 167]);
+      if (hasBackingStore) {
+        await expect(svgToPngBlob(svg)).resolves.toBe(png);
+        expect(drawImage).toHaveBeenCalledOnce();
+        expect(drawImage).toHaveBeenCalledWith(expect.any(LoadedImage), 0, 0, outputWidth, outputHeight);
       } else {
-        expect(outputWidth).toBeGreaterThan(width);
-        expect(outputWidth * outputHeight).toBeLessThanOrEqual(16_777_216);
-        expect(outputWidth / outputHeight).toBeCloseTo(width / height, 2);
+        await expect(svgToPngBlob(svg)).rejects.toThrow(/7082 × 2661.*Export as SVG/);
+        expect(drawImage).not.toHaveBeenCalled();
+        expect(toBlob).not.toHaveBeenCalled();
       }
+      expect(await sourceBlob?.text()).toContain('class="technology-icon"');
       expect(createObjectUrl).toHaveBeenCalledOnce();
       expect(revokeObjectUrl).toHaveBeenCalledWith('blob:technology-icon');
     } finally {
