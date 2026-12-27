@@ -11,6 +11,7 @@
   import DiagramToolbar from './DiagramToolbar.svelte';
   import SvgPreviewPanel from './SvgPreviewPanel.svelte';
   import WorkspaceTheme from './WorkspaceTheme.svelte';
+  import { deploymentEnvironmentNotice, emptyDiagramNotice, emptyProjectionNotice } from './diagram-notice.js';
   import {
     createDiagramViewerController,
     type DiagramViewerController,
@@ -83,9 +84,14 @@
   });
 
   $: frame = controllerSnapshot?.frame;
-  $: displayedSvg = sequenceFlow === undefined ? frame?.svg ?? payload.diagram.svg : sequenceSvg;
+  $: displayedSvg = sequenceFlow === undefined ? (frame === undefined ? payload.diagram.svg : frame.svg ?? undefined) : sequenceSvg;
   $: diagramMode = modeForView(frame?.view ?? hydratedModel?.scope.view);
   $: deploymentEnvironment = frame?.scope.environment;
+  $: notice = sequenceFlow === undefined && frame?.svg === null
+    ? frame.view === undefined ? emptyProjectionNotice()
+      : frame.view === 'deployment-container' && frame.graph === undefined ? deploymentEnvironmentNotice()
+        : emptyDiagramNotice(diagramMode, false, deploymentEnvironment)
+    : undefined;
   $: deploymentEnvironments = controller?.environmentsForView('deployment-container') ?? [];
   $: findPathMode = controllerSnapshot?.findPathMode ?? { status: 'idle' } as const;
   $: isolateMode = controllerSnapshot?.isolateMode ?? { status: 'idle' } as const;
@@ -208,7 +214,7 @@
     diagramFit = false;
   }
 
-  async function renderModelGraph(graph: RenderGraph): Promise<string> {
+  async function renderModelGraph(graph: RenderGraph): Promise<string | null> {
     if (hydratedModel === undefined) throw new Error('The exported diagram has no linked model');
     const artifact = renderGraphvizArtifactWithIconIds(
       hydratedModel.result,
@@ -216,7 +222,7 @@
       payload.theme,
       payload.iconIdsByElement,
     );
-    if (artifact.empty) throw new Error('The selected view is empty');
+    if (artifact.empty) return null;
     const withoutTitles = (await renderDot(artifact.dot)).replace(/<title>[\s\S]*?<\/title>/g, '');
     const withIcons = inlineBundledGraphvizIcons(withoutTitles, artifact.icons, payload.iconAssets);
     const safe = sanitizeSvg(withIcons);
@@ -276,6 +282,7 @@
   </DiagramToolbar>
   <SvgPreviewPanel
     svg={displayedSvg}
+    {notice}
     diagramIdentity={sequenceFlow?.id ?? `${diagramMode}:${deploymentEnvironment ?? ''}`}
     {diagramMode}
     {transitionRequest}

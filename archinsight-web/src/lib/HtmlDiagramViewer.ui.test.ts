@@ -132,4 +132,55 @@ system storefront
       target.remove();
     }
   });
+
+  it('replaces the previous diagram with the editor notice for an empty level', async () => {
+    const analysis = linkProject({ snapshot: coreLanguageSnapshot, sources: [
+      { sourceName: 'shop.ai', source: 'context shop\n\nsystem storefront\n    name = Storefront\n' },
+    ] });
+    const target = document.createElement('div');
+    document.body.append(target);
+    const renderDot = vi.fn(async () => '<svg xmlns="http://www.w3.org/2000/svg" id="restored-diagram"></svg>');
+    const component = mount(HtmlDiagramViewer, {
+      target,
+      props: {
+        payload: {
+          schemaVersion: htmlBundleSchemaVersion,
+          title: 'Shop',
+          theme: 'dark',
+          diagram: { kind: 'graph', svg: '<svg xmlns="http://www.w3.org/2000/svg" id="initial-diagram"></svg>' },
+          flows: [],
+          iconIdsByElement: {},
+          iconAssets: {},
+          model: {
+            result: { ...analysis, graph: analysis.graph.snapshot() },
+            scope: { context: 'shop', tab: 'shop.ai', view: 'c1' },
+          },
+        },
+        renderDot,
+      },
+    });
+    const level = (label: string) => [...target.querySelectorAll<HTMLButtonElement>('.diagram-modes button')]
+      .find((button) => button.textContent?.trim() === label)!;
+    try {
+      await tick();
+      expect(target.querySelector('#initial-diagram')).not.toBeNull();
+      level('C4').click();
+      await vi.waitFor(() => expect(target.textContent).toContain('C4 diagram is empty'));
+      expect(level('C4').classList.contains('active-mode')).toBe(true);
+      expect(target.querySelector('#initial-diagram')).toBeNull();
+      expect(renderDot).not.toHaveBeenCalled();
+
+      level('D2').click();
+      await vi.waitFor(() => expect(target.textContent).toContain('No deployment environments are relevant'));
+      expect(level('D2').classList.contains('active-mode')).toBe(true);
+      expect(renderDot).not.toHaveBeenCalled();
+
+      level('C1').click();
+      await vi.waitFor(() => expect(target.querySelector('#restored-diagram')).not.toBeNull());
+      expect(target.textContent).not.toContain('diagram is empty');
+    } finally {
+      await unmount(component);
+      target.remove();
+    }
+  });
 });
