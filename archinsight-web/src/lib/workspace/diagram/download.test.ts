@@ -41,6 +41,10 @@ describe('diagram downloads', () => {
     expect(rasterDimensionsAtDpi(180, 75)).toEqual({ width: 375, height: 157 });
   });
 
+  it('scales both axes when the longest side would exceed the canvas dimension limit', () => {
+    expect(rasterDimensionsAtDpi(4096, 1024)).toEqual({ width: 8192, height: 2048 });
+  });
+
   it('rejects invalid or excessively large raster targets', () => {
     expect(() => validateRasterDimensions(0, 100)).toThrow('invalid');
     expect(() => validateRasterDimensions(9000, 100)).toThrow('too large');
@@ -48,7 +52,7 @@ describe('diagram downloads', () => {
     expect(() => validateRasterDimensions(undefined, undefined)).not.toThrow();
   });
 
-  it('passes a self-contained inline technology icon through browser Canvas PNG export', async () => {
+  it.each([[120, 80], [3399, 1277]])('creates a PNG with inline icons from a %i × %i SVG', async (width, height) => {
     let sourceBlob: Blob | undefined;
     const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
       if (!(blob instanceof Blob)) throw new TypeError('Expected SVG Blob');
@@ -65,24 +69,33 @@ describe('diagram downloads', () => {
     class LoadedImage {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
-      naturalWidth = 120;
-      naturalHeight = 80;
+      naturalWidth = width;
+      naturalHeight = height;
       set src(_value: string) { queueMicrotask(() => this.onload?.()); }
     }
     vi.stubGlobal('Image', LoadedImage);
 
-    const svg = '<svg width="120" height="80" xmlns="http://www.w3.org/2000/svg"><g class="technology-icon" pointer-events="none"><svg viewBox="0 0 10 10" color="#f4f4f4"><path fill="currentColor" d="M0 0h10v10z"/></svg></g></svg>';
-    await expect(svgToPngBlob(svg)).resolves.toBe(png);
-    expect(await sourceBlob?.text()).toContain('class="technology-icon"');
-    expect(drawImage).toHaveBeenCalledOnce();
-    expect(drawImage).toHaveBeenCalledWith(expect.any(LoadedImage), 0, 0, 250, 167);
-    expect(createObjectUrl).toHaveBeenCalledOnce();
-    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:technology-icon');
-
-    vi.unstubAllGlobals();
-    createObjectUrl.mockRestore();
-    revokeObjectUrl.mockRestore();
-    getContext.mockRestore();
-    toBlob.mockRestore();
+    const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><g class="technology-icon" pointer-events="none"><svg viewBox="0 0 10 10" color="#f4f4f4"><path fill="currentColor" d="M0 0h10v10z"/></svg></g></svg>`;
+    try {
+      await expect(svgToPngBlob(svg)).resolves.toBe(png);
+      expect(await sourceBlob?.text()).toContain('class="technology-icon"');
+      expect(drawImage).toHaveBeenCalledOnce();
+      const [, , , outputWidth, outputHeight] = drawImage.mock.calls[0]!;
+      if (width === 120) {
+        expect([outputWidth, outputHeight]).toEqual([250, 167]);
+      } else {
+        expect(outputWidth).toBeGreaterThan(width);
+        expect(outputWidth * outputHeight).toBeLessThanOrEqual(16_777_216);
+        expect(outputWidth / outputHeight).toBeCloseTo(width / height, 2);
+      }
+      expect(createObjectUrl).toHaveBeenCalledOnce();
+      expect(revokeObjectUrl).toHaveBeenCalledWith('blob:technology-icon');
+    } finally {
+      vi.unstubAllGlobals();
+      createObjectUrl.mockRestore();
+      revokeObjectUrl.mockRestore();
+      getContext.mockRestore();
+      toBlob.mockRestore();
+    }
   });
 });

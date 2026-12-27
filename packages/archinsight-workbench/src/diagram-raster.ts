@@ -18,7 +18,6 @@ export async function svgToCanvas(svg: string, dpi = pngExportDpi): Promise<HTML
     const intrinsicWidth = image.naturalWidth || dimensions.width || 1200;
     const intrinsicHeight = image.naturalHeight || dimensions.height || 800;
     const { width, height } = rasterDimensionsAtDpi(intrinsicWidth, intrinsicHeight, dpi);
-    validateRasterDimensions(width, height);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -41,12 +40,38 @@ export function rasterDimensionsAtDpi(
   if (!Number.isFinite(dpi) || dpi <= 0) {
     throw new Error('PNG DPI is invalid');
   }
-  const dimensions = {
-    width: Math.max(1, Math.ceil(width * dpi / cssPixelsPerInch)),
-    height: Math.max(1, Math.ceil(height * dpi / cssPixelsPerInch))
+  const requestedWidth = width * dpi / cssPixelsPerInch;
+  const requestedHeight = height * dpi / cssPixelsPerInch;
+  return scaledRasterDimensions(requestedWidth, requestedHeight, fitRasterScale(requestedWidth, requestedHeight, 1));
+}
+
+export function fitRasterScale(width: number, height: number, requested: number): number {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error('SVG dimensions are invalid');
+  }
+  if (fitsRasterBudget(scaledRasterDimensions(width, height, requested))) return requested;
+
+  // Fit the rounded pixel dimensions, which can exceed the budget even when
+  // the exact scaled area fits. Keep the two axes at the same scale.
+  let lower = 0;
+  let upper = Math.min(requested, maxRasterDimension / width, maxRasterDimension / height);
+  for (let iteration = 0; iteration < 32; iteration++) {
+    const candidate = (lower + upper) / 2;
+    if (fitsRasterBudget(scaledRasterDimensions(width, height, candidate))) lower = candidate;
+    else upper = candidate;
+  }
+  return lower;
+}
+
+function scaledRasterDimensions(width: number, height: number, scale: number) {
+  return {
+    width: Math.max(1, Math.ceil(width * scale)),
+    height: Math.max(1, Math.ceil(height * scale))
   };
-  validateRasterDimensions(dimensions.width, dimensions.height);
-  return dimensions;
+}
+
+function fitsRasterBudget({ width, height }: { width: number; height: number }): boolean {
+  return width <= maxRasterDimension && height <= maxRasterDimension && width * height <= maxRasterPixels;
 }
 
 export function validateRasterDimensions(width: number | undefined, height: number | undefined): void {
@@ -56,7 +81,7 @@ export function validateRasterDimensions(width: number | undefined, height: numb
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new Error('SVG dimensions are invalid');
   }
-  if (width > maxRasterDimension || height > maxRasterDimension || width * height > maxRasterPixels) {
+  if (!fitsRasterBudget({ width, height })) {
     throw new Error(`Diagram is too large to rasterize: ${Math.ceil(width)} × ${Math.ceil(height)}`);
   }
 }

@@ -3,6 +3,7 @@ import { instance } from "@viz-js/viz";
 import { pngFonts } from "@archinsight/graphviz/png-fonts";
 import { stylePngText } from "@archinsight/graphviz/png-text";
 import { inlineGraphvizIcons, normalizeGraphvizSvgResult } from "@archinsight/graphviz";
+import { fitRasterScale } from "@archinsight/workbench/diagram-raster";
 import {
   buildProjectStructure,
   buildTypeHierarchy,
@@ -31,10 +32,10 @@ export async function renderSvg(dot: string, icons: readonly GraphvizIconPlaceme
   return inlineGraphvizIcons(result.svg, icons);
 }
 
-export async function renderPng(svg: string, dpi = 96): Promise<Uint8Array> {
+export async function renderPng(svg: string, dpi = 96, options?: { readonly fitToLimits: boolean }): Promise<Uint8Array> {
   const dimensions = svgDimensions(svg);
   if (!Number.isFinite(dpi) || dpi <= 0) throw new CliError("PNG DPI is invalid");
-  const scale = dpi / 96;
+  const scale = options?.fitToLimits ? fitRasterScale(dimensions.width, dimensions.height, dpi / 96) : dpi / 96;
   const rasterWidth = Math.ceil(dimensions.width * scale);
   const rasterHeight = Math.ceil(dimensions.height * scale);
   validatePngDimensions(rasterWidth, rasterHeight);

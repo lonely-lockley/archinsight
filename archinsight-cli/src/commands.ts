@@ -247,7 +247,7 @@ async function renderFlow(project: LoadedProject, args: ParsedArgs, flowId: stri
     flowDiagrams: flowBundleDiagrams(project.result, [flowId]),
     activeFlowId: flowId,
   }));
-  else await writeBinaryOutput(args.output, await renderPng(svg, 200));
+  else await writeBinaryOutput(args.output, await renderPng(svg, 200, { fitToLimits: true }));
 }
 
 function formatFlowSequence(diagram: FlowSequenceDiagram): string {
