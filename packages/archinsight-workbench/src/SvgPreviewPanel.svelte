@@ -46,6 +46,7 @@
   export let notice: DiagramNotice | undefined = undefined;
   export let scale = 1;
   export let fit = false;
+  export let allowParentScroll = false;
   export let onVisibleScaleChange: (scale: number) => void = () => {};
   export let onScaleChange: (scale: number) => void = () => {};
   export let onOpenDeclaration: (declaration: SourceLocation) => void = () => {};
@@ -212,6 +213,15 @@
       return;
     }
 
+    const modifierZoom = state.event.ctrlKey === true || state.event.metaKey === true;
+    if (allowParentScroll && !modifierZoom) {
+      if (state.event.shiftKey) {
+        state.event.preventDefault?.();
+        previewPane.scrollLeft += state.axisDelta[0];
+        previewPane.scrollTop += state.axisDelta[1];
+      }
+      return;
+    }
     state.event.preventDefault?.();
     const paneBounds = previewPane.getBoundingClientRect();
     const classification = wheelClassifier.feed({
@@ -223,7 +233,7 @@
       clientX: finiteNumber(state.event.clientX, paneBounds.left + paneBounds.width / 2),
       clientY: finiteNumber(state.event.clientY, paneBounds.top + paneBounds.height / 2),
       timeStamp: state.event.timeStamp,
-      modifierZoom: state.event.ctrlKey === true || state.event.metaKey === true
+      modifierZoom
     });
     if (classification.pending) {
       scheduleWheelFlush();
@@ -876,6 +886,7 @@
   bind:this={previewPane}
   class:fit
   class:notice={notice !== undefined}
+  class:allow-parent-scroll={allowParentScroll}
   class:transition-pending={transitionPending}
   class="preview-pane"
   data-diagram-transition={activeTransition === undefined ? undefined : `${activeTransition.kind}-${activeTransition.direction}`}
@@ -961,6 +972,11 @@
 
   .preview-pane.notice {
     background: var(--archinsight-panel-bg, Canvas);
+  }
+
+  .preview-pane.allow-parent-scroll {
+    overflow: hidden;
+    overscroll-behavior: auto;
   }
 
   .svg-host {

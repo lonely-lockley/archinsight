@@ -37,6 +37,7 @@
   export let payload: HtmlDiagramBundlePayload;
   export let renderDot: (dot: string) => Promise<string>;
 
+  const embedded = typeof window !== 'undefined' && window.self !== window.top;
   const hydratedModel = payload.model === undefined ? undefined : hydrateHtmlDiagramModel(payload.model);
   const flowDiagrams = hydratedModel === undefined
     ? payload.flows : bundledFlowSequenceDiagrams(hydratedModel.result, payload.iconIdsByElement);
@@ -288,6 +289,7 @@
     {transitionRequest}
     scale={diagramScale}
     fit={diagramFit}
+    allowParentScroll={embedded}
     onVisibleScaleChange={(scale) => visibleScale = scale}
     onScaleChange={(scale) => { diagramScale = scale; diagramFit = false; }}
     {quickActionMetadata}
