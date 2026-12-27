@@ -302,8 +302,7 @@ function edgeFingerprint(edge: RenderGraphEdge): string {
     derived: edge.derived,
     projected: edge.projected,
     observedOnly: edge.observedOnly === true,
-    flowParticipations: edge.flowParticipations,
-    flowRoutes: edge.flowRoutes,
+    flowParticipations: edgeParticipationKeys(edge),
     edge: edgeValue(edge.edge),
   });
 }
@@ -315,14 +314,22 @@ function edgeSemanticFingerprint(edge: RenderGraphEdge): string {
     derived: edge.derived,
     projected: edge.projected,
     observedOnly: edge.observedOnly === true,
-    flowParticipations: edge.flowParticipations,
-    flowRoutes: edge.flowRoutes,
+    flowParticipations: edgeParticipationKeys(edge),
     operator: edge.edge.operator,
     type: edge.edge.type,
     originSource: edge.edge.originSource,
     originTarget: edge.edge.originTarget,
     projectionRoot: edge.edge.projectionRoot,
   });
+}
+
+function edgeParticipationKeys(edge: RenderGraphEdge): readonly string[] | undefined {
+  if (!edge.flowParticipations?.length) return undefined;
+  // Keep the number of traversals on this edge. Source locations, generated
+  // occurrence IDs and playback positions are specific to each render.
+  return edge.flowParticipations.map(({ flowId, traversalDirection, environment, conformance }) =>
+    stableValue([flowId, traversalDirection, environment, conformance]),
+  ).sort();
 }
 
 function elementValue(element: LinkedElement): unknown {

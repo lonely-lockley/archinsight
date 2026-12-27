@@ -104,6 +104,58 @@ test('diagram worker renders Graphviz outside the extension host', async () => {
   }
 });
 
+test('diagram diff queries retain repeated flow traversals', async () => {
+  const analysisWorker = new Worker(path.join(extensionRoot, 'dist', 'project-analysis-worker.cjs'));
+  const diagramWorker = new Worker(path.join(extensionRoot, 'dist', 'diagram-viz-worker.mjs'));
+  try {
+    const linked = await request(analysisWorker, {
+      id: 1,
+      kind: 'revision',
+      sources: [{
+        sourceName: 'shop.ai',
+        source: `context shop
+
+system storefront
+    name = Storefront
+    service api
+        name = API
+        links:
+            -> db
+    service db
+        name = DB
+`,
+      }, {
+        sourceName: 'checkout.ai',
+        source: `flow checkout
+    name = Checkout
+
+import api from context shop
+import db from context shop
+
+api -> db
+api -> db
+`,
+      }],
+    });
+    assert.equal(linked.error, undefined);
+    assert.deepEqual(linked.analysis.diagnostics.filter(({ level }) => (level ?? 'ERROR') === 'ERROR'), []);
+    const diffInput = await request(diagramWorker, {
+      id: 1,
+      kind: 'select-query',
+      result: { ...linked.analysis.result, graphSnapshot: linked.analysis.graph },
+      scope: { context: 'shop', tab: 'shop.ai', view: 'c2' },
+      query: 'MATCH (a)-[wire:REFERENCES]->(b) RETURN a, b, wire',
+      parameters: {},
+    });
+    assert.equal(diffInput.error, undefined);
+    const { edges } = diffInput.value.result.graph;
+    assert.equal(edges.length, 1);
+    assert.deepEqual(edges[0].flowParticipations.map(({ flowId }) => flowId), ['checkout', 'checkout']);
+  } finally {
+    await Promise.all([analysisWorker.terminate(), diagramWorker.terminate()]);
+  }
+});
+
 function request(worker, message) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('worker response timed out')), 10_000);
