@@ -65,6 +65,63 @@ test('a zoomed HTML export in a cross-origin frame leaves ordinary wheel scrolli
   assert.equal(await page.evaluate(() => window.scrollY), beforeScroll);
 });
 
+test('left drag pans the embedded diagram and keeps ordinary clicks working', { timeout: 15_000 }, async (t) => {
+  const html = await htmlExport();
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 720, height: 560 } });
+  page.setDefaultTimeout(3000);
+  await page.route(exportUrl, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.route(parentUrl, (route) => route.fulfill({ contentType: 'text/html', body: `
+    <iframe src="${exportUrl}" width="500" height="330" title="Architecture"></iframe>
+  ` }));
+  await page.goto(parentUrl);
+
+  const frame = page.frameLocator('iframe');
+  const pane = frame.locator('.preview-pane');
+  const svg = pane.locator('svg');
+  await frame.getByRole('button', { name: 'Actual size' }).click();
+  await svg.evaluate((node) => {
+    node.setAttribute('data-clicks', '0');
+    node.addEventListener('click', () => node.setAttribute('data-clicks', String(Number(node.getAttribute('data-clicks')) + 1)));
+  });
+  const embeddedBox = await pane.boundingBox();
+  assert(embeddedBox);
+  const x = embeddedBox.x + embeddedBox.width / 2;
+  const y = embeddedBox.y + embeddedBox.height / 2;
+  await page.mouse.click(x, y);
+  assert.equal(await svg.getAttribute('data-clicks'), '1');
+  await drag(page, x, y);
+  assert.deepEqual(await pane.evaluate((node) => [node.scrollLeft, node.scrollTop]), [52, 68]);
+  assert.equal(await svg.getAttribute('data-clicks'), '1');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 2, y + 1);
+  await page.mouse.up();
+  assert.deepEqual(await pane.evaluate((node) => [node.scrollLeft, node.scrollTop]), [52, 68]);
+  assert.equal(await svg.getAttribute('data-clicks'), '2');
+
+  await page.goto(exportUrl);
+  const standalonePane = page.locator('.preview-pane');
+  const standaloneSvg = standalonePane.locator('svg');
+  await page.getByRole('button', { name: 'Actual size' }).click();
+  const box = await standalonePane.boundingBox();
+  assert(box);
+  await drag(page, box.x + box.width / 2, box.y + box.height / 2);
+  assert.deepEqual(await standalonePane.evaluate((node) => [node.scrollLeft, node.scrollTop]), [0, 0]);
+  const width = (await standaloneSvg.boundingBox()).width;
+  await standalonePane.hover();
+  await page.mouse.wheel(0, -120);
+  await page.waitForFunction((previous) => document.querySelector('.preview-pane svg').getBoundingClientRect().width > previous, width);
+});
+
+async function drag(page, x, y) {
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 52, y - 68, { steps: 4 });
+  await page.mouse.up();
+}
+
 test('the exported toolbar opens a blurred modal and copies reusable iframe markup', { timeout: 15_000 }, async (t) => {
   const html = await htmlExport();
   const browser = await chromium.launch();

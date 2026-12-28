@@ -12,6 +12,7 @@
     type FlowSequenceDiagram
   } from '@insight/language/diagram-viewer-runtime';
   import DiagramQuickActions from './DiagramQuickActions.svelte';
+  import { dragDiagramViewport } from './diagram-drag-pan.js';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import { sanitizeSvg } from './svg-sanitizer';
   import type { SourceLocation } from './workspace-types';
@@ -897,6 +898,7 @@
   {:else if sanitizedSvg !== undefined}
     <div
       bind:this={svgHost}
+      use:dragDiagramViewport={allowParentScroll ? previewPane : undefined}
       class:diagram-transition-incoming={activeTransition !== undefined}
       class="svg-host"
       style={incomingTransitionStyle}
@@ -977,6 +979,19 @@
   .preview-pane.allow-parent-scroll {
     overflow: hidden;
     overscroll-behavior: auto;
+  }
+
+  .preview-pane.allow-parent-scroll .svg-host {
+    user-select: none;
+  }
+
+  .preview-pane.allow-parent-scroll:not(.fit) .svg-host {
+    cursor: grab;
+  }
+
+  .svg-host:global(.diagram-dragging),
+  .svg-host:global(.diagram-dragging) :global(*) {
+    cursor: grabbing !important;
   }
 
   .svg-host {
