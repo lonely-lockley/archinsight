@@ -74,7 +74,8 @@ describe('HTML diagram viewer', () => {
       expect(dialog.open).toBe(true);
       const input = dialog.querySelector('input')!;
       const copy = [...dialog.querySelectorAll('button')].find((item) => item.textContent === 'Copy code')!;
-      expect(copy.disabled).toBe(true);
+      expect(input.value).toBe(window.location.href);
+      expect(copy.disabled).toBe(false);
       const setUrl = async (value: string) => {
         input.value = value;
         input.dispatchEvent(new Event('input', { bubbles: true }));

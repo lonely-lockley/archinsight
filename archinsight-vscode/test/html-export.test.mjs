@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-chromium';
 
@@ -122,15 +125,16 @@ async function drag(page, x, y) {
   await page.mouse.up();
 }
 
-test('the exported toolbar opens a blurred modal and copies reusable iframe markup', { timeout: 15_000 }, async (t) => {
+test('the embed dialog prefills the hosted file URL and leaves local exports blank', { timeout: 15_000 }, async (t) => {
   const html = await htmlExport();
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   page.setDefaultTimeout(3000);
-  await page.route(exportUrl, (route) => route.fulfill({ contentType: 'text/html', body: html }));
-  await page.goto(exportUrl);
+  const currentUrl = `${exportUrl}?version=2&mode=full`;
+  await page.route((url) => url.href === currentUrl, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto(currentUrl);
 
   const button = page.locator('button[aria-label="Embed diagram"]');
   await button.click();
@@ -141,14 +145,17 @@ test('the exported toolbar opens a blurred modal and copies reusable iframe mark
   assert.match(await dialog.evaluate((node) => getComputedStyle(node, '::backdrop').backdropFilter), /blur\(/);
   const url = dialog.getByRole('textbox', { name: 'HTML file URL' });
   const copy = dialog.getByRole('button', { name: 'Copy code' });
+  const output = dialog.getByRole('textbox', { name: 'Embed code' });
   assert.equal(await url.evaluate((node) => node === document.activeElement), true);
-  assert.equal(await copy.isDisabled(), true);
+  assert.equal(await url.inputValue(), currentUrl);
+  assert.equal(await copy.isEnabled(), true);
+  assert.match(await output.inputValue(), /src="https:\/\/diagram\.example\.test\/architecture\.html\?version=2&amp;mode=full"/);
   await url.fill('file:///some/local/diagram.html');
   assert.equal(await copy.isDisabled(), true);
 
-  const hostedFile = `${exportUrl}?version=2&mode=full`;
+  const hostedFile = `${exportUrl}?version=3&mode=full`;
   await url.fill(hostedFile);
-  const code = await dialog.getByRole('textbox', { name: 'Embed code' }).inputValue();
+  const code = await output.inputValue();
   assert.match(code, /&amp;mode=full/);
   await copy.click();
   await dialog.getByRole('status').filter({ hasText: 'Embed code copied' }).waitFor();
@@ -158,4 +165,16 @@ test('the exported toolbar opens a blurred modal and copies reusable iframe mark
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await button.evaluate((node) => node === document.activeElement), true);
+  await button.click();
+  assert.equal(await url.inputValue(), hostedFile);
+
+  const directory = await mkdtemp(join(tmpdir(), 'archinsight-html-embed-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const localFile = join(directory, 'architecture.html');
+  await writeFile(localFile, html);
+  await page.goto(pathToFileURL(localFile).href);
+  await button.click();
+  assert.equal(await url.inputValue(), '');
+  assert.equal(await output.inputValue(), '');
+  assert.equal(await copy.isDisabled(), true);
 });

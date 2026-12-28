@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { iframeEmbedCode } from './html-embed-code.js';
+  import { iframeEmbedCode, parseIframeEmbedUrl } from './html-embed-code.js';
 
   let dialog: HTMLDialogElement;
   let output: HTMLTextAreaElement;
-  let address = '';
+  let address = typeof window === 'undefined' ? '' : parseIframeEmbedUrl(window.location.href)?.href ?? '';
   let feedback: string | undefined;
 
   $: code = iframeEmbedCode(address);
