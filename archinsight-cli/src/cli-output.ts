@@ -3,6 +3,7 @@ import { instance } from "@viz-js/viz";
 import { pngFonts } from "@archinsight/graphviz/png-fonts";
 import { stylePngText } from "@archinsight/graphviz/png-text";
 import { inlineGraphvizIcons, normalizeGraphvizSvgResult } from "@archinsight/graphviz";
+import { maxPngPixels, rasterDimensionsAtDpi, validateRasterDimensions } from "@archinsight/workbench/diagram-raster";
 import {
   buildProjectStructure,
   buildTypeHierarchy,
@@ -33,16 +34,12 @@ export async function renderSvg(dot: string, icons: readonly GraphvizIconPlaceme
 
 export async function renderPng(svg: string, dpi = 96): Promise<Uint8Array> {
   const dimensions = svgDimensions(svg);
-  if (!Number.isFinite(dpi) || dpi <= 0) throw new CliError("PNG DPI is invalid");
-  const scale = dpi / 96;
-  const rasterWidth = Math.ceil(dimensions.width * scale);
-  const rasterHeight = Math.ceil(dimensions.height * scale);
-  validatePngDimensions(rasterWidth, rasterHeight);
+  rasterDimensionsAtDpi(dimensions.width, dimensions.height, dpi);
   const { renderPng: encode } = await import("resvg-napi/helpers");
   const png = encode(stylePngText(svg), {
-    dpi, scale, fonts: pngFonts(), fontFamily: "Carlito", maxPixels: 16_777_216,
+    dpi, scale: dpi / 96, fonts: pngFonts(), fontFamily: "Carlito", maxPixels: maxPngPixels,
   });
-  validatePngDimensions(png.readUInt32BE(16), png.readUInt32BE(20));
+  validateRasterDimensions(png.readUInt32BE(16), png.readUInt32BE(20));
   if (png.byteLength > 64 * 1024 * 1024) throw new CliError(`PNG output is too large: ${png.byteLength} bytes`);
   return png;
 }
@@ -66,14 +63,6 @@ function svgLengthToPixels(value: string | undefined): number | undefined {
     case "cm": return amount * 96 / 2.54;
     case "mm": return amount * 96 / 25.4;
     default: return amount;
-  }
-}
-
-function validatePngDimensions(width: number, height: number): void {
-  const pixels = Math.ceil(width) * Math.ceil(height);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0
-      || width > 8192 || height > 8192 || !Number.isSafeInteger(pixels) || pixels > 16_777_216) {
-    throw new CliError(`Diagram is too large to rasterize: ${Math.ceil(width)} × ${Math.ceil(height)}`);
   }
 }
 

@@ -218,6 +218,16 @@ repository -> unused
   );
   assert.match(boundFlow.stdout, /flow-sequence-participant-icon/);
   assert.match(boundFlow.stdout, /flow-sequence-participant-deployment-use/);
+  const examplePng = path.join(root, "open-project.png");
+  success("render", exampleProject, "--source", "flows/open-project.ai", "--format", "png", "--no-cache", "--out", examplePng);
+  const examplePngBytes = readFileSync(examplePng);
+  assert.deepEqual([...examplePngBytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  const exampleWidth = examplePngBytes.readUInt32BE(16);
+  const exampleHeight = examplePngBytes.readUInt32BE(20);
+  const exampleSvgSize = /^<svg\b[^>]*\bwidth="([^"]+)"[^>]*\bheight="([^"]+)"/.exec(boundFlow.stdout);
+  assert(exampleSvgSize);
+  assert.equal(exampleWidth, Math.ceil(Number(exampleSvgSize[1]) * 200 / 96));
+  assert.equal(exampleHeight, Math.ceil(Number(exampleSvgSize[2]) * 200 / 96));
   const d2Graph = JSON.parse(success(
     "query", exampleProject,
     "--source", "components/frontend_components.ai",

@@ -1,12 +1,14 @@
 const maxRasterDimension = 8192;
-const maxRasterPixels = 16_777_216;
+const maxSourcePixels = 16_777_216;
 const cssPixelsPerInch = 96;
 
 export const pngExportDpi = 200;
+// Limit the destination bitmap to 80 MiB of RGBA pixels before encoding.
+export const maxPngPixels = 20 * 1024 * 1024;
 
 export async function svgToCanvas(svg: string, dpi = pngExportDpi): Promise<HTMLCanvasElement> {
   const dimensions = svgDimensions(svg);
-  validateRasterDimensions(dimensions.width, dimensions.height);
+  validateRasterDimensions(dimensions.width, dimensions.height, maxSourcePixels);
   const svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
   try {
     const image = new Image();
@@ -18,15 +20,20 @@ export async function svgToCanvas(svg: string, dpi = pngExportDpi): Promise<HTML
     const intrinsicWidth = image.naturalWidth || dimensions.width || 1200;
     const intrinsicHeight = image.naturalHeight || dimensions.height || 800;
     const { width, height } = rasterDimensionsAtDpi(intrinsicWidth, intrinsicHeight, dpi);
-    validateRasterDimensions(width, height);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const context = canvas.getContext('2d');
-    if (context === null) {
-      throw new Error('Canvas is not available');
+    try {
+      const context = canvas.getContext('2d');
+      if (context === null) throw new Error('No 2D context');
+      // Some browsers provide a context even if the canvas is too large to draw on.
+      context.fillRect(0, 0, 1, 1);
+      if (context.getImageData(0, 0, 1, 1).data[3] !== 255) throw new Error('Canvas did not draw');
+      context.clearRect(0, 0, 1, 1);
+      context.drawImage(image, 0, 0, width, height);
+    } catch (cause) {
+      throw new Error(`Canvas is not available for a ${width} × ${height} PNG. Export as SVG to preserve detail.`, { cause });
     }
-    context.drawImage(image, 0, 0, width, height);
     return canvas;
   } finally {
     URL.revokeObjectURL(svgUrl);
@@ -41,6 +48,9 @@ export function rasterDimensionsAtDpi(
   if (!Number.isFinite(dpi) || dpi <= 0) {
     throw new Error('PNG DPI is invalid');
   }
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error('SVG dimensions are invalid');
+  }
   const dimensions = {
     width: Math.max(1, Math.ceil(width * dpi / cssPixelsPerInch)),
     height: Math.max(1, Math.ceil(height * dpi / cssPixelsPerInch))
@@ -49,15 +59,15 @@ export function rasterDimensionsAtDpi(
   return dimensions;
 }
 
-export function validateRasterDimensions(width: number | undefined, height: number | undefined): void {
+export function validateRasterDimensions(width: number | undefined, height: number | undefined, maxPixels = maxPngPixels): void {
   if (width === undefined || height === undefined) {
     return;
   }
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new Error('SVG dimensions are invalid');
   }
-  if (width > maxRasterDimension || height > maxRasterDimension || width * height > maxRasterPixels) {
-    throw new Error(`Diagram is too large to rasterize: ${Math.ceil(width)} × ${Math.ceil(height)}`);
+  if (width > maxRasterDimension || height > maxRasterDimension || Math.ceil(width) * Math.ceil(height) > maxPixels) {
+    throw new Error(`Diagram is too large to rasterize at full resolution (${Math.ceil(width)} × ${Math.ceil(height)}). Export as SVG to preserve detail.`);
   }
 }
 

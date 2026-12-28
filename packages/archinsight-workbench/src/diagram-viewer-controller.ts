@@ -26,7 +26,7 @@ import {
 } from './diagram-quick-actions.js';
 
 export interface DiagramViewerFrame {
-  readonly svg: string;
+  readonly svg: string | null;
   readonly scope: QueryScope;
   readonly graph?: RenderGraph;
   readonly view?: BuiltinDiagramView;
@@ -72,7 +72,7 @@ export interface DiagramViewerController {
 export function createDiagramViewerController(options: {
   readonly result: LinkProjectResult;
   readonly initial: DiagramViewerFrame;
-  readonly renderGraph: (graph: RenderGraph) => Promise<string>;
+  readonly renderGraph: (graph: RenderGraph) => Promise<string | null>;
   readonly declarationNavigation?: boolean;
   readonly versioning?: boolean;
 }): DiagramViewerController {
@@ -106,7 +106,7 @@ export function createDiagramViewerController(options: {
     const current = snapshot();
     for (const listener of listeners) listener(current);
   };
-  const render = async (graph: RenderGraph): Promise<string | undefined> => {
+  const render = async (graph: RenderGraph): Promise<string | null | undefined> => {
     const request = lifecycle.nextGeneration();
     loading = true;
     publish();
@@ -134,11 +134,15 @@ export function createDiagramViewerController(options: {
     return true;
   };
   const replaceWithView = async (
-    graph: RenderGraph,
+    graph: RenderGraph | undefined,
     scope: QueryScope,
     view: BuiltinDiagramView,
   ): Promise<boolean> => {
-    const svg = await render(graph);
+    if (graph === undefined) {
+      lifecycle.invalidate();
+      loading = false;
+    }
+    const svg = graph === undefined ? null : await render(graph);
     if (svg === undefined) return false;
     stack.clearFrames();
     setResultMode(undefined);
@@ -178,6 +182,10 @@ export function createDiagramViewerController(options: {
         ...(definition.environment === 'single-relevant' && environment !== undefined ? { environment } : {}),
       };
       if (definition.environment !== 'single-relevant') delete (scope as { environment?: string }).environment;
+      if (definition.environment === 'single-relevant' && scope.environment === undefined
+          && controller.environmentsForView(view).length === 0) {
+        return outcome(await replaceWithView(undefined, scope, view));
+      }
       const result = executeQuery(options.result, scope, definition.query);
       if (result.kind !== 'graph') return { kind: 'ignored' };
       return outcome(await replaceWithView(result.graph, scope, view));

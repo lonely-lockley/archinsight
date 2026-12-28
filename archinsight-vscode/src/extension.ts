@@ -90,6 +90,7 @@ import {
 import {
   attributeVersionedDiagramDiff,
   buildVersionedDiagramDiff,
+  linkDiagramDiffRevision,
   projectVersionedDiagramDiff,
 } from "@archinsight/workbench/versioned-diagram-diff-service";
 import {
@@ -2162,13 +2163,11 @@ class ArchinsightWorkbenchEditorSession {
         beforeRevision,
         afterRevision,
         signal,
-        buildRevision: (sources) => this.linkRevision(current.root, sources, signal),
-        validateRevision: (project, side) => {
-          const blocking = project.diagnostics
-            .filter((item) => (item.level ?? "ERROR") === "ERROR")
-            .map((item) => `${side === "before" ? "Before" : "After"}: ${item.message}`);
-          if (blocking.length > 0) throw new Error(blocking.join("\n"));
-        },
+        buildRevision: (sources, revision) => linkDiagramDiffRevision(
+          revision === beforeRevision ? beforeRevisionEntry.shortId : afterRevisionEntry.shortId,
+          signal,
+          () => this.linkRevision(current.root, sources, signal),
+        ),
         selectGraph: (project) => this.revisionGraph(project, signal),
       });
       if (!this.quickActionCoordinator.isCurrent(generation) || this.disposed) return;
@@ -2207,7 +2206,7 @@ class ArchinsightWorkbenchEditorSession {
         console.warn("Archinsight diagram diff attribution failed", cause);
       }
     } catch (cause) {
-      if (!this.quickActionCoordinator.isCurrent(generation) || this.disposed) return;
+      if (signal.aborted || !this.quickActionCoordinator.isCurrent(generation) || this.disposed) return;
       await this.panel.webview.postMessage({
         command: "diagramDiffPicker",
         state: {

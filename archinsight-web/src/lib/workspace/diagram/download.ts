@@ -26,7 +26,7 @@ export async function svgToPngBlob(svg: string): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob === null) {
-        reject(new Error('PNG image could not be created'));
+        reject(new Error(`Could not create a ${canvas.width} × ${canvas.height} PNG. Export as SVG to preserve detail.`));
         return;
       }
       resolve(blob);

@@ -12,6 +12,7 @@
     type FlowSequenceDiagram
   } from '@insight/language/diagram-viewer-runtime';
   import DiagramQuickActions from './DiagramQuickActions.svelte';
+  import { dragDiagramViewport } from './diagram-drag-pan.js';
   import type { DeploymentMode, DiagramQuickActionAnchor, DiagramQuickActionId, FindPathMode, IsolateMode } from './diagram-quick-actions';
   import { sanitizeSvg } from './svg-sanitizer';
   import type { SourceLocation } from './workspace-types';
@@ -46,6 +47,7 @@
   export let notice: DiagramNotice | undefined = undefined;
   export let scale = 1;
   export let fit = false;
+  export let allowParentScroll = false;
   export let onVisibleScaleChange: (scale: number) => void = () => {};
   export let onScaleChange: (scale: number) => void = () => {};
   export let onOpenDeclaration: (declaration: SourceLocation) => void = () => {};
@@ -212,6 +214,15 @@
       return;
     }
 
+    const modifierZoom = state.event.ctrlKey === true || state.event.metaKey === true;
+    if (allowParentScroll && !modifierZoom) {
+      if (state.event.shiftKey) {
+        state.event.preventDefault?.();
+        previewPane.scrollLeft += state.axisDelta[0];
+        previewPane.scrollTop += state.axisDelta[1];
+      }
+      return;
+    }
     state.event.preventDefault?.();
     const paneBounds = previewPane.getBoundingClientRect();
     const classification = wheelClassifier.feed({
@@ -223,7 +234,7 @@
       clientX: finiteNumber(state.event.clientX, paneBounds.left + paneBounds.width / 2),
       clientY: finiteNumber(state.event.clientY, paneBounds.top + paneBounds.height / 2),
       timeStamp: state.event.timeStamp,
-      modifierZoom: state.event.ctrlKey === true || state.event.metaKey === true
+      modifierZoom
     });
     if (classification.pending) {
       scheduleWheelFlush();
@@ -876,6 +887,7 @@
   bind:this={previewPane}
   class:fit
   class:notice={notice !== undefined}
+  class:allow-parent-scroll={allowParentScroll}
   class:transition-pending={transitionPending}
   class="preview-pane"
   data-diagram-transition={activeTransition === undefined ? undefined : `${activeTransition.kind}-${activeTransition.direction}`}
@@ -886,6 +898,7 @@
   {:else if sanitizedSvg !== undefined}
     <div
       bind:this={svgHost}
+      use:dragDiagramViewport={allowParentScroll ? previewPane : undefined}
       class:diagram-transition-incoming={activeTransition !== undefined}
       class="svg-host"
       style={incomingTransitionStyle}
@@ -961,6 +974,24 @@
 
   .preview-pane.notice {
     background: var(--archinsight-panel-bg, Canvas);
+  }
+
+  .preview-pane.allow-parent-scroll {
+    overflow: hidden;
+    overscroll-behavior: auto;
+  }
+
+  .preview-pane.allow-parent-scroll .svg-host {
+    user-select: none;
+  }
+
+  .preview-pane.allow-parent-scroll:not(.fit) .svg-host {
+    cursor: grab;
+  }
+
+  .svg-host:global(.diagram-dragging),
+  .svg-host:global(.diagram-dragging) :global(*) {
+    cursor: grabbing !important;
   }
 
   .svg-host {

@@ -20,7 +20,9 @@ parentPort.on('message', async (message: any) => {
     let value;
     if (message.kind === 'query' || message.kind === 'select-query') {
       const linked = linkedResult(message.result);
-      const result = executeQuery(linked, message.scope, message.query, message.parameters);
+      const result = executeQuery(linked, message.scope, message.query, message.parameters, {
+        flowProjection: message.kind === 'select-query' ? 'interactions' : 'routes',
+      });
       if (message.kind === 'select-query' || result.kind === 'table') value = { result };
       else {
         const artifact = renderGraphvizArtifact(linked, result.graph, message.theme);

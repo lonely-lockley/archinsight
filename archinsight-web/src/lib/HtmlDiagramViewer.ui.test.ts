@@ -44,6 +44,66 @@ describe('HTML diagram viewer', () => {
     target.remove();
   });
 
+  it('lets the user copy an embed link and select it manually if the clipboard is blocked', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const component = mount(HtmlDiagramViewer, {
+      target,
+      props: {
+        payload: {
+          schemaVersion: htmlBundleSchemaVersion,
+          title: 'Architecture',
+          theme: 'dark',
+          diagram: { kind: 'graph', svg: '<svg xmlns="http://www.w3.org/2000/svg"/>' },
+          flows: [],
+          iconIdsByElement: {},
+          iconAssets: {},
+        },
+        renderDot: async () => '<svg></svg>',
+      },
+    });
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Clipboard blocked'));
+    try {
+      await tick();
+      const button = target.querySelector<HTMLButtonElement>('[aria-label="Embed diagram"]')!;
+      expect(button.getAttribute('data-tooltip')).toBe('Embed diagram');
+      button.click();
+      await tick();
+      const dialog = target.querySelector('dialog')!;
+      expect(dialog.open).toBe(true);
+      const input = dialog.querySelector('input')!;
+      const copy = [...dialog.querySelectorAll('button')].find((item) => item.textContent === 'Copy code')!;
+      expect(input.value).toBe(window.location.href);
+      expect(copy.disabled).toBe(false);
+      const setUrl = async (value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await tick();
+      };
+      await setUrl('file:///tmp/diagram.html');
+      expect(copy.disabled).toBe(true);
+      expect(dialog.textContent).toContain('Enter an HTTP or HTTPS URL');
+      await setUrl('http://www.example.org/example.html?view=c1&foo=bar');
+      expect(copy.disabled).toBe(false);
+      const output = dialog.querySelector('textarea')!;
+      expect(output.value).toContain('src="http://www.example.org/example.html?view=c1&amp;foo=bar"');
+      copy.click();
+      await vi.waitFor(() => expect(dialog.textContent).toContain('Embed code copied.'));
+      expect(clipboard).toHaveBeenLastCalledWith(output.value);
+
+      copy.click();
+      await vi.waitFor(() => expect(dialog.textContent).toContain('Copy the selected code manually.'));
+      expect(output.selectionEnd - output.selectionStart).toBe(output.value.length);
+      dialog.querySelector<HTMLButtonElement>('button')!.click();
+      expect(dialog.open).toBe(false);
+    } finally {
+      clipboard.mockRestore();
+      await unmount(component);
+      target.remove();
+    }
+  });
+
   it('opens only the environment picker belonging to the deployment action that was clicked', async () => {
     const { snapshot } = buildLanguageSnapshotResultFromSources([
       { sourceName: 'definitions.ai', source: 'define type AppEnvironment of Environment\n    Compute compute\n' },
@@ -129,6 +189,57 @@ system storefront
     } finally {
       await unmount(component);
       SVGGElement.prototype.getBBox = originalBBox;
+      target.remove();
+    }
+  });
+
+  it('replaces the previous diagram with the editor notice for an empty level', async () => {
+    const analysis = linkProject({ snapshot: coreLanguageSnapshot, sources: [
+      { sourceName: 'shop.ai', source: 'context shop\n\nsystem storefront\n    name = Storefront\n' },
+    ] });
+    const target = document.createElement('div');
+    document.body.append(target);
+    const renderDot = vi.fn(async () => '<svg xmlns="http://www.w3.org/2000/svg" id="restored-diagram"></svg>');
+    const component = mount(HtmlDiagramViewer, {
+      target,
+      props: {
+        payload: {
+          schemaVersion: htmlBundleSchemaVersion,
+          title: 'Shop',
+          theme: 'dark',
+          diagram: { kind: 'graph', svg: '<svg xmlns="http://www.w3.org/2000/svg" id="initial-diagram"></svg>' },
+          flows: [],
+          iconIdsByElement: {},
+          iconAssets: {},
+          model: {
+            result: { ...analysis, graph: analysis.graph.snapshot() },
+            scope: { context: 'shop', tab: 'shop.ai', view: 'c1' },
+          },
+        },
+        renderDot,
+      },
+    });
+    const level = (label: string) => [...target.querySelectorAll<HTMLButtonElement>('.diagram-modes button')]
+      .find((button) => button.textContent?.trim() === label)!;
+    try {
+      await tick();
+      expect(target.querySelector('#initial-diagram')).not.toBeNull();
+      level('C4').click();
+      await vi.waitFor(() => expect(target.textContent).toContain('C4 diagram is empty'));
+      expect(level('C4').classList.contains('active-mode')).toBe(true);
+      expect(target.querySelector('#initial-diagram')).toBeNull();
+      expect(renderDot).not.toHaveBeenCalled();
+
+      level('D2').click();
+      await vi.waitFor(() => expect(target.textContent).toContain('No deployment environments are relevant'));
+      expect(level('D2').classList.contains('active-mode')).toBe(true);
+      expect(renderDot).not.toHaveBeenCalled();
+
+      level('C1').click();
+      await vi.waitFor(() => expect(target.querySelector('#restored-diagram')).not.toBeNull());
+      expect(target.textContent).not.toContain('diagram is empty');
+    } finally {
+      await unmount(component);
       target.remove();
     }
   });

@@ -5,6 +5,7 @@ import type {
 import {
   diffRenderGraphs,
   type DiagramDiff,
+  type LanguageDiagnostic,
   type ProjectSource,
   type RenderGraph,
 } from '@insight/language';
@@ -40,6 +41,27 @@ export interface BuildVersionedDiagramDiffOptions<TRevision>
     revision: TRevision,
     side: 'before' | 'after',
   ) => RenderGraph | undefined | Promise<RenderGraph | undefined>;
+}
+
+export async function linkDiagramDiffRevision<TRevision extends { readonly diagnostics: readonly LanguageDiagnostic[] }>(
+  commit: string,
+  signal: AbortSignal,
+  link: () => TRevision | Promise<TRevision>,
+): Promise<TRevision> {
+  const failureMessage = 'The diagram diff could not be built.';
+  let project: TRevision;
+  try {
+    project = await link();
+  } catch (cause) {
+    if (signal.aborted) throw cause;
+    throw new Error(`Commit ${commit} could not be linked. ${failureMessage}`, { cause });
+  }
+  const errors = project.diagnostics.filter(({ level }) => (level ?? 'ERROR') === 'ERROR');
+  if (errors.length > 0) {
+    const category = errors.some(({ code }) => code === 'SYNTAX_ERROR') ? 'syntax' : 'model';
+    throw new Error(`Commit ${commit} contains ${category} errors and could not be linked. ${failureMessage}`);
+  }
+  return project;
 }
 
 export async function buildVersionedDiagramDiff<TRevision>(

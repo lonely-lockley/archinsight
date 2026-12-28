@@ -168,6 +168,53 @@ system c
   const removedText = success("diff", project, "--from", after, "--to", removed, "--view", "c1", "--format", "text");
   assert.match(removedText.stdout, /^element\tremoved\tsample\/a\tSystem\tService A renamed$/m);
   failure("diff", project, "--from", removed, "--to", removed, "--view", "c1", /absent from both revisions/);
+
+  write(`context shop
+
+actor customer
+    name = Customer
+    links:
+        -> order_api
+
+system orders
+    name = Orders
+    service order_api
+        name = Order API
+        links:
+            -> profile_api
+                technology = HTTP
+
+system profile
+    name = Profile
+    service profile_api
+        name = Profile API
+`);
+  const checkout = `flow checkout
+    name = Checkout
+
+import customer from context shop
+import order_api from context shop
+import profile_api from context shop
+
+customer -> order_api
+    description = Places an order
+customer <- order_api
+    description = Confirms the order
+`;
+  const addedCall = checkout.replace("customer <- order_api", `order_api -> profile_api
+    description = Gets delivery address
+order_api <- profile_api
+    description = Returns delivery address
+customer <- order_api`);
+  const withoutCall = commitFlow(checkout, "checkout without profile");
+  const withCall = commitFlow(addedCall, "checkout calls profile");
+  const movedSteps = commitFlow(`\n${addedCall}`, "blank line only");
+  const compareC2 = (from, to) => success("diff", project, "--from", from, "--to", to,
+    "--source", "model.ai", "--view", "c2", "--format", "text").stdout;
+  assert.match(compareC2(withCall, movedSteps), /edges\tadded=0\tremoved=0\tchanged=0\tunchanged=2/);
+  const callDiff = compareC2(withoutCall, withCall);
+  assert.match(callDiff, /edges\tadded=0\tremoved=0\tchanged=1\tunchanged=1/);
+  assert.match(callDiff, /^edge\tchanged\t[^\t]+\tshop\/order_api -> shop\/profile_api\tHTTP$/m);
   console.log("CLI diagram diff contracts passed");
 } finally {
   rmSync(root, { recursive: true, force: true });
@@ -175,6 +222,13 @@ system c
 
 function write(content) {
   writeFileSync(path.join(project, "model.ai"), content);
+}
+
+function commitFlow(content, message) {
+  writeFileSync(path.join(project, "checkout.ai"), content);
+  git("add", "model/model.ai", "model/checkout.ai");
+  git("-c", "user.name=Archinsight Test", "-c", "user.email=test@archinsight.invalid", "commit", "-q", "-m", message);
+  return git("rev-parse", "HEAD").stdout.trim();
 }
 
 function git(...args) {
