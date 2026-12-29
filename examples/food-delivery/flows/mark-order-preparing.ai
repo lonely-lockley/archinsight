@@ -1,0 +1,75 @@
+flow mark_order_preparing
+    name = Mark an order as Preparing
+    description = Records a transition from New and handles a retry after the status was saved
+
+import kitchen_staff from context delivery
+import admin_service from context delivery
+import order_api from context delivery
+import order_workflow from context delivery
+import order_data_access from context delivery
+import order_data from context delivery
+import order_status_publisher from context delivery
+
+loop = First attempt and one manual retry if the tablet times out
+    kitchen_staff -> admin_service
+        description = Marks an order as Preparing
+
+    admin_service -> order_api
+        description = Requests the Preparing status
+
+    order_api -> order_workflow
+        description = Applies the requested transition
+
+    order_workflow -> order_data_access
+        description = Reads the current order status
+
+    order_data_access -> order_data
+        description = Loads the order
+
+    order_data_access <- order_data
+        description = Returns the order and its current status
+
+    order_workflow <- order_data_access
+        description = Returns the current order state
+
+    condition
+        if = The order is New
+            order_workflow -> order_data_access
+                description = Saves the order as Preparing
+
+            order_data_access -> order_data
+                description = Writes the new status
+
+            order_data_access <- order_data
+                description = Confirms the status was saved
+
+            order_workflow <- order_data_access
+                description = Returns the saved order
+
+            order_workflow -> order_status_publisher
+                description = Hands the recorded status change to the publisher
+
+            ref deliver_order_status_push
+
+            order_api <- order_workflow
+                description = Returns the new Preparing status
+
+        elseIf = The order is already Preparing
+            order_api <- order_workflow
+                description = Returns the existing Preparing status on retry
+
+        else
+            order_api <- order_workflow
+                description = Rejects the transition from the current status
+
+    admin_service <- order_api
+        description = Returns the status or the rejected transition
+
+    condition
+        if = The response reaches the tablet
+            kitchen_staff <- admin_service
+                description = Shows the order status or the reason for rejection
+
+        else
+            kitchen_staff <- admin_service
+                description = Shows a local timeout

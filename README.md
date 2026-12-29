@@ -14,13 +14,17 @@ The project includes a CLI, a VS Code extension, a generated skill for AI agents
 
 - **Trace logical dependencies through deployment.** Profiles map logical elements to concrete deployments, while projections expand logical dependencies into the network and infrastructure paths that implement them. Different environments can realize the same logical relationship in different ways without duplicating the logical model.
 
-- **Explain when relationships are used.** Flows describe ordered scenarios across C1-C3 elements, including conditions, loops, calls, replies, and reusable transitions. They can be viewed as standalone sequence diagrams or played over logical and deployment diagrams without adding relationships to the architecture model.
+- **Model and trace behavior with Flows.** Describe a scenario yourself or derive a Flow from existing source code with the Archinsight agent skill. Flows capture calls, replies, branches, loops, and references to other Flows. The linker checks interactions against the model’s dependencies. Render Flows as sequence diagrams, play them over logical and deployment views, and see which scenarios use a given relationship or infrastructure resource.
 
 - **Make ownership and provenance explicit.** Contexts establish logical boundaries, source files remain explicit units of authorship, and imports record dependencies between source boundaries. `extend` allows several sources to contribute to one model object without losing where each contribution came from.
 
 - **Scale the model independently from the repository layout.** Semantic identities come from contexts, environments, and model objects rather than file paths. Models can be reorganized, split, and extended without renaming the architecture they describe.
 
 - **Derive views for the question at hand.** Graph queries can select architectural levels, source scopes, relationships, inherited types, derived dependencies, deployment projections, and visual groups. Built-in C1, C2, C3, C4, Deployment, and unfiltered views are ordinary queries over the same linked model.
+
+## Tutorial
+
+Follow the [Food Delivery model](examples/food-delivery) through five parts covering system context, containers, components, flows, and deployment. Start with [C1 System Context](https://archinsight.org/pub/design-c4-model-with-archinsight-c1-context/).
 
 ## Insight language and project sources
 

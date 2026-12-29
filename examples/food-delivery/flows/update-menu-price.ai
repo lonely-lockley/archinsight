@@ -1,0 +1,47 @@
+flow update_menu_price
+    name = Correct a menu price
+    description = Saves a menu price correction from the kitchen
+
+import kitchen_staff from context delivery
+import admin_service from context delivery
+import order_api from context delivery
+import menu_management from context delivery
+import order_data_access from context delivery
+import order_data from context delivery
+
+kitchen_staff -> admin_service
+    codeSymbol = onSaveMenuPrice
+    description = Corrects the price of soup
+
+admin_service -> order_api
+    technology = HTTPS
+    codeSymbol = updateMenuPrice
+    description = Submits the new price
+
+order_api -> menu_management
+    codeSymbol = changeMenuPrice
+    description = Updates the menu item price
+
+menu_management -> order_data_access
+    codeSymbol = saveMenuItemPrice
+    description = Saves the corrected menu item
+
+order_data_access -> order_data
+    technology = PostgreSQL
+    codeSymbol = updateMenuPriceById
+    description = Writes the new menu price
+
+order_data_access <- order_data
+    description = Confirms the price was saved
+
+menu_management <- order_data_access
+    description = Returns the updated menu item
+
+order_api <- menu_management
+    description = Returns the corrected price
+
+admin_service <- order_api
+    description = Confirms the menu update
+
+kitchen_staff <- admin_service
+    description = Shows the updated price

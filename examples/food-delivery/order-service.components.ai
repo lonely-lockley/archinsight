@@ -1,0 +1,43 @@
+context delivery
+
+import order_data from context delivery
+
+extend service order_service
+
+    component order_api
+        name = Order API
+        responsibility = Handles menu and order requests from customer and kitchen apps
+        links:
+            -> menu_management
+                description = Reads and updates the menu
+            -> order_workflow
+                description = Places and tracks orders and handles status changes
+
+    component menu_management
+        name = Menu Management
+        responsibility = Owns menu operations
+        links:
+            -> order_data_access
+                description = Reads and updates menu items
+
+    component order_workflow
+        name = Order Workflow
+        responsibility = Places orders and validates order status transitions
+        links:
+            -> order_data_access
+                description = Reads and saves orders and their status
+            -> order_status_publisher
+                description = Passes a recorded status change for publication
+
+    component order_data_access
+        name = Order Data Access
+        responsibility = Persists menu items and orders
+        links:
+            -> order_data
+                description = Stores menu items and customer orders with delivery addresses
+                deployment:
+                    route direct
+
+    component order_status_publisher
+        name = Order Status Publisher
+        responsibility = Publishes OrderStatusChanged with the order ID, new status, and customer ID
