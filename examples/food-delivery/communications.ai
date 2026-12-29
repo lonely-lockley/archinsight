@@ -1,0 +1,61 @@
+context communications
+    name = Communications
+
+import order_status_publisher from context delivery
+import user_service from context delivery
+import regional_service from context platform
+import regional_store from context platform
+
+system communications
+    name = Communications
+    technology = Spring Boot, Java
+    description = Delivers SMS and push notifications on behalf of other systems
+
+    service communication_service
+        name = Communication Service
+        technology = Spring Boot, Java
+        description = Registers push devices and sends SMS and push messages
+        deployment:
+            uses regional_service
+        links:
+            ~> user_service
+                technology = Kafka
+                via = otp.requests
+                description = Handles SendSignInCode commands carrying the phone number and one-time code
+                deployment:
+                    route regional_event
+            ~> order_status_publisher
+                technology = Kafka
+                via = notifications.requests
+                description = Subscribes to OrderStatusChanged events
+                deployment:
+                    route regional_event
+            -> push_registrations
+                description = Stores and resolves device tokens by customer ID
+                deployment:
+                    route direct
+            -> sms_provider
+                description = Sends a sign-in code to a phone number
+                deployment:
+                    route direct
+            -> push_provider
+                description = Sends an order status notification to a registered mobile device
+                deployment:
+                    route direct
+
+    container push_registrations
+        name = Push Registrations
+        technology = PostgreSQL
+        description = Maps customer IDs to registered device tokens
+        deployment:
+            uses regional_store
+
+external system sms_provider
+    name = SMS Provider
+    technology = Twilio
+    description = Delivers SMS messages to phone numbers
+
+external system push_provider
+    name = Push Provider
+    technology = Firebase Cloud Messaging
+    description = Delivers push notifications to mobile devices

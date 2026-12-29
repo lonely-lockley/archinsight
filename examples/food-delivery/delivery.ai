@@ -1,0 +1,97 @@
+context delivery
+    name = Food Delivery
+
+import communication_service from context communications
+import order_api from context delivery
+import mobile_client from context platform
+import regional_service from context platform
+import regional_store from context platform
+
+actor customer
+    name = Customer
+    links:
+        -> mobile_app
+            description = Browses the menu, signs in, and places and tracks orders
+            deployment:
+                route direct
+
+actor kitchen_staff
+    name = Kitchen Staff
+    links:
+        -> admin_service
+            description = Maintains the menu and updates incoming orders
+            deployment:
+                route kitchen_web_https
+
+system food_delivery
+    name = Food Delivery
+    technology = Flutter, Spring Boot, Next.js
+    description = Lets customers order food and kitchen staff prepare orders
+
+    container mobile_app
+        name = Mobile App
+        technology = Flutter, Dart
+        description = Shows the menu and order history and receives order status pushes
+        deployment:
+            uses mobile_client
+        links:
+            -> user_service
+                description = Signs in by phone and manages the delivery address
+                deployment:
+                    route delivery_api_https
+            -> order_api
+                description = Reads the menu and submits and tracks orders
+                deployment:
+                    route delivery_api_https
+            -> communication_service
+                description = Registers the signed-in customer's device for push notifications
+                deployment:
+                    route communications_https
+
+    service user_service
+        name = User Service
+        technology = Spring Boot, Java
+        description = Owns customer profiles and manages one-time sign-in codes
+        deployment:
+            uses regional_service
+        links:
+            -> user_data
+                description = Stores phone numbers, delivery addresses, and pending sign-in challenges
+                deployment:
+                    route direct
+
+    service order_service
+        name = Order Service
+        technology = Spring Boot, Java
+        description = Owns the menu and customer orders
+        # New -> Preparing -> Out for Delivery -> Delivered.
+        deployment:
+            uses regional_service
+            uses menuImages
+
+    @icon(nextjs)
+    service admin_service
+        name = Admin Service
+        technology = Next.js, TypeScript
+        description = Web application used by kitchen staff
+        deployment:
+            uses regional_service
+        links:
+            -> order_api
+                description = Edits the menu, lists incoming orders, and changes their statuses
+                deployment:
+                    route direct
+
+    container user_data
+        name = User Data
+        technology = PostgreSQL
+        description = Customer profiles and pending sign-in challenges
+        deployment:
+            uses regional_store
+
+    container order_data
+        name = Order Data
+        technology = PostgreSQL
+        description = Menu items and order history
+        deployment:
+            uses regional_store

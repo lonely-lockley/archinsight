@@ -1,0 +1,21 @@
+context platform
+
+deploymentProfile regional_service
+    appliesTo:
+        production from frankfurt
+        production from singapore
+    runsOn compute
+    uses edge
+
+deploymentProfile regional_store
+    appliesTo:
+        production from frankfurt
+        production from singapore
+    runsOn database
+
+deploymentProfile mobile_client
+    appliesTo:
+        production from frankfurt
+        production from singapore
+    runsOn clientDevice
+    uses menuPhotos

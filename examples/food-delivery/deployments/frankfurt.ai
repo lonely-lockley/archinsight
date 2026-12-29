@@ -1,0 +1,109 @@
+environment frankfurt
+    name = AWS Frankfurt
+    region = eu-central-1
+
+deployment production
+    name = Production
+    cloud:
+        @icon(amazonwebservices)
+        infrastructureComponent aws
+            name = AWS Cloud
+    compute:
+        compute eks
+            name = Amazon EKS
+            technology = Kubernetes, Amazon EKS
+            runsOn:
+                aws
+    database:
+        storage postgres
+            name = Amazon RDS for PostgreSQL
+            technology = PostgreSQL, Amazon RDS
+            runsOn:
+                aws
+    events:
+        broker kafka
+            name = Amazon MSK
+            technology = Apache Kafka, Amazon MSK
+            runsOn:
+                aws
+    menuImages:
+        @icon(amazonwebservices)
+        storage menu_bucket
+            name = Menu image bucket
+            technology = Amazon S3
+            runsOn:
+                aws
+            route:
+                $from connectTo $this
+                    technology = HTTPS
+                    description = Manages menu image assets
+    edge:
+        @icon(amazonwebservices)
+        infrastructureComponent cloudfront
+            name = CloudFront
+            technology = Amazon CloudFront
+            runsOn:
+                aws
+            infrastructureComponent delivery_api
+                name = Delivery API
+                description = /api/delivery/*
+                runsOn:
+                    cloudfront
+            infrastructureComponent communications_api
+                name = Communications API
+                description = /api/communications/*
+                runsOn:
+                    cloudfront
+            infrastructureComponent kitchen_web
+                name = Kitchen web
+                description = /kitchen/*
+                runsOn:
+                    cloudfront
+    menuPhotos:
+        infrastructureComponent menu_photos
+            name = Menu photos
+            description = /images/*
+            runsOn:
+                cloudfront
+            route:
+                $from connectTo $this
+                    technology = HTTPS
+                    description = Loads menu photos
+                $this connectTo menu_bucket
+                    technology = HTTPS
+                    description = Fetches images from the S3 origin
+    clientDevice:
+        compute phone
+            name = Customer phone
+            technology = Android, iOS
+
+route delivery_api_https
+    inbound:
+        $from originalLink delivery_api
+            technology = HTTPS
+        delivery_api connectTo $to
+            technology = HTTPS
+
+route communications_https
+    inbound:
+        $from originalLink communications_api
+            technology = HTTPS
+        communications_api connectTo $to
+            technology = HTTPS
+
+route kitchen_web_https
+    inbound:
+        $from originalLink kitchen_web
+            technology = HTTPS
+        kitchen_web connectTo $to
+            technology = HTTPS
+
+route direct
+    outbound:
+        $from originalLink $to
+
+route regional_event
+    inbound:
+        $to connectTo events
+            technology = Kafka
+        events originalLink $from

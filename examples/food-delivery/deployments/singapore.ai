@@ -1,0 +1,107 @@
+environment singapore
+    name = DigitalOcean Singapore
+    region = sgp1
+
+deployment production
+    name = Production
+    cloud:
+        @icon(digitalocean)
+        infrastructureComponent digitalocean
+            name = DigitalOcean Cloud
+    compute:
+        compute doks
+            name = DigitalOcean Kubernetes
+            technology = Kubernetes, DigitalOcean Kubernetes
+            runsOn:
+                digitalocean
+    database:
+        storage postgres
+            name = DigitalOcean Managed PostgreSQL
+            technology = PostgreSQL, DigitalOcean Managed Databases
+            runsOn:
+                digitalocean
+    events:
+        broker kafka
+            name = DigitalOcean Managed Kafka
+            technology = Apache Kafka, DigitalOcean Managed Databases
+            runsOn:
+                digitalocean
+    menuImages:
+        @icon(digitalocean)
+        storage menu_bucket
+            name = Menu image bucket
+            technology = DigitalOcean Spaces
+            runsOn:
+                digitalocean
+            route:
+                $from connectTo $this
+                    technology = HTTPS
+                    description = Manages menu image assets
+    edge:
+        @icon(cloudflare)
+        infrastructureComponent cloudflare
+            name = Cloudflare
+            technology = Cloudflare
+            infrastructureComponent delivery_api
+                name = Delivery API
+                description = /api/delivery/*
+                runsOn:
+                    cloudflare
+            infrastructureComponent communications_api
+                name = Communications API
+                description = /api/communications/*
+                runsOn:
+                    cloudflare
+            infrastructureComponent kitchen_web
+                name = Kitchen web
+                description = /kitchen/*
+                runsOn:
+                    cloudflare
+    menuPhotos:
+        infrastructureComponent menu_photos
+            name = Menu photos
+            description = /images/*
+            runsOn:
+                cloudflare
+            route:
+                $from connectTo $this
+                    technology = HTTPS
+                    description = Loads menu photos
+                $this connectTo menu_bucket
+                    technology = HTTPS
+                    description = Fetches images from the Spaces origin
+    clientDevice:
+        compute phone
+            name = Customer phone
+            technology = Android, iOS
+
+route delivery_api_https
+    inbound:
+        $from originalLink delivery_api
+            technology = HTTPS
+        delivery_api connectTo $to
+            technology = HTTPS
+
+route communications_https
+    inbound:
+        $from originalLink communications_api
+            technology = HTTPS
+        communications_api connectTo $to
+            technology = HTTPS
+
+route kitchen_web_https
+    inbound:
+        $from originalLink kitchen_web
+            technology = HTTPS
+        kitchen_web connectTo $to
+            technology = HTTPS
+
+route direct
+    outbound:
+        $from originalLink $to
+
+route regional_event
+    inbound:
+        $to connectTo events
+            technology = Kafka
+        events originalLink $from

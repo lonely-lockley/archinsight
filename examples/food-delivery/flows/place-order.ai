@@ -1,0 +1,56 @@
+flow place_order
+    name = Place a food order
+    description = Places an order using the saved address supplied by the mobile app
+
+import customer from context delivery
+import mobile_app from context delivery
+import user_service from context delivery
+import order_api from context delivery
+import order_workflow from context delivery
+import order_data_access from context delivery
+import order_data from context delivery
+
+customer -> mobile_app
+    codeSymbol = onPlaceOrder
+    description = Starts an order using the saved address
+
+mobile_app -> user_service
+    technology = HTTPS
+    codeSymbol = getDeliveryAddress
+    description = Reads the saved delivery address
+
+mobile_app <- user_service
+    description = Returns the saved address
+
+mobile_app -> order_api
+    technology = HTTPS
+    codeSymbol = createOrder
+    description = Submits the selected items and delivery address
+
+order_api -> order_workflow
+    codeSymbol = placeOrder
+    description = Places the order with the supplied address
+
+order_workflow -> order_data_access
+    codeSymbol = saveNewOrder
+    description = Saves a New order with a copy of the delivery address
+
+order_data_access -> order_data
+    technology = PostgreSQL
+    codeSymbol = insertOrder
+    description = Persists the order and its delivery address
+
+order_data_access <- order_data
+    description = Confirms the saved order
+
+order_workflow <- order_data_access
+    description = Returns the saved order
+
+order_api <- order_workflow
+    description = Returns the order ID and New status
+
+mobile_app <- order_api
+    description = Confirms the order
+
+customer <- mobile_app
+    description = Shows the order in the order history

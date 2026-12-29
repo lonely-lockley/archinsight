@@ -1,0 +1,9 @@
+extend type Deployment
+    required InfrastructureComponent cloud
+    required Compute compute
+    required Storage database
+    required Broker events
+    required Storage menuImages
+    required InfrastructureComponent edge
+    required InfrastructureComponent menuPhotos
+    required Compute clientDevice

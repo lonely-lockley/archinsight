@@ -1,0 +1,24 @@
+flow deliver_order_status_push
+    name = Deliver an order status push
+
+import order_status_publisher from context delivery
+import communication_service from context communications
+import push_registrations from context communications
+import push_provider from context communications
+
+ref mark_order_preparing
+
+communication_service <~ order_status_publisher
+    technology = Kafka
+    via = notifications.requests
+    description = Receives OrderStatusChanged
+
+communication_service -> push_registrations
+    description = Looks up devices by customer ID
+
+communication_service <- push_registrations
+    description = Returns the registered device tokens
+
+loop = For each registered device
+    communication_service -> push_provider
+        description = Requests a push with the new order status
